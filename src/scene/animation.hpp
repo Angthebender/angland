@@ -50,6 +50,12 @@ struct Spring {
 
 namespace Springs {
 
+// The island's own moves, from docs/DESIGN.md section 7.
+inline constexpr Spring k_expand{224.f, 24.f, 1.f};
+inline constexpr Spring k_collapse{322.f, 36.f, 1.f};
+inline constexpr Spring k_drop{130.f, 18.f, 1.f}; // coming down from behind the screen edge
+inline constexpr Spring k_press{816.f, 49.f, 1.f};
+
 inline constexpr Spring k_smooth{280.f, 28.f, 1.f};
 inline constexpr Spring k_snappy{400.f, 32.f, 1.f};
 inline constexpr Spring k_bouncy{300.f, 18.f, 1.f};
@@ -64,6 +70,11 @@ struct Timing {
 };
 
 namespace Timings {
+
+// Content inside the island while it changes shape.
+inline constexpr Timing k_content_out{90.f, Ease::OutQuad};
+inline constexpr Timing k_content_in{200.f, Ease::OutCubic};
+inline constexpr float  k_content_in_delay{70.f};
 
 inline constexpr Timing k_instant{90.f, Ease::OutQuad};
 inline constexpr Timing k_quick{140.f, Ease::OutCubic};

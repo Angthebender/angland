@@ -1,7 +1,10 @@
 #include "config.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cerrno>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <ranges>
@@ -9,6 +12,9 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+
+#include <sys/inotify.h>
+#include <unistd.h>
 
 #include <glaze/json/read.hpp>
 #include <glaze/json/write.hpp>
@@ -25,6 +31,7 @@ using Entries = vector<pair<string, glz::raw_json> >;
 constexpr glz::opts k_read_opts{.error_on_unknown_keys = false};
 
 Config::AnglandConfig config{};
+int                   watch_fd{-1};
 
 void report(const char* what, const string& path, const string& error, source_location location) {
 	Log::logger(Log::LogLevel::Error,
@@ -91,6 +98,41 @@ void init() {
 
 	if(const auto error{glz::write_file_json<glz::opts{.prettify = true}>(config, config_path.string(), string{})})
 		report("save", config_path.string(), glz::format_error(error), source_location::current());
+}
+
+int watch() {
+	if(watch_fd != -1)
+		return watch_fd;
+	watch_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	// The folder, not the file: editors and the settings app may replace the file instead of writing into it.
+	if(watch_fd != -1 &&
+		inotify_add_watch(watch_fd, get_path().parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO) == -1) {
+		close(watch_fd);
+		watch_fd = -1;
+	}
+	if(watch_fd == -1)
+		Log::logger(Log::LogLevel::Warning, "Config: cannot watch for changes: {}", strerror(errno));
+	return watch_fd;
+}
+
+bool reload() {
+	alignas(inotify_event) array<char, 4096> buffer{};
+	const string                             name{get_path().filename().string()};
+	bool                                     is_ours{};
+	for(ssize_t n; (n = ::read(watch_fd, buffer.data(), buffer.size())) > 0;) {
+		for(ssize_t at{}; at < n;) {
+			const auto* const event{reinterpret_cast<const inotify_event*>(buffer.data() + at)};
+			is_ours |= event->len > 0 && name == event->name;
+			at      += static_cast<ssize_t>(sizeof(inotify_event) + event->len);
+		}
+	}
+	if(!is_ours)
+		return false;
+	AnglandConfig next{};
+	if(!read(next) || next == config)
+		return false;
+	config = std::move(next);
+	return true;
 }
 
 const AnglandConfig& get_config() {

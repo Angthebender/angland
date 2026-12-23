@@ -30,8 +30,19 @@
 
 using namespace std;
 
+struct GpuSurface::Window {
+	VkSurfaceKHR        vk_surface{};
+	VkSwapchainKHR      swapchain{};
+	VkExtent2D          swapchain_extent{};
+	vector<VkImage>     images{};
+	vector<VkImageView> views{};
+	vector<VkSemaphore> render_finished{}; // one per image: reusable once that image is acquired again
+	bool                is_out_of_date{false};
+};
+
 namespace {
 
+using GpuSurface::Window;
 using Clock = chrono::steady_clock;
 using Uuid  = array<uint8_t, VK_UUID_SIZE>;
 
@@ -53,20 +64,12 @@ VkPhysicalDevice physical_device{};
 VkDevice         device{};
 VkQueue          queue{};
 uint32_t         queue_family{};
-VkSurfaceKHR     vk_surface{};
 bool             is_nvidia_driver{false};
 
 VkSurfaceFormatKHR          surface_format{};
 sg_pixel_format             sg_format{SG_PIXELFORMAT_NONE};
 VkPresentModeKHR            present_mode{VK_PRESENT_MODE_FIFO_KHR};
 VkCompositeAlphaFlagBitsKHR composite_alpha{VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR};
-
-VkSwapchainKHR      swapchain{};
-VkExtent2D          swapchain_extent{};
-vector<VkImage>     images{};
-vector<VkImageView> views{};
-vector<VkSemaphore> render_finished{}; // one per image: reusable once that image is acquired again
-bool                is_out_of_date{false};
 
 array<VkSemaphore, k_frames_in_flight> acquire_semaphores{};
 array<VkFence, k_frames_in_flight>     frame_fences{};
@@ -262,7 +265,7 @@ void create_device() {
 	vkGetDeviceQueue(device, queue_family, 0, &queue);
 }
 
-void choose_surface_properties() {
+void choose_surface_properties(VkSurfaceKHR vk_surface) {
 	uint32_t count{};
 	vkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, vk_surface, &count, nullptr);
 	vector<VkSurfaceFormatKHR> formats(count);
@@ -323,16 +326,16 @@ void choose_surface_properties() {
 	}
 }
 
-void destroy_swapchain_resources() {
-	for(const auto view : views) {
+void destroy_swapchain_resources(Window& w) {
+	for(const auto view : w.views) {
 		vkDestroyImageView(device, view, nullptr);
 	}
-	for(const auto semaphore : render_finished) {
+	for(const auto semaphore : w.render_finished) {
 		vkDestroySemaphore(device, semaphore, nullptr);
 	}
-	views.clear();
-	render_finished.clear();
-	images.clear();
+	w.views.clear();
+	w.render_finished.clear();
+	w.images.clear();
 }
 
 VkSemaphore create_semaphore() {
@@ -343,13 +346,13 @@ VkSemaphore create_semaphore() {
 	return result;
 }
 
-void create_swapchain(uint32_t width, uint32_t height) {
+void create_swapchain(Window& w, uint32_t width, uint32_t height) {
 	VkSurfaceCapabilitiesKHR capabilities{};
-	check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical_device, vk_surface, &capabilities),
+	check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical_device, w.vk_surface, &capabilities),
 		"vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
 
 	// Wayland lets the client pick the extent (currentExtent is 0xFFFFFFFF).
-	swapchain_extent = {
+	w.swapchain_extent = {
 		clamp(width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width),
 		clamp(height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height),
 	};
@@ -357,11 +360,11 @@ void create_swapchain(uint32_t width, uint32_t height) {
 	// The minimum image count keeps swapchain memory as small as the driver allows.
 	VkSwapchainCreateInfoKHR info{};
 	info.sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-	info.surface          = vk_surface;
+	info.surface          = w.vk_surface;
 	info.minImageCount    = capabilities.minImageCount;
 	info.imageFormat      = surface_format.format;
 	info.imageColorSpace  = surface_format.colorSpace;
-	info.imageExtent      = swapchain_extent;
+	info.imageExtent      = w.swapchain_extent;
 	info.imageArrayLayers = 1;
 	info.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 	info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
@@ -369,21 +372,21 @@ void create_swapchain(uint32_t width, uint32_t height) {
 	info.compositeAlpha   = composite_alpha;
 	info.presentMode      = present_mode;
 	info.clipped          = VK_TRUE;
-	info.oldSwapchain     = swapchain;
+	info.oldSwapchain     = w.swapchain;
 
 	VkSwapchainKHR created{};
 	check(vkCreateSwapchainKHR(device, &info, nullptr, &created), "vkCreateSwapchainKHR");
-	destroy_swapchain_resources();
-	if(swapchain) {
-		vkDestroySwapchainKHR(device, swapchain, nullptr);
+	destroy_swapchain_resources(w);
+	if(w.swapchain) {
+		vkDestroySwapchainKHR(device, w.swapchain, nullptr);
 	}
-	swapchain = created;
+	w.swapchain = created;
 
 	uint32_t count{};
-	vkGetSwapchainImagesKHR(device, swapchain, &count, nullptr);
-	images.resize(count);
-	vkGetSwapchainImagesKHR(device, swapchain, &count, images.data());
-	for(const auto image : images) {
+	vkGetSwapchainImagesKHR(device, w.swapchain, &count, nullptr);
+	w.images.resize(count);
+	vkGetSwapchainImagesKHR(device, w.swapchain, &count, w.images.data());
+	for(const auto image : w.images) {
 		VkImageViewCreateInfo view_info{};
 		view_info.sType                       = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 		view_info.image                       = image;
@@ -394,21 +397,21 @@ void create_swapchain(uint32_t width, uint32_t height) {
 		view_info.subresourceRange.layerCount = 1;
 		VkImageView view{};
 		check(vkCreateImageView(device, &view_info, nullptr, &view), "vkCreateImageView");
-		views.push_back(view);
-		render_finished.push_back(create_semaphore());
+		w.views.push_back(view);
+		w.render_finished.push_back(create_semaphore());
 	}
-	is_out_of_date = false;
+	w.is_out_of_date = false;
 	Log::logger(Log::LogLevel::Debug,
-		"Vulkan swapchain: {}*{}, {} images",
-		swapchain_extent.width,
-		swapchain_extent.height,
+		"Vulkan swapchain: {}*{}, {} w.images",
+		w.swapchain_extent.width,
+		w.swapchain_extent.height,
 		count);
 }
 
-void recreate_swapchain(uint32_t width, uint32_t height) {
+void recreate_swapchain(Window& w, uint32_t width, uint32_t height) {
 	// Resizes are rare (expand/collapse), so a full idle wait keeps this simple.
 	vkDeviceWaitIdle(device);
-	create_swapchain(width, height);
+	create_swapchain(w, width, height);
 }
 
 // Driver probing. Loading Vulkan in this process would map every installed ICD
@@ -489,13 +492,7 @@ void select_driver() {
 	// An unrecognized setup keeps the loader's normal driver discovery.
 }
 
-void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint32_t buffer_height) {
-	instance   = create_instance(false);
-	vk_surface = create_surface(instance, display, surface);
-	if(!vk_surface) {
-		GpuSelect::fall_back_to_gles("vkCreateWaylandSurfaceKHR failed");
-	}
-
+static void init_device(VkSurfaceKHR vk_surface) {
 	const auto choice{pick_device(instance, vk_surface)};
 	if(!choice) {
 		GpuSelect::fall_back_to_gles("No Vulkan 1.3 device with VK_EXT_descriptor_buffer can present to this Wayland surface");
@@ -521,21 +518,47 @@ void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint3
 	}
 
 	create_device();
-	choose_surface_properties();
+	choose_surface_properties(vk_surface);
 	for(uint32_t i{}; i < k_frames_in_flight; ++i) {
 		acquire_semaphores[i] = create_semaphore();
 		VkFenceCreateInfo fence_info{};
 		fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 		check(vkCreateFence(device, &fence_info, nullptr, &frame_fences[i]), "vkCreateFence");
 	}
-	create_swapchain(buffer_width, buffer_height);
 }
 
-bool is_created() {
-	return swapchain != VK_NULL_HANDLE;
+WindowPtr create_window(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint32_t buffer_height) {
+	if(!instance)
+		instance = create_instance(false);
+	WindowPtr window{new Window{}};
+	window->vk_surface = create_surface(instance, display, surface);
+	if(!window->vk_surface)
+		GpuSelect::fall_back_to_gles("vkCreateWaylandSurfaceKHR failed");
+	if(!device)
+		init_device(window->vk_surface);
+	// The queue family was chosen for the first surface; Vulkan still wants each one queried before it is used.
+	VkBool32 can_present{VK_FALSE};
+	check(vkGetPhysicalDeviceSurfaceSupportKHR(physical_device, queue_family, window->vk_surface, &can_present),
+		"vkGetPhysicalDeviceSurfaceSupportKHR");
+	if(!can_present)
+		GpuSelect::fall_back_to_gles("the Vulkan queue cannot present to this monitor's surface");
+	create_swapchain(*window, buffer_width, buffer_height);
+	return window;
 }
 
-void resize(uint32_t, uint32_t) {
+void DestroyWindow::operator()(Window* window) const {
+	if(!window)
+		return;
+	vkDeviceWaitIdle(device);
+	destroy_swapchain_resources(*window);
+	if(window->swapchain)
+		vkDestroySwapchainKHR(device, window->swapchain, nullptr);
+	if(window->vk_surface)
+		vkDestroySurfaceKHR(instance, window->vk_surface, nullptr);
+	delete window;
+}
+
+void resize(Window&, uint32_t, uint32_t) {
 	// The swapchain follows the size passed to acquire, so it always matches the frame being drawn.
 }
 
@@ -552,14 +575,14 @@ sg_environment get_environment() {
 	return result;
 }
 
-sg_swapchain acquire(uint32_t buffer_width, uint32_t buffer_height) {
+sg_swapchain acquire(Window& w, uint32_t buffer_width, uint32_t buffer_height) {
 	sg_swapchain result{};
 	result.invalid = true;
 	if(is_acquired || buffer_width == 0 || buffer_height == 0) {
 		return result;
 	}
-	if(is_out_of_date || swapchain_extent.width != buffer_width || swapchain_extent.height != buffer_height) {
-		recreate_swapchain(buffer_width, buffer_height);
+	if(w.is_out_of_date || w.swapchain_extent.width != buffer_width || w.swapchain_extent.height != buffer_height) {
+		recreate_swapchain(w, buffer_width, buffer_height);
 	}
 
 	frame_slot = (frame_slot + 1) % k_frames_in_flight;
@@ -572,7 +595,7 @@ sg_swapchain acquire(uint32_t buffer_width, uint32_t buffer_height) {
 	VkResult status{};
 	for(int attempt{}; attempt < 2; ++attempt) {
 		status = vkAcquireNextImageKHR(device,
-			swapchain,
+			w.swapchain,
 			k_acquire_timeout_ns,
 			acquire_semaphores[frame_slot],
 			VK_NULL_HANDLE,
@@ -580,33 +603,33 @@ sg_swapchain acquire(uint32_t buffer_width, uint32_t buffer_height) {
 		if(status != VK_ERROR_OUT_OF_DATE_KHR) {
 			break;
 		}
-		recreate_swapchain(buffer_width, buffer_height);
+		recreate_swapchain(w, buffer_width, buffer_height);
 	}
 	if(status == VK_TIMEOUT || status == VK_NOT_READY || status == VK_ERROR_OUT_OF_DATE_KHR) {
 		Log::logger(Log::LogLevel::Debug, "Vulkan acquire skipped a frame({})", static_cast<int>(status));
 		return result;
 	}
 	if(status == VK_SUBOPTIMAL_KHR) {
-		is_out_of_date = true;
+		w.is_out_of_date = true;
 	} else {
 		check(status, "vkAcquireNextImageKHR");
 	}
 	is_acquired = true;
 
 	result                                   = {};
-	result.width                             = static_cast<int>(swapchain_extent.width);
-	result.height                            = static_cast<int>(swapchain_extent.height);
+	result.width                             = static_cast<int>(w.swapchain_extent.width);
+	result.height                            = static_cast<int>(w.swapchain_extent.height);
 	result.sample_count                      = 1;
 	result.color_format                      = sg_format;
 	result.depth_format                      = SG_PIXELFORMAT_NONE;
-	result.vulkan.render_image               = images[image_index];
-	result.vulkan.render_view                = views[image_index];
+	result.vulkan.render_image               = w.images[image_index];
+	result.vulkan.render_view                = w.views[image_index];
 	result.vulkan.present_complete_semaphore = acquire_semaphores[frame_slot];
-	result.vulkan.render_finished_semaphore  = render_finished[image_index];
+	result.vulkan.render_finished_semaphore  = w.render_finished[image_index];
 	return result;
 }
 
-bool present() {
+bool present(Window& w, const Damage&) {
 	if(!is_acquired) {
 		return false;
 	}
@@ -620,17 +643,17 @@ bool present() {
 	VkPresentInfoKHR info{};
 	info.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
 	info.waitSemaphoreCount = 1;
-	info.pWaitSemaphores    = &render_finished[image_index];
+	info.pWaitSemaphores    = &w.render_finished[image_index];
 	info.swapchainCount     = 1;
-	info.pSwapchains        = &swapchain;
+	info.pSwapchains        = &w.swapchain;
 	info.pImageIndices      = &image_index;
 	const auto status{vkQueuePresentKHR(queue, &info)};
 	if(status == VK_ERROR_OUT_OF_DATE_KHR) {
-		is_out_of_date = true;
+		w.is_out_of_date = true;
 		return false;
 	}
 	if(status == VK_SUBOPTIMAL_KHR) {
-		is_out_of_date = true;
+		w.is_out_of_date = true;
 		return true;
 	}
 	check(status, "vkQueuePresentKHR");
@@ -650,11 +673,6 @@ bool is_nvidia() {
 void shutdown() {
 	if(device) {
 		vkDeviceWaitIdle(device);
-		destroy_swapchain_resources();
-		if(swapchain) {
-			vkDestroySwapchainKHR(device, swapchain, nullptr);
-			swapchain = VK_NULL_HANDLE;
-		}
 		for(uint32_t i{}; i < k_frames_in_flight; ++i) {
 			vkDestroySemaphore(device, acquire_semaphores[i], nullptr);
 			vkDestroyFence(device, frame_fences[i], nullptr);
@@ -666,10 +684,6 @@ void shutdown() {
 		device = VK_NULL_HANDLE;
 	}
 	if(instance) {
-		if(vk_surface) {
-			vkDestroySurfaceKHR(instance, vk_surface, nullptr);
-			vk_surface = VK_NULL_HANDLE;
-		}
 		vkDestroyInstance(instance, nullptr);
 		instance = VK_NULL_HANDLE;
 	}

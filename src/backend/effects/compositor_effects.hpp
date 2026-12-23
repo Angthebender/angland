@@ -9,13 +9,20 @@ namespace CompositorEffects {
 /// @param tint_alpha Alpha of the island background; pixels well below it are left unblurred.
 void start(float tint_alpha);
 
+/// @brief Applies the blur shape again for another tint.
+void set_tint(float tint_alpha);
+
+/// @brief Returns the gap in logical pixels the compositor adds between reserved space and windows, 0 if unknown.
+[[nodiscard]] int get_window_gap();
+
 /// @brief Closes the connection and frees its memory; rules already sent stay until the compositor reloads.
 void stop();
 
 /// @brief Returns the fd to poll for compositor events, or -1.
 [[nodiscard]] int get_fd();
 
-/// @brief Handles poll results for get_fd(); reapplies the blur shape when the compositor dropped it.
-void process();
+/// @brief Handles poll results for get_fd(); reapplies the rules when the compositor dropped them.
+/// Returns true if the compositor reloaded its config, so the window gap may have changed.
+bool process();
 
 }

@@ -1,6 +1,3 @@
-// Angland Wayland backend
-
-//
 // This translation unit owns the native Wayland and layer-shell state; the
 // graphics-API surface lives in GpuSurface.
 //
@@ -12,7 +9,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
-#include <limits>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -56,10 +52,6 @@ unique_ptr<zwlr_layer_shell_v1, DeleteWayland<zwlr_layer_shell_v1_destroy> > lay
 unique_ptr<wp_fractional_scale_manager_v1, DeleteWayland<wp_fractional_scale_manager_v1_destroy> >
 fractional_scale_manager{nullptr};
 unique_ptr<wp_viewporter, DeleteWayland<wp_viewporter_destroy> > viewporter{nullptr};
-unique_ptr<wl_surface, DeleteWayland<wl_surface_destroy> > surface{nullptr};
-unique_ptr<wp_fractional_scale_v1, DeleteWayland<wp_fractional_scale_v1_destroy> > fractional_scale{nullptr};
-unique_ptr<wp_viewport, DeleteWayland<wp_viewport_destroy> > viewport{nullptr};
-unique_ptr<zwlr_layer_surface_v1, DeleteWayland<zwlr_layer_surface_v1_destroy> > layer_surface{nullptr};
 unique_ptr<wl_seat, DeleteWayland<wl_seat_release> > seat{nullptr};
 unique_ptr<wl_pointer, DeleteWayland<wl_pointer_release> > pointer{nullptr};
 unique_ptr<wl_keyboard, DeleteWayland<wl_keyboard_release> > keyboard{nullptr};
@@ -69,45 +61,81 @@ unique_ptr<xkb_keymap, DeleteWayland<xkb_keymap_unref> > xkb_map{nullptr};
 unique_ptr<xkb_state, DeleteWayland<xkb_state_unref> > xkb_kb_state{nullptr};
 unique_ptr<ext_background_effect_manager_v1, DeleteWayland<ext_background_effect_manager_v1_destroy> > effect_manager{
 	nullptr};
-unique_ptr<ext_background_effect_surface_v1, DeleteWayland<ext_background_effect_surface_v1_destroy> > background_effect
-{
-	nullptr};
 
-uint32_t current_width{};
-uint32_t current_height{};
-uint32_t configured_width{};
-uint32_t prev_configured_width{};
-uint32_t requested_width{};
-uint32_t requested_height{};
-uint32_t asked_width{};
-uint32_t asked_height{};
-uint32_t padding_side{};
-uint32_t padding_below{};
-uint32_t buffer_width{};
-uint32_t buffer_height{};
-bool     is_surface_configured{false};
-float    surface_scale{1.0f};
+struct SurfaceRect {
+	int32_t x{}, y{}, width{}, height{};
+	bool    operator==(const SurfaceRect&) const = default;
+};
+
+// One layer surface. Its size never changes while the island moves: resizing a centered layer makes the compositor
+// re-center it a frame before or after the matching buffer (and Hyprland animates the difference), which throws the
+// island sideways. The pill moves inside this transparent, click-through surface instead.
+// Members are declared parent first, so they are destroyed in reverse.
+struct Output {
+	unique_ptr<wl_surface, DeleteWayland<wl_surface_destroy> >                       surface{};
+	unique_ptr<wp_fractional_scale_v1, DeleteWayland<wp_fractional_scale_v1_destroy> > fractional_scale{};
+	unique_ptr<wp_viewport, DeleteWayland<wp_viewport_destroy> >                      viewport{};
+	unique_ptr<ext_background_effect_surface_v1, DeleteWayland<ext_background_effect_surface_v1_destroy> > effect{};
+	unique_ptr<zwlr_layer_surface_v1, DeleteWayland<zwlr_layer_surface_v1_destroy> >  layer{};
+	unique_ptr<wl_callback, DeleteWayland<wl_callback_destroy> >                      frame_callback{};
+	GpuSurface::WindowPtr                                                            window{};
+
+	uint32_t                              global{}; // registry name of the monitor, 0 when the compositor picks one
+	float                                 preferred_scale{1.f};
+	std::chrono::steady_clock::time_point frame_requested{};
+	bool                                  needs_frame{true};
+	bool                                  is_closed{};
+
+	// What the compositor was last told, so only changes are sent.
+	vector<array<int32_t, 4> > blur_sent{};
+	bool                       has_sent_blur{};
+	SurfaceRect                input_sent{-1, -1, -1, -1};
+	SurfaceRect                drawn{}; // where the island was in the last frame
+	int32_t                    zone_sent{-1};
+	uint32_t                   keyboard_sent{ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE};
+};
+
+struct Monitor {
+	uint32_t                                                global{};
+	unique_ptr<wl_output, DeleteWayland<wl_output_destroy> > output{};
+};
+
+vector<Monitor>             monitors{};
+vector<unique_ptr<Output> > outputs{};
+Output*                     current{};      // the one being drawn
+Output*                     pointer_on{};   // the one under the pointer
+Output*                     keyboard_on{};  // the one asking for or holding keyboard focus
+bool                        should_cover_all{true};
+bool                        has_monitor_change{};
+
+uint32_t    wanted_width{};
+uint32_t    wanted_height{};
+uint32_t    surface_width{};
+uint32_t    surface_height{};
+uint32_t    buffer_width{};
+uint32_t    buffer_height{};
+float       surface_scale{1.0f}; // the sharpest monitor's; the others are scaled down from it
+int32_t     exclusive_zone{};
+SurfaceRect input_rect{};
+SurfaceRect island_rect{};
 
 float pointer_x{};
 float pointer_y{};
-float pointer_center_x{};
-float last_rel_x{};
-bool  is_pointer_inside{};
 bool  is_pointer_motion_pending{};
 float pending_scroll{};
 bool  has_pointer_frames{}; // wl_pointer >= v5 groups events with wl_pointer.frame
 bool  has_pending_redraw{false};
 
-wl_callback*                          frame_callback{};
-std::chrono::steady_clock::time_point frame_requested{};
-
-void frame_done(void*, wl_callback* callback, uint32_t) {
-	wl_callback_destroy(callback);
-	if(callback == frame_callback)
-		frame_callback = nullptr;
+void frame_done(void* data, wl_callback*, uint32_t) {
+	static_cast<Output*>(data)->frame_callback.reset();
 }
 
 constexpr wl_callback_listener k_frame_listener{.done = frame_done};
+
+Output* find_output(const wl_surface* surface) {
+	const auto it{ranges::find_if(outputs, [surface](const auto& o) { return o->surface.get() == surface; })};
+	return it == outputs.end() ? nullptr : it->get();
+}
 
 int wayland_fd{-1};
 
@@ -116,7 +144,6 @@ Wayland::PointerCallbacks pointer_callbacks{};
 Wayland::KeyboardCallbacks keyboard_callbacks{};
 bool                       is_keyboard_focused{};
 bool                       is_keyboard_focusable{};
-bool                       has_interactivity_pending{};
 // ON_DEMAND only gets focus on hover or click, so focus is taken with EXCLUSIVE and
 // handed back to ON_DEMAND once it arrives; other windows can take it again from there.
 bool                       is_grabbing_keyboard{};
@@ -134,14 +161,14 @@ bool                       is_blur_enabled{false};
 bool                       has_blur_warned{false};
 bool                       is_blur_shaped{false};
 BlurShape                  blur_shape{};
-vector<array<int32_t, 4> > blur_sent{};
 vector<array<int32_t, 4> > blur_scratch{};
 
 void effect_capabilities(void*, ext_background_effect_manager_v1*, uint32_t flags) {
 	const bool is_capable{(flags & EXT_BACKGROUND_EFFECT_MANAGER_V1_CAPABILITY_BLUR) != 0};
 	if(is_capable != is_blur_capable) {
 		is_blur_capable = is_capable;
-		blur_sent.clear();
+		for(const auto& o : outputs)
+			o->has_sent_blur = false;
 		has_pending_redraw = true;
 	}
 	Log::logger(Log::LogLevel::Debug, "Background effect capabilities: 0x{:x}", flags);
@@ -196,8 +223,8 @@ void build_blur_rects(const BlurShape& shape, vector<array<int32_t, 4> >& out) {
 	}
 }
 
-void flush_blur() {
-	if(!background_effect || !is_blur_capable)
+void flush_blur(Output& o) {
+	if(!o.effect || !is_blur_capable)
 		return;
 
 	if(is_blur_enabled)
@@ -205,11 +232,11 @@ void flush_blur() {
 	else
 		blur_scratch.clear();
 
-	if(blur_scratch == blur_sent)
+	if(o.has_sent_blur && blur_scratch == o.blur_sent)
 		return;
 
 	if(blur_scratch.empty()) {
-		ext_background_effect_surface_v1_set_blur_region(background_effect.get(), nullptr);
+		ext_background_effect_surface_v1_set_blur_region(o.effect.get(), nullptr);
 	} else {
 		wl_region* region{wl_compositor_create_region(compositor.get())};
 		if(!region) {
@@ -218,15 +245,35 @@ void flush_blur() {
 		}
 		for(const auto& [x, y, w, h] : blur_scratch)
 			wl_region_add(region, x, y, w, h);
-		ext_background_effect_surface_v1_set_blur_region(background_effect.get(), region);
+		ext_background_effect_surface_v1_set_blur_region(o.effect.get(), region);
 		wl_region_destroy(region);
 	}
-	blur_sent.swap(blur_scratch);
+	o.blur_sent.swap(blur_scratch);
+	o.has_sent_blur = true;
+}
+
+// Clicks outside the island reach the window below.
+void flush_input(Output& o) {
+	if(o.input_sent == input_rect)
+		return;
+	wl_region* region{wl_compositor_create_region(compositor.get())};
+	if(!region)
+		return;
+	if(input_rect.width > 0 && input_rect.height > 0)
+		wl_region_add(region, input_rect.x, input_rect.y, input_rect.width, input_rect.height);
+	wl_surface_set_input_region(o.surface.get(), region);
+	wl_region_destroy(region);
+	o.input_sent = input_rect;
+}
+
+void flush_zone(Output& o) {
+	if(exchange(o.zone_sent, exclusive_zone) != exclusive_zone)
+		zwlr_layer_surface_v1_set_exclusive_zone(o.layer.get(), exclusive_zone);
 }
 
 void flush_pointer_motion() {
 	if(exchange(is_pointer_motion_pending, false) && pointer_callbacks.motion_) {
-		pointer_callbacks.motion_(pointer_x, pointer_y, pointer_center_x);
+		pointer_callbacks.motion_(pointer_x, pointer_y, static_cast<float>(surface_width) * .5f);
 	}
 }
 
@@ -239,18 +286,6 @@ void queue_pointer_motion(wl_fixed_t surface_x, wl_fixed_t surface_y) {
 	pointer_x = static_cast<float>(wl_fixed_to_double(surface_x));
 	pointer_y = static_cast<float>(wl_fixed_to_double(surface_y));
 
-	// An in-flight motion event may still use the pre-configure surface width.
-	float center_x{static_cast<float>(configured_width) * .5f};
-	if(prev_configured_width != 0) {
-		const float old_center{static_cast<float>(prev_configured_width) * .5f};
-		if(abs((pointer_x - old_center) - last_rel_x) < abs((pointer_x - center_x) - last_rel_x)) {
-			center_x = old_center;
-		} else {
-			prev_configured_width = 0;
-		}
-	}
-	pointer_center_x          = center_x;
-	last_rel_x                = pointer_x - center_x;
 	is_pointer_motion_pending = true;
 	if(!has_pointer_frames) {
 		flush_pointer_motion();
@@ -258,10 +293,9 @@ void queue_pointer_motion(wl_fixed_t surface_x, wl_fixed_t surface_y) {
 }
 
 void release_pointer_focus() {
-	if(!exchange(is_pointer_inside, false)) {
+	if(!exchange(pointer_on, nullptr)) {
 		return;
 	}
-	prev_configured_width     = 0;
 	is_pointer_motion_pending = false;
 	pending_scroll            = 0.f;
 	if(pointer_callbacks.leave_) {
@@ -288,29 +322,27 @@ void pointer_enter(void*,
 	wl_surface* entered_surface,
 	wl_fixed_t  surface_x,
 	wl_fixed_t  surface_y) {
-	if(entered_surface != surface.get()) {
+	pointer_on = find_output(entered_surface);
+	if(!pointer_on)
 		return;
-	}
-
-	is_pointer_inside     = true;
-	prev_configured_width = 0;
+	if(pointer_callbacks.enter_)
+		pointer_callbacks.enter_();
 	queue_pointer_motion(surface_x, surface_y);
 }
 
 void pointer_leave(void*, wl_pointer*, uint32_t, wl_surface* left_surface) {
-	if(left_surface == surface.get()) {
+	if(pointer_on && pointer_on->surface.get() == left_surface)
 		release_pointer_focus();
-	}
 }
 
 void pointer_motion(void*, wl_pointer*, uint32_t, wl_fixed_t surface_x, wl_fixed_t surface_y) {
-	if(is_pointer_inside) {
+	if(pointer_on) {
 		queue_pointer_motion(surface_x, surface_y);
 	}
 }
 
 void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t button, uint32_t state) {
-	if(!is_pointer_inside) {
+	if(!pointer_on) {
 		return;
 	}
 
@@ -323,7 +355,7 @@ void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t button, uin
 }
 
 void pointer_axis(void*, wl_pointer*, uint32_t, uint32_t axis, wl_fixed_t value) {
-	if(!is_pointer_inside || axis != WL_POINTER_AXIS_VERTICAL_SCROLL)
+	if(!pointer_on || axis != WL_POINTER_AXIS_VERTICAL_SCROLL)
 		return;
 	pending_scroll += static_cast<float>(wl_fixed_to_double(value));
 	if(!has_pointer_frames)
@@ -439,17 +471,16 @@ void keyboard_keymap(void*, wl_keyboard*, uint32_t format, int32_t fd, uint32_t 
 }
 
 void keyboard_enter(void*, wl_keyboard*, uint32_t, wl_surface* entered_surface, wl_array*) {
-	if(entered_surface != surface.get())
+	if(!find_output(entered_surface))
 		return;
 	is_keyboard_focused = true;
-	if(exchange(is_grabbing_keyboard, false)) {
-		has_interactivity_pending = true;
-		has_pending_redraw        = true;
-	}
+	if(exchange(is_grabbing_keyboard, false))
+		has_pending_redraw = true;
 }
 
 void keyboard_leave(void*, wl_keyboard*, uint32_t, wl_surface* left_surface) {
-	if(left_surface == surface.get())
+	// A null surface was destroyed under the focus, with its monitor.
+	if(!left_surface || find_output(left_surface))
 		release_keyboard_focus();
 }
 
@@ -498,16 +529,15 @@ constexpr wl_keyboard_listener k_keyboard_listener{
 	.repeat_info = keyboard_repeat_info,
 };
 
-void flush_interactivity() {
-	if(!exchange(has_interactivity_pending, false) || !layer_surface)
-		return;
-	auto mode{ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE};
-	if(is_keyboard_focusable) {
+void flush_interactivity(Output& o) {
+	uint32_t mode{ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE};
+	if(is_keyboard_focusable && keyboard_on == &o) {
 		mode = is_grabbing_keyboard
 			? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE
 			: ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
 	}
-	zwlr_layer_surface_v1_set_keyboard_interactivity(layer_surface.get(), mode);
+	if(exchange(o.keyboard_sent, mode) != mode)
+		zwlr_layer_surface_v1_set_keyboard_interactivity(o.layer.get(), mode);
 }
 
 void seat_capabilities(void*, wl_seat* current_seat, uint32_t capabilities) {
@@ -611,11 +641,20 @@ void registry_global(void*, wl_registry* registry, uint32_t name, const char* in
 		if(wl_seat_add_listener(seat.get(), &k_seat_listener, nullptr) == -1) {
 			Log::fatal("Failed to add Wayland seat listener");
 		}
+	} else if(interface_name == wl_output_interface.name) {
+		monitors.push_back({.global = name, .output = {}});
+		monitors.back().output.reset(static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, 1u)));
+		has_monitor_change = true;
 	}
 }
 
 void registry_remove(void*, wl_registry*, uint32_t id) {
-	Log::logger(Log::LogLevel::Error, "Wayland global resource removed (id: {})", id);
+	if(erase_if(monitors, [id](const Monitor& m) { return m.global == id; }) == 0)
+		return;
+	for(const auto& o : outputs)
+		if(o->global == id)
+			o->is_closed = true;
+	has_monitor_change = true;
 }
 
 constexpr wl_registry_listener k_registry_listener{
@@ -623,88 +662,10 @@ constexpr wl_registry_listener k_registry_listener{
 	.global_remove = registry_remove,
 };
 
-// Surface geometry changes are staged, not applied directly.
-//
-// With EGL, wl_egl_window_resize() only tells the driver which size the *next*
-// buffer should have; the driver decides when it actually reallocates (Mesa and
-// NVIDIA egl-wayland2 both do it on the first draw after the resize). Vulkan
-// recreates its swapchain at the applied size when the frame is acquired. The
-// viewport destination and layer size, however, are plain double-buffered
-// surface state committed by that very swap. If they get ahead of the driver,
-// the compositor scales a stale-size buffer into the new destination and the
-// whole island visibly shrinks/stretches for a frame.
-//
-// So the GPU surface is told right away, and the logical size, viewport and
-// layer size are switched together (in Wayland::sync_surface) right before the
-// next frame is drawn, so all of them land in the same commit as that buffer.
-uint32_t pending_width{};
-uint32_t pending_height{};
-uint32_t pending_buffer_width{};
-uint32_t pending_buffer_height{};
-bool     has_pending{false};
-
-void apply_pending() {
-	if(!has_pending) {
-		return;
-	}
-	if(layer_surface && (pending_width != current_width || pending_height != current_height)) {
-		zwlr_layer_surface_v1_set_size(layer_surface.get(), pending_width, pending_height);
-	}
-	if(viewport) {
-		wl_surface_set_buffer_scale(surface.get(), 1);
-		wp_viewport_set_destination(viewport.get(), static_cast<int>(pending_width), static_cast<int>(pending_height));
-	}
-	current_width  = pending_width;
-	current_height = pending_height;
-
-	if(!GpuSurface::is_created())
-		configured_width = current_width;
-
-	buffer_width       = pending_buffer_width;
-	buffer_height      = pending_buffer_height;
-	has_pending        = false;
-	has_pending_redraw = true;
-	Log::logger(Log::LogLevel::Debug, "Surface scale: {:.3f}", surface_scale);
-	Log::logger(Log::LogLevel::Debug, "GPU buffer: {}*{}", buffer_width, buffer_height);
-}
-
-void stage_size(uint32_t width, uint32_t height) {
-	if(width == 0 || height == 0 || width > static_cast<uint32_t>(numeric_limits<int32_t>::max()) ||
-		height > static_cast<uint32_t>(numeric_limits<int32_t>::max())) {
-		Log::fatal("Invalid logical surface size: {}*{}", width, height);
-	}
-	// A viewport maps the pixel buffer back to the logical surface size.
-	const float scale{viewport && fractional_scale ? surface_scale : 1.0f};
-	const float buf_w{round(static_cast<float>(width) * scale)};
-	const float buf_h{round(static_cast<float>(height) * scale)};
-	if(buf_w < 1 || buf_h < 1 || buf_w >= static_cast<float>(numeric_limits<int>::max()) ||
-		buf_h >= static_cast<float>(numeric_limits<int>::max())) {
-		Log::fatal("Invalid GPU buffer size: {}*{}", buf_w, buf_h);
-	}
-	pending_width         = width;
-	pending_height        = height;
-	pending_buffer_width  = static_cast<uint32_t>(buf_w);
-	pending_buffer_height = static_cast<uint32_t>(buf_h);
-	has_pending           = true;
-
-	if(GpuSurface::is_created()) {
-		GpuSurface::resize(pending_buffer_width, pending_buffer_height);
-	} else {
-		// Nothing renders yet: there is no driver state to wait for.
-		apply_pending();
-	}
-	has_pending_redraw = true;
-}
-
-// The size the surface is heading to: staged if a change is in flight.
-array<uint32_t, 2> get_target_size() {
-	return has_pending ? array{pending_width, pending_height} : array{current_width, current_height};
-}
-
+// The nearest size from `v` up that is a whole, and for the width even, number of physical pixels.
 uint32_t fit_extent(uint32_t v, bool is_even) {
-	const float scale{viewport && fractional_scale ? surface_scale : 1.0f};
 	for(uint32_t c{v}; c < v + 240; ++c) {
-		const float physical{static_cast<float>(c) * scale};
+		const float physical{static_cast<float>(c) * surface_scale};
 		const float rounded{round(physical)};
 		if(abs(physical - rounded) < 1e-3f && (!is_even || static_cast<uint32_t>(rounded) % 2 == 0)) {
 			return c;
@@ -713,63 +674,60 @@ uint32_t fit_extent(uint32_t v, bool is_even) {
 	return v;
 }
 
-void apply_size() {
-	const uint32_t width{fit_extent(asked_width + 2 * padding_side, true)};
-	const uint32_t height{fit_extent(asked_height + padding_below, false)};
-	if(width == requested_width && height == requested_height) {
+void apply_viewport(const Output& o) {
+	if(!o.viewport)
 		return;
-	}
-	requested_width  = width;
-	requested_height = height;
-	stage_size(width, height);
+	wl_surface_set_buffer_scale(o.surface.get(), 1);
+	wp_viewport_set_destination(o.viewport.get(), static_cast<int>(surface_width), static_cast<int>(surface_height));
 }
 
-void preferred_scale(void*, wp_fractional_scale_v1*, uint32_t scale) {
-	surface_scale      = static_cast<float>(scale) / 120.0f;
-	has_pending_redraw = true;
-	if(is_surface_configured) {
-		if(asked_width != 0 && asked_height != 0) {
-			// Re-fit to the new scale; force restaging even if the fit is unchanged.
-			requested_width = requested_height = 0;
-			apply_size();
-		} else {
-			const auto [width, height] = get_target_size();
-			stage_size(width, height);
-		}
+// Runs at start and when a monitor or its scale changes, never while the island animates.
+void update_scale() {
+	float scale{0.f};
+	if(viewporter && fractional_scale_manager)
+		for(const auto& o : outputs)
+			scale = max(scale, o->preferred_scale);
+	if(scale <= 0.f)
+		scale = 1.f;
+	if(scale == surface_scale && surface_width != 0)
+		return;
+	surface_scale  = scale;
+	surface_width  = fit_extent(wanted_width, true);
+	surface_height = fit_extent(wanted_height, false);
+	buffer_width   = static_cast<uint32_t>(lround(static_cast<float>(surface_width) * scale));
+	buffer_height  = static_cast<uint32_t>(lround(static_cast<float>(surface_height) * scale));
+	for(const auto& o : outputs) {
+		zwlr_layer_surface_v1_set_size(o->layer.get(), surface_width, surface_height);
+		apply_viewport(*o);
+		if(o->window)
+			GpuSurface::resize(*o->window, buffer_width, buffer_height);
 	}
+	has_pending_redraw = true;
+	Log::logger(Log::LogLevel::Debug, "Surface {}*{} at scale {:.3f}", surface_width, surface_height, surface_scale);
+}
+
+void preferred_scale(void* data, wp_fractional_scale_v1*, uint32_t scale) {
+	static_cast<Output*>(data)->preferred_scale = static_cast<float>(scale) / 120.0f;
+	update_scale();
 }
 
 constexpr wp_fractional_scale_v1_listener k_fractional_scale_listener{
 	.preferred_scale = preferred_scale,
 };
 
-void layer_surface_configure(void*, zwlr_layer_surface_v1* layer, uint32_t serial, uint32_t width, uint32_t height) {
+void layer_surface_configure(void* data, zwlr_layer_surface_v1* layer, uint32_t serial, uint32_t, uint32_t) {
+	auto& o{*static_cast<Output*>(data)};
 	zwlr_layer_surface_v1_ack_configure(layer, serial);
-
-	if(width != 0 && width != configured_width) {
-		prev_configured_width = configured_width;
-		configured_width      = width;
-	}
-
-	if(is_surface_configured) {
-		const uint32_t effective_width{width != 0 ? width : current_width};
-		if(effective_width != configured_width) {
-			prev_configured_width = configured_width;
-			configured_width      = effective_width;
-		}
+	if(o.window)
 		return;
-	}
-
-	current_width         = width != 0 ? width : requested_width;
-	current_height        = height != 0 ? height : requested_height;
-	configured_width      = current_width;
-	prev_configured_width = 0;
-	is_surface_configured = true;
-	stage_size(current_width, current_height);
+	apply_viewport(o);
+	o.window           = GpuSurface::create_window(display.get(), o.surface.get(), buffer_width, buffer_height);
+	has_pending_redraw = true;
 }
 
-void layer_surface_closed(void*, zwlr_layer_surface_v1*) {
-	Log::fatal("Layer surface was closed by compositor. Exiting...");
+void layer_surface_closed(void* data, zwlr_layer_surface_v1*) {
+	static_cast<Output*>(data)->is_closed = true;
+	has_monitor_change                    = true;
 }
 
 constexpr zwlr_layer_surface_v1_listener k_layer_surface_listener{
@@ -777,27 +735,106 @@ constexpr zwlr_layer_surface_v1_listener k_layer_surface_listener{
 	.closed    = layer_surface_closed,
 };
 
+void add_output(uint32_t global, wl_output* monitor) {
+	auto  owned{make_unique<Output>()};
+	auto& o{*owned};
+	o.global = global;
+	o.surface.reset(wl_compositor_create_surface(compositor.get()));
+	if(!o.surface)
+		Log::fatal("Failed to create surface");
+
+	if(fractional_scale_manager) {
+		o.fractional_scale.reset(
+			wp_fractional_scale_manager_v1_get_fractional_scale(fractional_scale_manager.get(), o.surface.get()));
+		if(!o.fractional_scale ||
+			wp_fractional_scale_v1_add_listener(o.fractional_scale.get(), &k_fractional_scale_listener, &o) == -1)
+			Log::fatal("Failed to create fractional scale object");
+	}
+	if(viewporter) {
+		o.viewport.reset(wp_viewporter_get_viewport(viewporter.get(), o.surface.get()));
+		if(!o.viewport)
+			Log::fatal("Failed to create viewport");
+	}
+	if(effect_manager) {
+		o.effect.reset(ext_background_effect_manager_v1_get_background_effect(effect_manager.get(), o.surface.get()));
+		if(!o.effect)
+			Log::logger(Log::LogLevel::Error, "Failed to create background effect object, blur disabled");
+	}
+
+	o.layer.reset(zwlr_layer_shell_v1_get_layer_surface(layer_shell.get(),
+		o.surface.get(),
+		monitor,
+		ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+		Wayland::k_layer_namespace.data()));
+	if(!o.layer || zwlr_layer_surface_v1_add_listener(o.layer.get(), &k_layer_surface_listener, &o) == -1)
+		Log::fatal("Failed to create layer surface");
+
+	outputs.push_back(std::move(owned));
+	if(surface_width == 0)
+		update_scale();
+	zwlr_layer_surface_v1_set_anchor(o.layer.get(), ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP);
+	zwlr_layer_surface_v1_set_size(o.layer.get(), surface_width, surface_height);
+	flush_zone(o);
+	flush_input(o);
+	wl_surface_commit(o.surface.get());
+}
+
+void drop_closed_outputs() {
+	for(auto it{outputs.begin()}; it != outputs.end();) {
+		Output* const o{it->get()};
+		if(!o->is_closed) {
+			++it;
+			continue;
+		}
+		if(pointer_on == o)
+			release_pointer_focus();
+		if(keyboard_on == o) {
+			keyboard_on = nullptr;
+			release_keyboard_focus();
+		}
+		it = outputs.erase(it);
+	}
+}
+
+// Brings the surfaces in line with the monitors that exist.
+void sync_outputs() {
+	has_monitor_change = false;
+	drop_closed_outputs();
+	if(should_cover_all) {
+		for(const auto& o : outputs)
+			o->is_closed = o->global == 0;
+		drop_closed_outputs();
+		for(const Monitor& m : monitors)
+			if(ranges::none_of(outputs, [&m](const auto& o) { return o->global == m.global; }))
+				add_output(m.global, m.output.get());
+	} else if(!outputs.empty()) {
+		// Keep the one in use; the others go.
+		Output* const kept{pointer_on ? pointer_on : outputs.front().get()};
+		for(const auto& o : outputs)
+			o->is_closed = o.get() != kept;
+		drop_closed_outputs();
+	} else if(!monitors.empty()) {
+		add_output(0, nullptr);
+	}
+	update_scale();
+	has_pending_redraw = true;
+}
+
+// A hidden surface gets no frame callbacks; do not freeze the animations over it.
+bool is_ready(const Output& o) {
+	constexpr auto k_frame_timeout{chrono::milliseconds{250}};
+	return o.window && (!o.frame_callback || chrono::steady_clock::now() - o.frame_requested > k_frame_timeout);
+}
+
 }
 
 namespace Wayland {
 
-void init(uint16_t island_width, uint16_t island_height, int32_t exclusive_zone, int32_t margin_top) {
-	if(island_width == 0 || island_height == 0) {
-		Log::fatal("Invalid island size: {}*{}", island_width, island_height);
-	}
-
-	// Hyprland Error
-	// see more info in Hyprland Discussion #12878
-	// we add 1 pixel to avoid the issue
-	// Widen before adding so a configured size of 65535 does not wrap to zero.
-	const uint32_t width{static_cast<uint32_t>(island_width) + 1};
-	const uint32_t height{static_cast<uint32_t>(island_height) + 1};
-
-	requested_width       = width;
-	requested_height      = height;
-	asked_width           = width;
-	asked_height          = height;
-	is_surface_configured = false;
+void init(uint16_t width, uint16_t height, int32_t zone, bool is_on_all_monitors) {
+	wanted_width     = width;
+	wanted_height    = height;
+	exclusive_zone   = zone;
+	should_cover_all = is_on_all_monitors;
 
 	// 1. Establish Wayland Connection & Registry
 	display.reset(wl_display_connect(nullptr));
@@ -830,131 +867,76 @@ void init(uint16_t island_width, uint16_t island_height, int32_t exclusive_zone,
 		Log::fatal("No layer shell found");
 	}
 
-	// 2. Setup Wayland Surface & Layer Shell
-	surface.reset(wl_compositor_create_surface(compositor.get()));
-
-	if(!surface) {
-		Log::fatal("Failed to create surface");
-	}
-
-	if(fractional_scale_manager) {
-		fractional_scale.reset(
-			wp_fractional_scale_manager_v1_get_fractional_scale(fractional_scale_manager.get(), surface.get()));
-		if(!fractional_scale) {
-			Log::fatal("Failed to create fractional scale object");
-		}
-		if(wp_fractional_scale_v1_add_listener(fractional_scale.get(), &k_fractional_scale_listener, nullptr) == -1) {
-			Log::fatal("Failed to add fractional scale listener");
-		}
-	}
-
-	if(viewporter) {
-		viewport.reset(wp_viewporter_get_viewport(viewporter.get(), surface.get()));
-		if(!viewport) {
-			Log::fatal("Failed to create viewport");
-		}
-	}
-
-	if(effect_manager) {
-		background_effect.reset(
-			ext_background_effect_manager_v1_get_background_effect(effect_manager.get(), surface.get()));
-		if(!background_effect) {
-			Log::logger(Log::LogLevel::Error, "Failed to create background effect object, blur disabled");
-		}
-	}
-
-	layer_surface.reset(zwlr_layer_shell_v1_get_layer_surface(layer_shell.get(),
-		surface.get(),
-		nullptr,
-		ZWLR_LAYER_SHELL_V1_LAYER_TOP,
-		k_layer_namespace.data()));
-
-	if(!layer_surface) {
-		Log::fatal("Failed to create layer surface");
-	}
-
-	zwlr_layer_surface_v1_set_anchor(layer_surface.get(), ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP);
-	zwlr_layer_surface_v1_set_size(layer_surface.get(), width, height);
-	zwlr_layer_surface_v1_set_exclusive_zone(layer_surface.get(), exclusive_zone);
-	zwlr_layer_surface_v1_set_margin(layer_surface.get(), margin_top, 0, 0, 0);
-
-	if(zwlr_layer_surface_v1_add_listener(layer_surface.get(), &k_layer_surface_listener, nullptr) == -1) {
-		Log::fatal("Failed to add layer surface listener");
-	}
-	wl_surface_commit(surface.get());
-
-	if(wl_display_roundtrip(display.get()) == -1) {
-		Log::fatal("Wayland roundtrip failed");
-	}
-
-	// clangd says infinity loop, but actually not.
-	while(!is_surface_configured) {
+	// 2. One surface per monitor. The first one also brings up the graphics device, so wait for it.
+	sync_outputs();
+	while(ranges::none_of(outputs, [](const auto& o) { return o->window != nullptr; })) {
 		if(wl_display_dispatch(display.get()) == -1) {
 			Log::fatal("Failed to wait for initial layer surface configure");
 		}
+		if(has_monitor_change)
+			sync_outputs();
 	}
-
-	// 3. Create the GPU surface
-	GpuSurface::init(display.get(), surface.get(), buffer_width, buffer_height);
 
 	wayland_fd = wl_display_get_fd(display.get());
 }
 
+bool has_ready_output() {
+	// With no monitor attached there is nothing to wait for, and the animations should still come to rest.
+	return outputs.empty() || ranges::any_of(outputs, [](const auto& o) { return is_ready(*o); });
+}
+
+void invalidate() {
+	for(const auto& o : outputs)
+		o->needs_frame = true;
+}
+
+bool begin_output() {
+	const auto it{ranges::find_if(outputs, [](const auto& o) { return o->needs_frame && is_ready(*o); })};
+	current = it == outputs.end() ? nullptr : it->get();
+	if(current)
+		current->needs_frame = false;
+	return current != nullptr;
+}
+
+GpuSurface::Window& get_window() {
+	return *current->window;
+}
+
 void swap_buffer() {
-	flush_blur();
-	flush_interactivity();
+	Output& o{*current};
+	flush_blur(o);
+	flush_input(o);
+	flush_zone(o);
+	flush_interactivity(o);
 	// Must precede the swap to be part of its commit.
-	if(frame_callback)
-		wl_callback_destroy(frame_callback);
-	frame_callback = wl_surface_frame(surface.get());
-	wl_callback_add_listener(frame_callback, &k_frame_listener, nullptr);
-	frame_requested = chrono::steady_clock::now();
-	if(!GpuSurface::present()) {
+	o.frame_callback.reset(wl_surface_frame(o.surface.get()));
+	wl_callback_add_listener(o.frame_callback.get(), &k_frame_listener, &o);
+	o.frame_requested = chrono::steady_clock::now();
+
+	// Only where the island was or is has changed; the rest of the surface is empty.
+	const auto to_buffer = [](int v) { return static_cast<float>(v) * surface_scale; };
+	const auto from{exchange(o.drawn, island_rect)};
+	const int  left{static_cast<int>(floor(to_buffer(min(from.x, island_rect.x))))};
+	const int  top{static_cast<int>(floor(to_buffer(min(from.y, island_rect.y))))};
+	const int  right{static_cast<int>(ceil(to_buffer(max(from.x + from.width, island_rect.x + island_rect.width))))};
+	const int  bottom{static_cast<int>(ceil(to_buffer(max(from.y + from.height, island_rect.y + island_rect.height))))};
+	const int  x{clamp(left, 0, static_cast<int>(buffer_width) - 1)};
+	const int  y{clamp(top, 0, static_cast<int>(buffer_height) - 1)};
+	const GpuSurface::Damage damage{x,
+		y,
+		clamp(right, x + 1, static_cast<int>(buffer_width)) - x,
+		clamp(bottom, y + 1, static_cast<int>(buffer_height)) - y};
+
+	if(!GpuSurface::present(*o.window, damage)) {
 		// Nothing was committed, so the callback would never fire; draw again instead.
-		wl_callback_destroy(frame_callback);
-		frame_callback     = nullptr;
+		o.frame_callback.reset();
+		o.needs_frame      = true;
 		has_pending_redraw = true;
-	} else if(current_width != configured_width) {
-		prev_configured_width = configured_width;
-		configured_width      = current_width;
 	}
-}
-
-void request_resize(uint16_t width, uint16_t height) {
-	if(!layer_surface) {
-		Log::fatal("request_resize called before layer_surface creation");
-	}
-
-	if(width == 0 || height == 0) {
-		Log::fatal("Island width and height must be positive");
-	}
-
-	if(!GpuSurface::is_created()) {
-		Log::fatal("GPU surface is not initialized");
-	}
-
-	// Hyprland Error
-	// see more info in Hyprland Discussion #12878
-	// we add 1 pixel to avoid the issue
-	// Widen before adding so a configured size of 65535 does not wrap to zero.
-
-	// plus another 1 for the sake of safety
-	asked_width  = static_cast<uint32_t>(width) + 1;
-	asked_height = static_cast<uint32_t>(height) + 1;
-	apply_size();
-}
-
-void set_surface_padding(uint16_t side, uint16_t below) {
-	if(side == padding_side && below == padding_below)
-		return;
-	padding_side  = side;
-	padding_below = below;
-	if(is_surface_configured && GpuSurface::is_created())
-		apply_size();
 }
 
 array<uint32_t, 2> get_surface_size() {
-	return {current_width, current_height};
+	return {surface_width, surface_height};
 }
 
 array<uint32_t, 2> get_buffer_size() {
@@ -962,28 +944,34 @@ array<uint32_t, 2> get_buffer_size() {
 }
 
 float get_scale() {
-	return viewport && fractional_scale ? surface_scale : 1.0f;
+	return surface_scale;
 }
 
-void apply_config(uint16_t width, uint16_t height, int32_t exclusive_zone, int32_t margin_top) {
-	if(width == 0 || height == 0) {
-		Log::fatal("Island width and height must be positive");
-	}
-	requested_width  = width;
-	requested_height = height;
+void set_exclusive_zone(int32_t zone) {
+	if(exchange(exclusive_zone, zone) != zone)
+		has_pending_redraw = true;
+}
 
-	zwlr_layer_surface_v1_set_exclusive_zone(layer_surface.get(), exclusive_zone);
+void set_all_monitors(bool is_on_all) {
+	if(exchange(should_cover_all, is_on_all) != is_on_all)
+		sync_outputs();
+}
 
-	zwlr_layer_surface_v1_set_margin(layer_surface.get(), margin_top, 0, 0, 0);
+void set_input_area(float x, float y, float width, float height) {
+	const int left{static_cast<int>(floor(x))};
+	const int top{static_cast<int>(floor(y))};
+	input_rect = {left, top, static_cast<int>(ceil(x + width)) - left, static_cast<int>(ceil(y + height)) - top};
+}
 
-	// The layer size is set together with the buffer once the driver catches up.
-	stage_size(width, height);
-
-	Log::logger(Log::LogLevel::Debug, "Applyed config: {}*{}", width, height);
+void set_island_area(float x, float y, float width, float height) {
+	// One pixel more on each side for the antialiased edge.
+	const int left{static_cast<int>(floor(x)) - 1};
+	const int top{static_cast<int>(floor(y)) - 1};
+	island_rect = {left, top, static_cast<int>(ceil(x + width)) + 1 - left, static_cast<int>(ceil(y + height)) + 1 - top};
 }
 
 void set_blur(bool is_enabled) {
-	if(is_enabled && !has_blur_warned && (!background_effect || !is_blur_capable)) {
+	if(is_enabled && !has_blur_warned && (!effect_manager || !is_blur_capable)) {
 		has_blur_warned = true;
 		Log::logger(Log::LogLevel::Warning,
 			"Compositor does not support blur via ext-background-effect-v1; background blur is disabled");
@@ -1011,16 +999,16 @@ void set_keyboard_callbacks(const KeyboardCallbacks& callbacks) {
 void set_keyboard_focusable(bool is_focusable) {
 	if(is_focusable == is_keyboard_focusable)
 		return;
-	if(is_focusable && layer_surface &&
-		zwlr_layer_surface_v1_get_version(layer_surface.get()) <
+	if(is_focusable && zwlr_layer_shell_v1_get_version(layer_shell.get()) <
 		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND_SINCE_VERSION) {
 		Log::logger(Log::LogLevel::Warning, "Compositor lacks layer-shell v4, keyboard input is unavailable");
 		return;
 	}
-	is_keyboard_focusable     = is_focusable;
-	is_grabbing_keyboard      = is_focusable;
-	has_interactivity_pending = true;
-	has_pending_redraw        = true;
+	is_keyboard_focusable = is_focusable;
+	is_grabbing_keyboard  = is_focusable;
+	if(is_focusable)
+		keyboard_on = pointer_on ? pointer_on : outputs.empty() ? nullptr : outputs.front().get();
+	has_pending_redraw = true;
 }
 
 void handle_events(short revents) {
@@ -1046,6 +1034,8 @@ void handle_events(short revents) {
 	if(wl_display_dispatch_pending(display.get()) == -1) {
 		Log::fatal("wl_display_dispatch_pending failed");
 	}
+	if(has_monitor_change)
+		sync_outputs();
 }
 
 short prepare_events() {
@@ -1085,36 +1075,9 @@ void shutdown() {
 		return;
 	}
 
-	if(frame_callback) {
-		wl_callback_destroy(frame_callback);
-		frame_callback = nullptr;
-	}
-
+	outputs.clear();
+	current = pointer_on = keyboard_on = nullptr;
 	GpuSurface::shutdown();
-}
-
-bool sync_surface() {
-	if(!has_pending) {
-		return false;
-	}
-	// Apply in the frame that is about to be drawn: every EGL driver seen so far
-	// (Mesa, NVIDIA egl-wayland2) reallocates the color buffer on the first draw
-	// after wl_egl_window_resize, and Vulkan acquires at the applied size, so this
-	// frame already renders into the new size.
-	// Note: eglQuerySurface cannot be used to wait for that, NVIDIA still reports
-	// the old size until the first draw.
-	apply_pending();
-	return true;
-}
-
-bool is_resize_pending() {
-	return has_pending;
-}
-
-bool is_frame_ready() {
-	// Hidden surfaces get no frame callbacks; don't freeze animations.
-	constexpr auto k_frame_timeout{chrono::milliseconds{250}};
-	return !frame_callback || chrono::steady_clock::now() - frame_requested > k_frame_timeout;
 }
 
 bool get_wayland_redraw() {

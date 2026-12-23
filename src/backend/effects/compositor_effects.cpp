@@ -49,6 +49,14 @@ void start(float tint_alpha) {
 		stop();
 }
 
+void set_tint(float tint_alpha) {
+	const float next{clamp(tint_alpha, 0.f, 1.f) * .5f};
+	if(!backend || next == threshold)
+		return;
+	threshold = next;
+	static_cast<void>(apply());
+}
+
 void stop() {
 	if(!backend)
 		return;
@@ -61,14 +69,19 @@ int get_fd() {
 	return backend ? backend->get_fd_() : -1;
 }
 
-void process() {
+int get_window_gap() {
+	return backend && backend->get_window_gap_ ? backend->get_window_gap_() : 0;
+}
+
+bool process() {
 	if(!backend)
-		return;
+		return false;
 	switch(backend->process_()) {
 		case Event::None: break;
-		case Event::Reapply: static_cast<void>(apply()); break;
+		case Event::Reapply: static_cast<void>(apply()); return true;
 		case Event::Closed: stop(); break;
 	}
+	return false;
 }
 
 }

@@ -61,10 +61,18 @@ struct AnglandConfig {
 	uint8_t custom_workspaces{5};
 	// Logical pixels between custom page items.
 	uint8_t custom_gap{14};
+
+	bool operator==(const AnglandConfig&) const = default;
 };
 
 /// @brief Loads the config file, writing the default config first if it is missing.
 void init();
+
+/// @brief Watches the config file; returns an fd that becomes readable when it changes, or -1.
+[[nodiscard]] int watch();
+
+/// @brief Handles a readable watch() fd; returns true if the settings changed. A broken file keeps the last good ones.
+bool reload();
 
 /// @brief Returns the config loaded by init().
 [[nodiscard]] const AnglandConfig& get_config();

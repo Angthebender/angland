@@ -78,11 +78,6 @@ constexpr float k_note_size{28.f};
 
 constexpr auto k_tick{milliseconds{34}}; // just under 30 fps
 
-constexpr Timing k_reveal{200.f, Ease::OutCubic};
-constexpr float  k_reveal_delay{70.f};
-constexpr float  k_reveal_scale{.96f};
-constexpr Spring k_press{.stiffness_ = 816.f, .damping_ = 49.f, .mass_ = 1.f}; // DESIGN section 7
-
 enum class Glyph : uint8_t {
 	Play,
 	Pause,
@@ -290,7 +285,7 @@ void show_icon(Button& button, size_t shown, bool should_animate) {
 		const float scale{i == shown ? 1.f : k_hidden_size};
 		if(should_animate) {
 			fade(icon.h_, i == shown ? 1.f : 0.f);
-			scale_icon(icon, scale, i == shown ? Springs::k_bouncy : k_press);
+			scale_icon(icon, scale, i == shown ? Springs::k_bouncy : Springs::k_press);
 			continue;
 		}
 		for(const Prop p : {Prop::Opacity, Prop::W, Prop::H})
@@ -353,7 +348,7 @@ void show_line(Handle h, string& shown, const string& text, FontHandle font) {
 		return;
 	context->cancel_animation(h, Prop::Opacity);
 	context->set_opacity(h, 0.f);
-	fade(h, k_primary, k_reveal);
+	fade(h, k_primary, Timings::k_content_in);
 }
 
 // Centers the lines on the artwork by their capitals; a title without an artist stands alone in the middle.
@@ -409,7 +404,7 @@ void show_empty(bool should_show, bool should_animate) {
 	is_idle        = should_show;
 	const auto set = [&](Handle h, float opacity) {
 		if(should_animate)
-			fade(h, opacity, k_reveal);
+			fade(h, opacity, Timings::k_content_in);
 		else
 			context->set_opacity(h, opacity);
 	};
@@ -561,7 +556,7 @@ void set_pressed(const Button& button, bool is_pressed) {
 	});
 	scale_icon(button.icons_[button.shown_],
 		is_pressed ? k_pressed_size : 1.f,
-		is_pressed ? k_press : Springs::k_bouncy);
+		is_pressed ? Springs::k_press : Springs::k_bouncy);
 }
 
 void click(const Button& button) {
@@ -954,14 +949,6 @@ void build() {
 	n.heart_    = make_button(k_right - k_heart_w * .5f, Glyph::Heart, Glyph::HeartFilled);
 }
 
-void reveal() {
-	context->set_opacity(content, 0.f);
-	context->set_scale(content, k_reveal_scale);
-	for(const Prop p : {Prop::Opacity, Prop::Scale})
-		context->animate(
-			Object::TAnimDesc{.h_ = content, .to_ = 1.f, .t_ = k_reveal, .delay_ = k_reveal_delay, .p_ = p});
-}
-
 }
 
 namespace MusicPlayerView {
@@ -982,7 +969,6 @@ void start(Object::Context& arg_ctx, Handle arg_bg, const Fonts& arg_fonts) {
 	is_running = true;
 	refresh(false);
 	refresh_artwork();
-	reveal();
 
 	Media::set_listener(on_media);
 	SpotifyBridge::set_listener(on_bridge);

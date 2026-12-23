@@ -17,6 +17,8 @@ struct Backend {
 	Event (*process_)(){};
 	/// Asks the compositor to blur only where the surface's alpha is above threshold; true on success.
 	bool (*apply_)(float threshold){};
+	/// Gap the compositor keeps above tiled windows; null if it has none or cannot tell.
+	int (*get_window_gap_)(){};
 };
 
 [[nodiscard]] const Backend& hyprland_backend();

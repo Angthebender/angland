@@ -49,6 +49,7 @@ Object::Context* context{};
 SwipeView::Fonts fonts{};
 
 void (*on_page)(StateType){};
+void (*on_lift)(float dy, bool is_released){};
 
 struct Drag {
 	float start_progress_{};
@@ -62,7 +63,8 @@ struct Session {
 	StateType page_{StateType::Clock};
 	float     progress_{}; // -1 custom, 0 clock, 1 lyrics
 
-	optional<Drag> drag_{};
+	optional<Drag>  drag_{};
+	optional<float> lift_from_{}; // pointer y where an upward drag started
 
 	Timer::EventHandle ticker_{};
 	Timer::EventHandle cull_timer_{};
@@ -338,6 +340,20 @@ void on_drag(const Object::Event& e) {
 	if(!s || e.button_ != Object::Button::Left)
 		return;
 
+	if(s->lift_from_) {
+		const float dy{e.y_ - *s->lift_from_};
+		const bool  is_released{e.type_ == Object::EventType::DragEnd};
+		if(is_released)
+			s->lift_from_.reset();
+		on_lift(dy, is_released); // may stop this view
+		return;
+	}
+	if(e.type_ == Object::EventType::DragStart && -e.dy_ > abs(e.dx_)) {
+		s->lift_from_ = e.y_ - e.dy_;
+		on_lift(e.dy_, false);
+		return;
+	}
+
 	if(e.type_ == Object::EventType::DragStart) {
 		begin_drag(e);
 		update_drag(e);
@@ -354,7 +370,8 @@ void build() {
 	const Handle       bg{s->bg_};
 	Nodes&             n{s->n_};
 	Object::LayoutData centered{};
-	centered.align_   = Object::Alignment::Center;
+	// Pinned to the top, so the page stays put while a panel collapses around it.
+	centered.align_   = Object::Alignment::Start;
 	centered.justify_ = Object::Justify::Center;
 	context->set_layout(bg, centered);
 	context->set_clip(bg, true);
@@ -371,10 +388,11 @@ void build() {
 
 namespace SwipeView {
 
-void init(Object::Context& ctx, const Fonts& arg_fonts, void (*arg_on_page)(StateType)) {
+void init(Object::Context& ctx, const Fonts& arg_fonts, void (*arg_on_page)(StateType), void (*arg_on_lift)(float, bool)) {
 	context = &ctx;
 	fonts   = arg_fonts;
 	on_page = arg_on_page;
+	on_lift = arg_on_lift;
 }
 
 void start(Handle bg, StateType page) {
@@ -398,12 +416,6 @@ void start(Handle bg, StateType page) {
 	Media::set_listener(on_media);
 	if(page == StateType::Lyrics)
 		Media::resync_position();
-}
-
-float get_drag_width() {
-	if(!s || !s->drag_)
-		return 0.f;
-	return max({LyricsView::get_width(), k_clock_w, CustomView::get_width()});
 }
 
 void stop() {

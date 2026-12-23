@@ -1,7 +1,8 @@
 #include "app/state_manager.hpp"
 
-#include <cmath>
+#include <algorithm>
 #include <utility>
+#include <vector>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -14,6 +15,7 @@
 #include "app/views/music_player.hpp"
 #include "app/views/swipe_view.hpp"
 #include "app/views/sysinfo.hpp"
+#include "backend/effects/compositor_effects.hpp"
 #include "backend/wayland.hpp"
 #include "config/config.hpp"
 #include "scene/animation.hpp"
@@ -21,22 +23,6 @@
 #include "utils/memory.hpp"
 
 using namespace std;
-
-// Sizes of the pages still to come, from the QML island. Built pages take theirs from size_of().
-
-// Size of Workspace (long_capsule): 220*38                   radius 19
-// Size of BluetoothExpanded: 410*165                         radius 32
-// Size of ControlCenterPowerView: 420*150                    radius 28
-// Size of NotificationCenter: 410*dynamic                    radius 28
-// Size of WallpaperPicker: 1100*260                          radius 28
-// Size of ApplicationLauncher: 1100*260                      radius 28
-// Size of FileShelf: 1100*260                                radius 28
-// Size of Clipboard: 520*350                                 radius 28
-// Size of ClipboardImagePreview: 520*400                     radius 28
-// Size of Weather: 460*340                                   radius 28
-// Size of Calendar: 420*340                                  radius 28
-// Size of Notification: (272–400)*(56 or 68)                 radius 28 (56/2) 或 34 (68/2)
-// Size of NotificationExpanded: 520*(84–240)                 radius 28
 
 namespace {
 struct StateSize {
@@ -76,8 +62,25 @@ Object::Handle          bg{};
 
 constexpr float k_hover_scale{1.03f};
 constexpr float k_drag_threshold{6.f};
+constexpr float k_start_scale{.4f};
+constexpr float k_lift_to_hide{14.f};  // how far up a drag has to go to hide the island
+constexpr float k_hidden_clearance{6.f};
+constexpr float k_reveal_width{240.f}; // strip at the screen edge that brings a hidden island back
+constexpr float k_reveal_height{2.f};
+constexpr float k_drop_widen_delay{150.f};
+
+float anchor_top{};
 
 StateType resting_state{StateType::Clock}; // collapsed page to return to
+
+void place_root() {
+	ctx.set_layout(root,
+		Object::LayoutData{
+			.padding_ = {.left_ = 0.f, .top_ = anchor_top, .right_ = 0.f, .bottom_ = 0.f},
+			.dir_     = Object::Direction::Row,
+			.justify_ = Object::Justify::Center,
+		});
+}
 
 bool is_expended(StateType type) {
 	switch(type) {
@@ -107,7 +110,12 @@ void on_bg_click(const Object::Event& e) {
 
 void hover(bool is_on);
 
-void resize(const uint32_t width, const uint32_t height, bool is_expended, float radius = -1.f) {
+void spring_to(const Prop p, const float to, const Spring& spring, const float delay = 0.f, AnimCallback on_done = {}) {
+	ctx.animate(Object::SAnimDesc{.h_ = bg, .to_ = to, .s_ = spring, .delay_ = delay, .p_ = p, .on_done_ = std::move(on_done)});
+}
+
+// Width, height and corners share one spring, so the island always changes as one shape.
+void resize(const StateSize& size, bool is_expended, const float delay = 0.f) {
 
 	Island::set_priority(is_expended ? Island::k_priority_expended : Island::k_priority_transition);
 
@@ -125,74 +133,84 @@ void resize(const uint32_t width, const uint32_t height, bool is_expended, float
 		};
 	}
 
-	ctx.animate(Object::SAnimDesc{
-		.h_       = bg,
-		.to_      = static_cast<float>(width),
-		.s_       = Springs::k_smooth,
-		.delay_   = 0,
-		.p_       = Prop::W,
-		.on_done_ = on_done,
-	});
-
-	ctx.animate(Object::SAnimDesc{
-		.h_       = bg,
-		.to_      = static_cast<float>(height),
-		.s_       = Springs::k_smooth,
-		.delay_   = 0,
-		.p_       = Prop::H,
-		.on_done_ = on_done,
-	});
-
-	if(radius != -1.f) {
-		ctx.animate(Object::TAnimDesc{
-			.h_       = bg,
-			.to_      = radius,
-			.t_       = Timings::k_smooth,
-			.delay_   = 0,
-			.p_       = Prop::Radius,
-			.on_done_ = nullptr,
-		});
-	}
+	const auto  width{static_cast<float>(size.width_)};
+	const auto  height{static_cast<float>(size.height_)};
+	const Frame now{ctx.get_frame(bg)};
+	const bool  is_growing{width * height > now.width_ * now.height_};
+	const auto& spring{is_growing ? Springs::k_expand : Springs::k_collapse};
+	spring_to(Prop::W, width, spring, delay, on_done);
+	spring_to(Prop::H, height, spring, delay, on_done);
+	spring_to(Prop::Radius, size.radius_, spring, delay);
 }
 
-void scale_bg(const float to) {
-	ctx.animate(Object::SAnimDesc{
-		.h_     = bg,
-		.to_    = to,
-		.s_     = Springs::k_gentle,
-		.delay_ = 0,
-		.p_     = Prop::Scale,
-	});
+void scale_bg(const float to, const Spring& spring = Springs::k_press) {
+	spring_to(Prop::Scale, to, spring);
 }
 
 void hover(const bool is_on) {
 	scale_bg(is_on ? k_hover_scale : 1.f);
 }
 
-// The only place that sizes the surface: it grows at once to fit where the island is heading,
-// and shrinks only once the island has settled, so it never clips the capsule mid-animation.
-void fit_surface() {
-	const Frame f{ctx.get_frame(bg)};
-	const auto  peak = [](Prop p, float now) { return max(now, ctx.get_anim_target(bg, p).value_or(now)); };
-	const float scale{max(1.f, peak(Prop::Scale, ctx.get_scale(bg)))};
-	const float w{max(peak(Prop::W, f.width_), SwipeView::get_drag_width())};
-	const float h{peak(Prop::H, f.height_)};
+float get_hidden_y() {
+	return -(anchor_top + static_cast<float>(Island::k_rest_height) * k_hover_scale + k_hidden_clearance);
+}
 
-	static uint16_t asked_w{}, asked_h{};
-	auto            need_w{static_cast<uint16_t>(ceil(w * scale))};
-	auto            need_h{static_cast<uint16_t>(ceil(h * scale))};
-	const bool      is_settling{ctx.is_animating(bg, Prop::W) || ctx.is_animating(bg, Prop::H) ||
-		ctx.is_animating(bg, Prop::Scale) || SwipeView::get_drag_width() > 0.f};
-	if(is_settling) {
-		need_w = max(need_w, asked_w);
-		need_h = max(need_h, asked_h);
+void move_island(const float y, const Spring& spring, AnimCallback on_done = {}) {
+	ctx.animate(Object::SAnimDesc{
+		.h_ = root, .to_ = y, .s_ = spring, .delay_ = 0.f, .p_ = Prop::Y, .on_done_ = std::move(on_done)});
+}
+
+// The gap above the pill is ours; the one below is ours plus the compositor's window gap. Reserve what makes them equal.
+void apply_zone() {
+	const auto& config{Config::get_config()};
+	int         zone{config.zone};
+	if(Island::get_island().is_hidden_)
+		zone = 0; // hidden means the windows get the space
+	else if(zone < 0)
+		zone = max(0, 2 * static_cast<int>(anchor_top) + Island::k_rest_height - CompositorEffects::get_window_gap());
+	Wayland::set_exclusive_zone(zone);
+}
+
+vector<Object::Handle> take_ghosts() {
+	vector<Object::Handle> kids{};
+	for(const Object::Handle h : ctx.children(bg))
+		kids.push_back(h);
+	for(Object::Handle& h : kids) {
+		if(!ctx.is_ghost(h))
+			h = ctx.make_ghost(h);
+		ctx.detach(h);
 	}
-	if(need_w == 0 || need_h == 0 || (need_w == asked_w && need_h == asked_h))
-		return;
-	asked_w = need_w;
-	asked_h = need_h;
-	Wayland::request_resize(need_w, need_h);
-	Island::request_redraw(true);
+	return kids;
+}
+
+// What the island showed fades out over the first moments of the change instead of vanishing.
+void fade_out(const vector<Object::Handle>& ghosts) {
+	for(const Object::Handle h : ghosts) {
+		ctx.attach(h, bg);
+		ctx.move_to_back(h);
+		if(ctx.is_animating(h, Prop::Opacity))
+			continue;
+		ctx.animate(Object::TAnimDesc{
+			.h_       = h,
+			.to_      = 0.f,
+			.t_       = Timings::k_content_out,
+			.delay_   = 0.f,
+			.p_       = Prop::Opacity,
+			.on_done_ = [h] { ctx.destroy(h); },
+		});
+	}
+}
+
+void fade_in(const float delay) {
+	vector<Object::Handle> kids{};
+	for(const Object::Handle h : ctx.children(bg))
+		if(!ctx.is_ghost(h))
+			kids.push_back(h);
+	for(const Object::Handle h : kids) {
+		ctx.set_opacity(h, 0.f);
+		ctx.animate(Object::TAnimDesc{
+			.h_ = h, .to_ = 1.f, .t_ = Timings::k_content_in, .delay_ = delay, .p_ = Prop::Opacity});
+	}
 }
 
 void on_hovered([[maybe_unused]] const Object::Event& event) {
@@ -210,13 +228,27 @@ void on_control_center_back();
 void on_swipe_page(const StateType page) {
 	resting_state = page;
 	Island::set_state(page);
-	const StateSize size{size_of(page)};
-	resize(size.width_, size.height_, false, size.radius_);
+	resize(size_of(page), false);
 	// The hover-leave of a drag released outside is dropped during the transition.
 	if(ctx.get_hovered() != bg && (ctx.get_scale(bg) != 1.f || ctx.is_animating(bg, Prop::Scale)))
 		scale_bg(1.f);
 	Island::request_redraw(true);
 }
+
+// Dragging the pill up pushes it out of the screen; letting go early drops it back.
+void on_lift(const float dy, const bool is_released) {
+	if(!is_released) {
+		ctx.cancel_animation(root, Prop::Y);
+		ctx.set_prop(root, Prop::Y, min(dy, 0.f));
+	} else if(dy <= -k_lift_to_hide) {
+		StateManager::hide();
+	} else {
+		move_island(0.f, Springs::k_expand);
+	}
+	Island::request_redraw(true);
+}
+
+void start_view(StateType state, float delay);
 }
 
 namespace StateManager {
@@ -224,6 +256,7 @@ void init(const Resources& arg_resources) {
 	resources = arg_resources;
 
 	const Config::AnglandConfig& config{Config::get_config()};
+	anchor_top = Settings::get_settings().anchor_top_;
 	root = ctx.create_root(Island::k_rest_width, Island::k_rest_height);
 
 	bg = ctx.create_rect(root,
@@ -240,11 +273,7 @@ void init(const Resources& arg_resources) {
 			.radius_ = Island::k_rest_radius,
 		});
 
-	ctx.set_layout(root,
-		Object::LayoutData{
-			.dir_     = Object::Direction::Row,
-			.justify_ = Object::Justify::Center,
-		});
+	place_root();
 
 	ctx.set_size_mode(bg, Object::Axis::Horizontal, Object::SizeMode::Fixed);
 	ctx.set_size_mode(bg, Object::Axis::Vertical, Object::SizeMode::Fixed);
@@ -256,44 +285,128 @@ void init(const Resources& arg_resources) {
 	ctx.on(bg, Object::EventType::HoverEnter | Object::EventType::HoverLeave, on_hovered);
 
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
-	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page);
+	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page, on_lift);
+	apply_zone();
 }
 
 Object::Context& get_context() {
 	return ctx;
 }
 
+void start() {
+	// It arrives as a dot that opens into the pill.
+	const auto side{static_cast<float>(Island::k_rest_height)};
+	ctx.set_size(bg, side, side);
+	ctx.set_scale(bg, k_start_scale);
+	ctx.set_opacity(bg, 0.f);
+	ctx.animate(Object::TAnimDesc{
+		.h_ = bg, .to_ = 1.f, .t_ = Timings::k_quick, .delay_ = 0.f, .p_ = Prop::Opacity});
+	switch_state(StateType::Clock);
+	scale_bg(1.f, Springs::k_expand);
+}
+
 void sync_surface() {
-	if(root)
-		fit_surface();
-	// Root follows the surface: it may only change in the frame the new buffer is used.
-	Wayland::sync_surface();
 	if(!root)
 		return;
-	// Actual size: the backend pads and rounds the requested one.
-	if(!Wayland::is_resize_pending()) {
-		const auto [w, h] = Wayland::get_surface_size();
-		ctx.set_size(root, static_cast<float>(w), static_cast<float>(h));
-		ctx.layout();
+	const auto [surface_w, surface_h] = Wayland::get_surface_size();
+	const auto width{static_cast<float>(surface_w)};
+	const auto height{static_cast<float>(surface_h)};
+	ctx.set_size(root, width, height);
+	ctx.layout();
+
+	const Frame f{ctx.get_absolute_frame(bg)};
+	Wayland::set_island_area(f.x_, f.y_, f.width_, f.height_);
+
+	// Input follows where the island is heading, so the pointer meets the final shape right away.
+	if(ctx.is_dragging()) {
+		Wayland::set_input_area(0.f, 0.f, width, height); // leaving the surface would end the drag
+	} else if(Island::get_island().is_hidden_) {
+		Wayland::set_input_area((width - k_reveal_width) * .5f, 0.f, k_reveal_width, k_reveal_height);
+	} else {
+		const Frame now{ctx.get_frame(bg)};
+		const auto  target = [](Prop p, float v) { return ctx.get_anim_target(bg, p).value_or(v); };
+		const float scale{target(Prop::Scale, ctx.get_scale(bg))};
+		const float w{target(Prop::W, now.width_) * scale};
+		Wayland::set_input_area((width - w) * .5f, anchor_top, w, target(Prop::H, now.height_) * scale);
 	}
 
-	const bool is_blur{Settings::get_settings().is_blur_};
+	const bool is_blur{Settings::get_settings().is_blur_ && f.y_ + f.height_ > 0.f};
 	Wayland::set_blur(is_blur);
-	if(is_blur) {
-		const Frame f{ctx.get_absolute_frame(bg)};
-		Wayland::set_blur_shape(f.x_,
-			f.y_,
-			f.width_,
-			f.height_,
-			ctx.rect(bg).get_radius() * ctx.get_absolute_scale(bg));
+	if(is_blur)
+		Wayland::set_blur_shape(f.x_, f.y_, f.width_, f.height_, ctx.rect(bg).get_radius() * ctx.get_absolute_scale(bg));
+}
+
+void hide() {
+	if(Island::get_island().is_hidden_)
+		return;
+	if(is_expended(Island::get_state()) || Island::get_state() == StateType::Osd)
+		switch_state(resting_state);
+	Island::set_hidden(true);
+	apply_zone();
+	move_island(get_hidden_y(), Springs::k_collapse, [] {
+		if(!Island::get_island().is_hidden_)
+			return;
+		// Nobody can see it: no clock, no lyrics, no bars.
+		stop();
+		Island::set_priority(Island::k_priority_normal);
+	});
+	Island::request_redraw(true);
+}
+
+void show(const StateType state) {
+	if(!Island::get_island().is_hidden_) {
+		if(state != Island::get_state())
+			switch_state(state);
+		return;
 	}
+	Island::set_hidden(false);
+	apply_zone();
+	// It comes down small and opens on the way.
+	if(const auto side{static_cast<float>(Island::k_rest_height)}; ctx.get_prop(root, Prop::Y).value_or(0.f) <= get_hidden_y() * .9f) {
+		for(const Prop p : {Prop::W, Prop::H, Prop::Radius, Prop::Scale})
+			ctx.cancel_animation(bg, p);
+		ctx.set_size(bg, side, side);
+		ctx.set_scale(bg, 1.f);
+		ctx.rect(bg).set_radius(Island::k_rest_radius);
+	}
+	start_view(state, k_drop_widen_delay);
+	move_island(0.f, Springs::k_drop);
+}
+
+bool is_hidden() {
+	return Island::get_island().is_hidden_;
+}
+
+StateType get_resting_state() {
+	return resting_state;
+}
+
+void apply_config(const bool should_rebuild) {
+	anchor_top = Settings::get_settings().anchor_top_;
+	ctx.rect(bg).set_color(Config::get_config().color);
+	place_root();
+	apply_zone();
+	if(should_rebuild && !is_hidden() && !is_expended(Island::get_state()))
+		switch_state(resting_state);
+	Island::request_redraw(true);
+}
+
+void refresh_zone() {
+	apply_zone();
 }
 
 void switch_state(const StateType state) {
-	stop();
+	start_view(state, 0.f);
+}
+}
+
+namespace {
+void start_view(const StateType state, const float delay) {
+	const vector<Object::Handle> ghosts{take_ghosts()};
+	StateManager::stop();
 	// The next state looks up again whatever fallback it needs, e.g. for a CJK title.
 	Api::release_font_fallbacks();
-Utils::trim_heap();
+	Utils::trim_heap();
 
 	Island::set_state(state);
 	Wayland::set_keyboard_focusable(is_expended(state));
@@ -362,11 +475,16 @@ Utils::trim_heap();
 			break;
 	}
 
-	const StateSize size{size_of(state)};
-	resize(size.width_, size.height_, is_expended(state), size.radius_);
+	ctx.set_clip(bg, true);
+	fade_in(delay + Timings::k_content_in_delay);
+	fade_out(ghosts);
+	resize(size_of(state), is_expended(state), delay);
 
 	Island::request_redraw(true);
 }
+}
+
+namespace StateManager {
 
 void handle_key(const Wayland::KeyEvent& event) {
 	const auto has_modifier = [&event](Wayland::KeyModifier m) { return (event.modifiers & to_underlying(m)) != 0; };

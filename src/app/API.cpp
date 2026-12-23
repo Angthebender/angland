@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <string_view>
 
+#include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
@@ -37,21 +38,31 @@ const Island::IslandState* island{};
 
 Renderer::GpuRenderer renderer{};
 
-// Leaving the surface ends a drag, so the surface grows while one runs. Not on press: growing
-// shifts the pointer's x, which would count towards the drag threshold.
-constexpr uint16_t k_drag_padding_side{320};
-constexpr uint16_t k_drag_padding_below{150};
+// The surface is one fixed size on every monitor: the widest page (640) with the room its spring and hover need,
+// and the tallest panel (452) below the largest gap the settings allow.
+constexpr uint16_t k_surface_width{680};
+constexpr uint16_t k_surface_height{Config::k_anchor_top_max + 480};
 
-void sync_drag_padding() {
-	const bool is_dragging{StateManager::get_context().is_dragging()};
-	Wayland::set_surface_padding(is_dragging ? k_drag_padding_side : 0, is_dragging ? k_drag_padding_below : 0);
+// Touching the screen edge has to be on purpose before a hidden island comes back.
+constexpr auto     k_reveal_dwell{milliseconds{120}};
+Timer::EventHandle reveal_timer{};
+
+void on_pointer_enter() {
+	if(!StateManager::is_hidden())
+		return;
+	Timer::cancel(reveal_timer);
+	reveal_timer = Timer::push(duration_cast<microseconds>(k_reveal_dwell),
+		[] {
+			reveal_timer = {};
+			StateManager::show(StateManager::get_resting_state());
+		},
+		0.f);
 }
 
 // Wayland input only feeds the scene's state machine and queues events; callbacks run later
 // from Api::run via dispatch_events(), outside Wayland dispatch.
 void on_pointer_motion(float x, float y, float center_x) {
 	StateManager::get_context().pointer_move(x, y, center_x);
-	sync_drag_padding();
 }
 
 void on_pointer_button(Wayland::PointerButton button, bool is_pressed) {
@@ -70,7 +81,6 @@ void on_pointer_button(Wayland::PointerButton button, bool is_pressed) {
 			return;
 	}
 	StateManager::get_context().pointer_button(b, is_pressed);
-	sync_drag_padding();
 }
 
 void on_pointer_scroll(float dy) {
@@ -78,8 +88,9 @@ void on_pointer_scroll(float dy) {
 }
 
 void on_pointer_leave() {
+	Timer::cancel(reveal_timer);
+	reveal_timer = {};
 	StateManager::get_context().pointer_cancel();
-	sync_drag_padding();
 }
 
 }
@@ -95,7 +106,7 @@ void init() {
 	Settings::init();
 	Log::logger(Log::LogLevel::Debug, "Settings initialized successfully");
 
-	Wayland::init(Island::k_rest_width, Island::k_rest_height, config.zone, config.anchor_top);
+	Wayland::init(k_surface_width, k_surface_height, 0, config.all_monitors);
 	Log::logger(Log::LogLevel::Debug, "Wayland initialized successfully");
 
 	Text::init();
@@ -114,14 +125,14 @@ void init() {
 	SysInfo::init();
 	Log::logger(Log::LogLevel::Debug, "Sysinfo initialized successfully");
 
-	if(Settings::get_settings().is_blur_)
-		CompositorEffects::start(config.color.get_rgba()[3]);
+	CompositorEffects::start(config.color.get_rgba()[3]);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
 		.button_ = on_pointer_button,
 		.scroll_ = on_pointer_scroll,
 		.leave_  = on_pointer_leave,
+		.enter_  = on_pointer_enter,
 	});
 
 	Wayland::set_keyboard_callbacks({.key = StateManager::handle_key});
@@ -168,7 +179,8 @@ void run() {
 		const nanoseconds frame_interval{settings.fps_ == 0 ? 0ns : nanoseconds{1s} / settings.fps_};
 		const nanoseconds frame_delay{frame_interval - (steady_clock::now() - last)};
 
-		if(island->should_redraw_ && Wayland::is_frame_ready() && frame_delay <= 0ns) {
+		bool has_stepped{};
+		if(island->should_redraw_ && Wayland::has_ready_output() && frame_delay <= 0ns) {
 			Island::request_redraw(false);
 
 			const float max_dt_ms{max(33.f, 2.f * duration<float, milli>{frame_interval}.count())};
@@ -185,10 +197,17 @@ void run() {
 				ctx.layout();
 			StateManager::sync_surface();
 
+			Wayland::invalidate();
+			has_stepped = true;
+		}
+
+		while(Wayland::begin_output()) {
 			Renderer::begin_frame();
 			Object::draw(ctx, renderer);
 			Renderer::end_frame();
+		}
 
+		if(has_stepped) {
 			// Opt-in test hook: reclaim NVIDIA compiler pages once the first frame is out.
 			static bool has_reclaimed{false};
 			if(const char* value{getenv("ANGLAND_NVIDIA_RECLAIM_COMPILER")};
@@ -207,7 +226,20 @@ void run() {
 	}
 }
 
+void apply_config() {
+	const auto old{Settings::get_settings()};
+	Settings::init();
+	const auto& now{Settings::get_settings()};
+	const auto& config{Config::get_config()};
+	Wayland::set_all_monitors(config.all_monitors);
+	CompositorEffects::set_tint(config.color.get_rgba()[3]);
+	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
+		old.custom_interval_ != now.custom_interval_ || old.custom_workspaces_ != now.custom_workspaces_ ||
+		old.custom_gap_ != now.custom_gap_);
+}
+
 void shutdown() {
+	Control::shutdown();
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();

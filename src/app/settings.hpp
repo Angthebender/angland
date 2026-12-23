@@ -13,6 +13,7 @@ using CustomItem = Config::CustomItem;
 /// @brief Application-wide settings loaded from the config file.
 struct AppSettings {
 	uint16_t                fps_{}; // frame cap; 0 = uncapped
+	float                   anchor_top_{}; // gap above the pill, logical pixels
 	bool                    is_blur_{false};
 	bool                    is_24h_{true};
 	std::vector<CustomItem> custom_items_{};    // left to right, no duplicates

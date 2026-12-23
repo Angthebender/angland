@@ -1,11 +1,18 @@
+#include <print>
+
 #include "app/API.hpp"
+#include "app/control.hpp"
+#include "app/main_loop.hpp"
 #include "app/state_manager.hpp"
 #include "utils/log.hpp"
 #include "utils/struct.hpp"
 
 using namespace std;
 
-int main([[maybe_unused]] int argc, char** argv) {
+int main(int argc, char** argv) {
+	if(argc > 1)
+		return Control::send(argv[1]);
+
 	Api::select_backend(argv);
 
 	frame_logger(Log::LogLevel::Debug,
@@ -17,6 +24,11 @@ int main([[maybe_unused]] int argc, char** argv) {
 		"./build/release-gcc/angland"
 		);
 
+	if(!Control::init()) {
+		println(stderr, "angland is already running; `angland help` lists what it can be told");
+		return 1;
+	}
+	MainLoop::init();
 	Api::select_for_wayland();
 
 	Api::init();
@@ -30,7 +42,7 @@ int main([[maybe_unused]] int argc, char** argv) {
 	};
 
 	StateManager::init(resources);
-	StateManager::switch_state(StateType::Clock);
+	StateManager::start();
 
 	Api::run();
 	Api::shutdown();

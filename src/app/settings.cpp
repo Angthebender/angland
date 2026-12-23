@@ -23,6 +23,7 @@ const AppSettings& get_settings() {
 void init() {
 	const Config::AnglandConfig& config{Config::get_config()};
 	settings.fps_     = config.fps;
+	settings.anchor_top_ = static_cast<float>(clamp(config.anchor_top, Config::k_anchor_top_min, Config::k_anchor_top_max));
 	settings.is_blur_ = config.blur;
 	settings.is_24h_  = config.twenty_four_h;
 
