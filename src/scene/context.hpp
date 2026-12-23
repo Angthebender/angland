@@ -84,6 +84,12 @@ public:
 	/// @brief Sets the corner radius in pixels.
 	RectView& set_radius(float r);
 
+	/// @brief Draws `pair` in place of the node, in surface coordinates, until nullptr is set. It must outlive that.
+	RectView& set_pair(const Liquid::Pair* pair);
+
+	/// @brief Leaves the node itself undrawn; it still clips and takes the pointer.
+	RectView& set_bare(bool is_bare);
+
 	/// @brief Returns the current color.
 	[[nodiscard]] Color get_color() const;
 
@@ -745,6 +751,18 @@ inline RectView& RectView::set_color(const Color& c) {
 inline RectView& RectView::set_radius(float r) {
 	if(auto* d = data())
 		d->radius_ = r < 0.f ? 0.f : r;
+	return *this;
+}
+
+inline RectView& RectView::set_pair(const Liquid::Pair* const pair) {
+	if(auto* d = data())
+		d->pair_ = pair;
+	return *this;
+}
+
+inline RectView& RectView::set_bare(const bool is_bare) {
+	if(auto* d = data())
+		d->is_bare_ = is_bare;
 	return *this;
 }
 

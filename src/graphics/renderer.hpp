@@ -5,6 +5,7 @@
 
 #include "graphics/texture.hpp"
 #include "utils/color.hpp"
+#include "utils/liquid.hpp"
 #include "utils/struct.hpp"
 
 namespace Renderer {
@@ -49,6 +50,9 @@ prepare_text(std::string_view text, FontHandle font, float scale, float sub_x = 
 struct GpuRenderer {
 	/// @brief Draws a solid rectangle with corner `radius` and `opacity`; `light` in [0, 1] shines on its edge.
 	void draw_rect(const Frame& frame, const Color& color, float radius, float light, float opacity);
+
+	/// @brief Draws the two shapes of `pair` as one, flowing together as far as its blend reaches.
+	void draw_pair(const Liquid::Pair& pair, const Color& color, float light, float opacity);
 
 	/// @brief Draws `texture` over `frame` sampling `uv`, multiplied by `tint`, with corner `radius` and `opacity`.
 	/// A mask texture is drawn as coverage of the tint alone.

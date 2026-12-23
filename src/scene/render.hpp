@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "context.hpp"
+#include "utils/liquid.hpp"
 
 namespace Object {
 
@@ -15,8 +16,10 @@ concept Renderer = requires(R& r,
 	const Texture&             t,
 	const FontHandle&          font,
 	float                      x,
-	const UvRect&              uv) {
+	const UvRect&              uv,
+	const Liquid::Pair&        pair) {
 	r.draw_rect(f, c, x /*radius*/, x /*light*/, x /*opacity*/);
+	r.draw_pair(pair, c, x /*light*/, x /*opacity*/);
 	r.draw_image(f, t, uv, g /*tint*/, x /*radius*/, x /*opacity*/);
 	r.draw_text(f, t, font, c, x /*opacity*/);
 	r.draw_ring(f, c, c /*track*/, x /*progress*/, x /*thickness*/, x /*opacity*/);
@@ -47,7 +50,10 @@ struct Drawer {
 			case Kind::Rect: {
 				const RectData& d{c.rects_[n.data_]};
 				radius = d.radius_ * p.scale_;
-				r.draw_rect(abs, d.color_, radius, d.light_, alpha);
+				if(d.pair_)
+					r.draw_pair(*d.pair_, d.color_, d.light_, alpha);
+				else if(!d.is_bare_)
+					r.draw_rect(abs, d.color_, radius, d.light_, alpha);
 				break;
 			}
 			case Kind::Image: {
