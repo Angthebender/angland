@@ -24,6 +24,30 @@ Evidence:
 
 ## Open
 
+### M-029 · P3 · perf · first launch after an install holds about 50 MB more
+Found: 2026-12-23, lead, measuring two monitors
+What happens: with an empty NVIDIA shader cache the driver compiles our shaders in-process and keeps about 40 MB of heap
+(79 MB total). From the second launch on it is 28-34 MB. Measure memory with a warm cache; look for a way to drop it.
+
+### M-028 · P2 · untested · different scales, Vulkan and real 240 Hz with several monitors
+Found: 2026-12-23, lead
+What happens: both rig monitors and both of the user's are scale 1. All monitors are drawn at the sharpest one's scale;
+scale 1.25 / 2 mixes and the Vulkan path with two windows still need a run.
+
+### M-027 · P2 · gap · all monitors mirror each other
+Found: 2026-12-23, lead, by design for now
+What happens: opening the player on one monitor opens it on the other too. Only the one under the pointer should expand.
+
+### M-026 · P2 · bug · jitter: the island jumped sideways on every open, close and volume change
+Found: 2026-12-23, the director, on the real desktop. Phase 0 missed it: animations were off in the nested session.
+Cause: the layer surface was resized; Hyprland re-centered and animated it apart from the buffer.
+Measured before: up to -105 px on close, -43 px on the volume HUD. Fixed in e9152fc: one fixed surface, 0 off-center
+frames in about 1,190. To close: test-engineer repeats `build/rig/center.py` and the director confirms on the desktop.
+
+### M-025 · P2 · design · gap above the pill was 2 px and 22 px below
+Found: 2026-12-23, the director. The reserved zone ignored `general:gaps_out`. Now `zone: -1` balances both to
+`anchor_top` (10 px). A gap larger than the pill plus twice the margin cannot be balanced; it only shrinks the zone to 0.
+
 ### M-022 · P3 · gap · 30 s battery poll when UPower is missing
 Found: 2026-12-23, performance judge
 Where: `src/backend/sysinfo/power.cpp:27`, `start_poll()`. Breaks the "no polling" rule. Inactive here because UPower runs.
@@ -142,5 +166,7 @@ Closed 2026-12-23 by the performance judge: it re-measured idle, Control Center,
 `scripts/perf.sh` and got matching results. What is still unmeasured is in M-009 and M-017.
 
 ## Lessons
+- Test in a session configured like the user's: with Hyprland animations on and the same gaps. Phase 0 switched them off and missed the worst bug.
+- Set XDG_CACHE_HOME in private test sessions, or the driver recompiles shaders and memory reads 50 MB high.
 - Check the state on screen before trusting a measurement. Three samples in phase 0 measured the wrong state.
 - Measure growth over the full window the budget names. Short windows hide steps.
