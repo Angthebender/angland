@@ -24,6 +24,12 @@ Evidence:
 
 ## Open
 
+### M-065 · P1 · bug · opening the timer over the Wi-Fi page could end the island (same limit as M-051)
+Found: 2026-12-23, ui-engineer (timer), ASan build switching quickly between Wi-Fi and the timer: `IMAGE_POOL_EXHAUSTED`, exit.
+Cause: a page that fades out keeps its textures. Wi-Fi has up to about 96, the timer's wheels, presets and tabs about 27, the
+pool had 128. The release build passed the same script, so this depends on timing and on how many networks are near.
+Fixed by c73d200 on `foundation` (pool of 512, no exit when full). Waiting for the test-engineer.
+
 ### M-064 · P3 · process · M-052 was found and fixed twice
 Found: 2026-12-23, ui-engineer (timer), merging `foundation`: both branches had fixed `is_inside()`. The version of `foundation` is kept.
 
