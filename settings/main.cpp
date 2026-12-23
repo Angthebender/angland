@@ -3,9 +3,13 @@
 #include <QQuickStyle>
 
 int main(int argc, char *argv[]) {
+    // Outside GNOME and KDE, Qt only follows the desktop's dark or light preference through the portal theme.
+    if(qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME"))
+        qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName("Angland");
-    QGuiApplication::setApplicationName("settings");
+    QGuiApplication::setApplicationName("Angland Settings");
     QGuiApplication::setDesktopFileName("angland-settings");
     QQuickStyle::setStyle("Basic");
 

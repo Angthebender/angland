@@ -1,30 +1,25 @@
 import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Effects
 import AnglandSettings
 
-// Drag items from the shelf into the island to add them, along the island to reorder,
-// and back onto the shelf to remove them. Every drop saves ConfigStore.custom_items.
-Item {
+// The custom page as the island shows it, over a shelf with every item it can have.
+// Drag between the two, or click an item in the shelf. Every change saves ConfigStore.custom_items.
+Column {
     id: editor
 
     // itemId matches Config::CustomItem.
     readonly property var allDefinitions: [
-        {itemId: 0, name: "CPU", icon: "custom-icons/cpu.png", sample: "50%"},
-        {itemId: 1, name: "Memory", icon: "custom-icons/ram.png", sample: "50%"},
-        {itemId: 2, name: "Battery", icon: "charging-icons/static/battery.png", sample: "50%"},
-        {
-            itemId: 3,
-            name: "Workspaces",
-            icon: "",
-            sample: "",
-            // Sample window counts of workspaces 1..5, and the active workspace, for the preview.
-            bars: [2, 1, 3, 0, 1],
-            active: 3
-        },
+        {itemId: 0, name: "CPU", icon: "custom-icons/cpu.png", sample: "24%"},
+        {itemId: 1, name: "Memory", icon: "custom-icons/ram.png", sample: "41%"},
+        {itemId: 2, name: "Battery", icon: "charging-icons/static/battery.png", sample: "80%"},
+        // Window counts of workspaces 1 to 5, and the active workspace.
+        {itemId: 3, name: "Workspaces", icon: "", sample: "", bars: [2, 1, 3, 0, 1], active: 3},
         {itemId: 4, name: "Window", icon: "custom-icons/window.png", sample: "Ghostty"}
     ]
     readonly property int workspacesId: 3
     readonly property int windowId: 4
-    // What the island can show on this compositor; without any workspace support the item is not offered.
+    // What the island can show on this compositor; an item without support is not offered.
     readonly property bool hasWorkspaces: ConfigStore.workspace_support !== 0
     readonly property bool hasWindowCounts: ConfigStore.workspace_support === 2
     readonly property bool hasFocusedWindow: ConfigStore.focused_window_support
@@ -42,16 +37,11 @@ Item {
     property int dragItemId: -1
     property bool dragFromIsland: false
     property int dragIndex: -1
-    property real dragX: 0
-    property real dragY: 0
-    property real grabX: 0
-    property real grabY: 0
     property bool overIsland: false
     property int dropIndex: -1
 
     width: parent ? parent.width : 0
-    // Same 20px gap above the next row's divider as SettingRow leaves around its content.
-    implicitHeight: column.y + column.implicitHeight + 20
+    spacing: 16
 
     ListModel {
         id: selected
@@ -59,12 +49,17 @@ Item {
 
     Component.onCompleted: load()
 
-    function definition(itemId) {
-        for (let i = 0; i < definitions.length; i++) {
-            if (definitions[i].itemId === itemId)
-                return definitions[i]
+    Connections {
+        target: ConfigStore
+        function onChanged() {
+            // The file may have been edited by hand.
+            if (!editor.dragActive && ConfigStore.custom_items.join() !== editor.ids.concat(editor.hiddenIds).join())
+                editor.load()
         }
-        return null
+    }
+
+    function definition(itemId) {
+        return definitions.find(d => d.itemId === itemId) ?? null
     }
 
     function isSelected(itemId) {
@@ -80,6 +75,7 @@ Item {
 
     function load() {
         selected.clear()
+        sync()
         const items = ConfigStore.custom_items
         hiddenIds = items.filter(id => !definition(id) && allDefinitions.some(d => d.itemId === id))
         for (let i = 0; i < items.length; i++) {
@@ -95,19 +91,44 @@ Item {
         ConfigStore.custom_items = ids.concat(hiddenIds)
     }
 
-    function contains(target, x, y) {
-        const p = editor.mapToItem(target, x, y)
+    function insert(index, itemId) {
+        selected.insert(index, {itemId: itemId})
+        save()
+    }
+
+    function remove(index) {
+        selected.remove(index, 1)
+        save()
+    }
+
+    function move(from, to) {
+        if (to === from || to < 0 || to >= selected.count)
+            return
+        selected.move(from, to, 1)
+        save()
+    }
+
+    function toggle(itemId) {
+        const index = ids.indexOf(itemId)
+        if (index === -1)
+            insert(selected.count, itemId)
+        else
+            remove(index)
+    }
+
+    function contains(target, point) {
+        const p = overlay.mapToItem(target, point.x, point.y)
         return p.x >= 0 && p.x <= target.width && p.y >= 0 && p.y <= target.height
     }
 
-    // Index the dragged item would take, judged against the centers of the other chips.
-    function indexAt(x) {
-        const local = editor.mapToItem(chipRow, x, 0).x
+    // Index the dragged item would take, judged against the centers of the other items.
+    function indexAt(point) {
+        const local = overlay.mapToItem(itemRow, point.x, point.y).x
         let index = 0
-        for (let i = 0; i < chips.count; i++) {
+        for (let i = 0; i < slots.count; i++) {
             if (dragFromIsland && i === dragIndex)
                 continue
-            const slot = chips.itemAt(i)
+            const slot = slots.itemAt(i)
             if (local < slot.x + slot.width / 2)
                 return index
             index++
@@ -115,58 +136,50 @@ Item {
         return index
     }
 
-    // x of the insertion marker inside the island; slots carry half a gap on each side.
+    // x of the insertion marker inside the pill; slots carry half a gap on each side.
     function markerX(index) {
         let seen = 0
-        for (let i = 0; i < chips.count; i++) {
+        for (let i = 0; i < slots.count; i++) {
             if (dragFromIsland && i === dragIndex)
                 continue
             if (seen === index)
-                return chipRow.x + chips.itemAt(i).x
+                return itemRow.x + slots.itemAt(i).x
             seen++
         }
-        return seen === 0 ? island.width / 2 : chipRow.x + chipRow.width
+        return seen === 0 ? stage.pill.width / 2 : itemRow.x + itemRow.width
     }
 
-    function begin(chip, mouseX, mouseY) {
-        dragItemId = chip.itemId
-        dragFromIsland = chip.inIsland
-        dragIndex = chip.index
-        grabX = mouseX
-        grabY = mouseY
+    function beginDrag(itemId, fromIsland, index) {
+        dragItemId = itemId
+        dragFromIsland = fromIsland
+        dragIndex = index
         dragActive = true
-        move(chip, mouseX, mouseY)
     }
 
-    function move(chip, mouseX, mouseY) {
-        const p = chip.mapToItem(editor, mouseX, mouseY)
-        dragX = p.x - grabX
-        dragY = p.y - grabY
-        overIsland = contains(island, p.x, p.y)
-        dropIndex = overIsland ? indexAt(p.x) : -1
+    // `point` is in the overlay's coordinates.
+    function updateDrag(point) {
+        ghost.x = point.x - ghost.width / 2
+        ghost.y = point.y - ghost.height / 2
+        overIsland = contains(stage.pill, point)
+        dropIndex = overIsland ? indexAt(point) : -1
     }
 
-    function finish(chip, mouseX, mouseY) {
-        const p = chip.mapToItem(editor, mouseX, mouseY)
-        if (contains(island, p.x, p.y)) {
-            const to = indexAt(p.x)
-            if (dragFromIsland) {
-                if (to !== dragIndex) {
-                    selected.move(dragIndex, to, 1)
-                    save()
-                }
-            } else if (!isSelected(dragItemId)) {
-                selected.insert(to, {itemId: dragItemId})
-                save()
-            }
-        } else if (dragFromIsland && contains(shelf, p.x, p.y)) {
-            selected.remove(dragIndex, 1)
-            save()
-        }
-        cancel()
+    function finishDrag(point) {
+        const isOver = contains(stage.pill, point)
+        const to = isOver ? indexAt(point) : -1
+        const itemId = dragItemId
+        const from = dragFromIsland ? dragIndex : -1
+        const isRemoved = from >= 0 && contains(shelf, point)
+        cancelDrag()
+        if (isOver && from >= 0)
+            move(from, to)
+        else if (isOver && !isSelected(itemId))
+            insert(to, itemId)
+        else if (isRemoved)
+            remove(from)
     }
 
-    function cancel() {
+    function cancelDrag() {
         dragActive = false
         dragItemId = -1
         dragFromIsland = false
@@ -175,305 +188,376 @@ Item {
         dropIndex = -1
     }
 
-    // Same divider as SettingRow, under the section title.
-    Rectangle {
-        width: parent.width
-        height: 1
-        color: Theme.lineColor
-    }
+    IslandPreview {
+        id: stage
 
-    Column {
-        id: column
-        y: 12
-        width: parent.width
-        spacing: 20
+        z: 1
+        implicitHeight: 96
+        gap: (height - pillHeight) / 2
+        showClock: false
+        // The same padding and least width as the island's page.
+        pillWidth: Math.max(220, itemRow.width - editor.gap + 38)
 
-        Item {
-            width: parent.width
-            height: 96
-
-            Rectangle {
-                id: island
-
-                readonly property real wanted: chipRow.width + 48 - editor.gap
-
-                anchors.centerIn: parent
-                width: Math.min(parent.width, Math.max(200, wanted))
-                height: 48
-                radius: height / 2
-                color: "#000000"
-                border.width: editor.overIsland ? 1.5 : 0
-                border.color: Theme.mutedColor
-
-                Behavior on width {
-                    NumberAnimation {
-                        duration: 220
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: selected.count === 0 && !editor.overIsland
-                    text: "Drop items here"
-                    color: "#80ffffff"
-                    font.family: Theme.sansFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                }
-
-                Row {
-                    id: chipRow
-                    anchors.centerIn: parent
-
-                    Repeater {
-                        id: chips
-                        model: selected
-
-                        Item {
-                            // Collapses while its chip is being dragged, so the others close the gap.
-                            width: editor.dragActive && editor.dragFromIsland && editor.dragIndex === index
-                                ? 0 : chip.width + editor.gap
-                            height: chip.height
-                            clip: true
-
-                            Behavior on width {
-                                NumberAnimation {
-                                    duration: 180
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
-
-                            Chip {
-                                id: chip
-                                x: editor.gap / 2
-                                itemId: model.itemId
-                                index: model.index
-                                inIsland: true
-                            }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: editor.overIsland && editor.dropIndex >= 0
-                    x: editor.markerX(editor.dropIndex) - width / 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 2
-                    height: 22
-                    radius: 1
-                    color: "#ffffff"
-                }
-            }
-        }
-
-        Item {
-            id: shelf
-            width: parent.width
-            height: shelfFlow.implicitHeight
-
-            Flow {
-                id: shelfFlow
-                width: parent.width
-                spacing: 10
-
-                Repeater {
-                    model: editor.definitions
-
-                    Chip {
-                        itemId: modelData.itemId
-                        inIsland: false
-                        showName: true
-                        isUsed: editor.isSelected(modelData.itemId)
-                    }
-                }
-            }
-        }
-    }
-
-    Chip {
-        visible: editor.dragActive
-        itemId: editor.dragItemId
-        inIsland: editor.dragFromIsland
-        showName: !editor.dragFromIsland
-        isInteractive: false
-        x: editor.dragX
-        y: editor.dragY
-        z: 100
-        opacity: 0.92
-    }
-
-    component Chip: Rectangle {
-        id: chip
-
-        property int itemId: -1
-        property int index: -1
-        property bool inIsland
-        property bool showName: false
-        property bool isUsed: false
-        property bool isInteractive: true
-        readonly property var def: editor.definition(itemId)
-        readonly property bool hasBars: chip.def !== null && chip.def.bars !== undefined
-        readonly property bool showBars: hasBars && !showName
-        // The sample workspaces the island would show under the current limit, centered on the active one.
-        readonly property var shownBars: {
-            if (!hasBars)
-                return []
-            const all = def.bars
-            const count = Math.min(all.length, ConfigStore.custom_workspaces)
-            const first = Math.max(0, Math.min(def.active - 1 - Math.floor(count / 2), all.length - count))
-            const out = []
-            for (let i = first; i < first + count; i++)
-                out.push({workspaceId: i + 1, windows: all[i]})
-            return out
-        }
-        readonly property bool isHeld: editor.dragActive && editor.dragItemId === itemId
-            && editor.dragFromIsland === inIsland && isInteractive
-
-        width: content.width + (inIsland ? 0 : 24)
-        height: inIsland ? 32 : 38
-        radius: inIsland ? 0 : height / 2
-        color: inIsland ? "transparent" : "#000000"
-        opacity: isHeld ? 0 : (isUsed ? 0.35 : 1)
-
-        // Same font as the value text, so the workspace columns can stand on its baseline.
-        FontMetrics {
-            id: valueMetrics
-            font.family: Theme.sansFamily
-            font.pixelSize: 17
-            font.bold: true
+        TextLabel {
+            anchors.centerIn: parent
+            visible: selected.count === 0 && !editor.overIsland
+            text: "Drag items here"
+            color: "#A6FFFFFF"
         }
 
         Row {
-            id: content
+            id: itemRow
+
             anchors.centerIn: parent
-            spacing: 6
+            height: parent.height
 
-            Image {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: chip.def && chip.def.icon.length > 0
-                source: visible ? "file://" + ConfigStore.resource_dir + "/" + chip.def.icon : ""
-                width: 22
-                height: 22
-                sourceSize.width: 64
-                sourceSize.height: 64
-                smooth: true
-                mipmap: true
-            }
+            Repeater {
+                id: slots
+                model: selected
 
-            // Workspaces preview without window counts, drawn like the island: a dot per workspace, the
-            // active one stretched into a pill.
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: chip.showBars && !editor.hasWindowCounts
-                spacing: 5
+                Item {
+                    id: slot
 
-                Repeater {
-                    model: chip.shownBars
+                    required property int index
+                    required property int itemId
+                    readonly property bool isHeld: editor.dragActive && editor.dragFromIsland
+                        && editor.dragIndex === index
 
-                    Rectangle {
-                        required property var modelData
-                        readonly property bool isActive: modelData.workspaceId === chip.def.active
+                    // Closes while its item is being dragged, so the others move together.
+                    width: isHeld ? 0 : reading.width + editor.gap
+                    height: parent.height
+                    opacity: isHeld ? 0 : 1
 
-                        width: isActive ? 20 : 6
-                        height: 6
-                        radius: 3
-                        color: isActive ? "#ffffff" : "#66ffffff"
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: Theme.durationNormal
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    Control {
+                        id: reading
+
+                        x: editor.gap / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 28
+                        padding: 0
+                        focusPolicy: Qt.TabFocus
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: editor.definition(slot.itemId)?.name ?? ""
+                        Keys.onLeftPressed: editor.move(slot.index, slot.index - 1)
+                        Keys.onRightPressed: editor.move(slot.index, slot.index + 1)
+                        Keys.onDeletePressed: removeAndFocusShelf()
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Backspace) {
+                                event.accepted = true
+                                removeAndFocusShelf()
+                            }
+                        }
+
+                        function removeAndFocusShelf() {
+                            const shelfIndex = editor.definitions.findIndex(d => d.itemId === slot.itemId)
+                            shelfItems.itemAt(shelfIndex).forceActiveFocus(Qt.TabFocusReason)
+                            editor.remove(slot.index)
+                        }
+
+                        background: Item {
+                            FocusRing {
+                                shown: reading.visualFocus
+                                border.color: Theme.accent
+                                border.width: 2
+                            }
+                        }
+
+                        contentItem: Reading {
+                            itemId: slot.itemId
+                        }
+                    }
+
+                    DragArea {
+                        itemId: slot.itemId
+                        fromIsland: true
+                        index: slot.index
                     }
                 }
             }
+        }
 
-            // Workspaces preview, drawn like the island: one column per workspace standing on the baseline of
-            // the value text; white = active, dim = has windows, faint single square = empty.
+        Rectangle {
+            visible: editor.overIsland && editor.dropIndex >= 0
+            x: visible ? editor.markerX(editor.dropIndex) - width / 2 : 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: 2
+            height: 22
+            radius: 1
+            color: "#FFFFFF"
+        }
+    }
+
+    SettingsGroup {
+        id: shelf
+
+        footer: "Click an item or drag it into the island. Drag inside the island to reorder."
+
+        Flow {
+            id: shelfFlow
+
+            x: 12
+            topPadding: 12
+            bottomPadding: 12
+            width: parent.width - 24
+            spacing: 8
+
+            Repeater {
+                id: shelfItems
+                model: editor.definitions
+
+                Token {
+                    id: token
+
+                    required property var modelData
+
+                    itemId: modelData.itemId
+                    isUsed: editor.isSelected(itemId)
+                    isHovered: dragArea.containsMouse
+                    isPressed: dragArea.pressed
+                    focusPolicy: Qt.TabFocus
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: modelData.name
+                    Accessible.checked: isUsed
+                    Accessible.onPressAction: editor.toggle(itemId)
+                    Keys.onSpacePressed: editor.toggle(itemId)
+                    Keys.onReturnPressed: editor.toggle(itemId)
+
+                    DragArea {
+                        id: dragArea
+                        itemId: token.itemId
+                        canDrag: !token.isUsed
+                        onTapped: editor.toggle(token.itemId)
+                    }
+                }
+            }
+        }
+    }
+
+    // Coordinates of a drag, and the item under the pointer. Takes no room in the column.
+    Item {
+        id: overlay
+        parent: stage
+
+        Token {
+            id: ghost
+            visible: editor.dragActive
+            itemId: editor.dragItemId
+            isGhost: true
+        }
+    }
+
+    component DragArea: MouseArea {
+        id: area
+
+        property int itemId
+        property bool fromIsland: false
+        property int index: -1
+        property bool canDrag: true
+        signal tapped
+
+        property point pressedAt
+        property bool isDragging: false
+
+        anchors.fill: parent
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: isDragging ? Qt.ClosedHandCursor : (fromIsland ? Qt.OpenHandCursor : Qt.ArrowCursor)
+
+        onPressed: mouse => {
+            pressedAt = Qt.point(mouse.x, mouse.y)
+            isDragging = false
+        }
+        onPositionChanged: mouse => {
+            if (!pressed || !canDrag)
+                return
+            if (!isDragging && Math.hypot(mouse.x - pressedAt.x, mouse.y - pressedAt.y) >= 4) {
+                isDragging = true
+                editor.beginDrag(itemId, fromIsland, index)
+            }
+            if (isDragging)
+                editor.updateDrag(mapToItem(overlay, mouse.x, mouse.y))
+        }
+        onReleased: mouse => {
+            const wasDragging = isDragging
+            isDragging = false
+            if (wasDragging)
+                editor.finishDrag(mapToItem(overlay, mouse.x, mouse.y))
+            else if (containsMouse)
+                tapped()
+        }
+        onCanceled: {
+            isDragging = false
+            editor.cancelDrag()
+        }
+    }
+
+    // One item as the island draws it: an icon and its value, or the workspaces.
+    component Reading: Row {
+        id: reading
+
+        property int itemId: -1
+        readonly property var def: editor.definition(itemId)
+        readonly property bool isBattery: itemId === 2
+
+        spacing: 5
+
+        Image {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: (reading.def?.icon ?? "") !== ""
+            source: visible ? "file://" + ConfigStore.resource_dir + "/" + reading.def.icon : ""
+            width: reading.isBattery ? 28 : 22
+            height: width
+            mipmap: true
+        }
+
+        TextLabel {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: text !== ""
+            text: reading.def?.sample ?? ""
+            color: "#FFFFFF"
+            font.pixelSize: 14
+            font.weight: Font.Medium
+        }
+
+        Workspaces {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: reading.def?.bars !== undefined
+            limit: ConfigStore.custom_workspaces
+            color: "#FFFFFF"
+        }
+    }
+
+    // Sample workspaces: a column of squares per workspace, one square per window up to three, or a row of dots on
+    // compositors without window counts.
+    component Workspaces: Row {
+        id: workspaces
+
+        property int limit: 5
+        property color color
+        readonly property var def: editor.allDefinitions[editor.workspacesId]
+        // The ones the island would show under the limit, centered on the active one.
+        readonly property var shown: {
+            const count = Math.min(def.bars.length, limit)
+            const first = Math.max(0, Math.min(def.active - 1 - Math.floor(count / 2), def.bars.length - count))
+            return def.bars.slice(first, first + count).map((windows, i) => ({windows, isActive: first + i + 1 === def.active}))
+        }
+
+        spacing: editor.hasWindowCounts ? 7 : 5
+
+        Repeater {
+            model: workspaces.shown
+
             Item {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: chip.showBars && editor.hasWindowCounts
-                width: bars.width
-                height: valueMetrics.height
+                id: bar
 
-                Row {
-                    id: bars
+                required property var modelData
 
-                    y: valueMetrics.ascent - height
-                    spacing: 7
+                width: editor.hasWindowCounts ? 5 : (modelData.isActive ? 20 : 6)
+                height: editor.hasWindowCounts ? 16 : 6
+                opacity: modelData.isActive ? 1 : (!editor.hasWindowCounts ? 0.4 : (modelData.windows > 0 ? 0.55 : 0.2))
+
+                Rectangle {
+                    visible: !editor.hasWindowCounts
+                    anchors.fill: parent
+                    radius: 3
+                    color: workspaces.color
+                }
+
+                Column {
+                    visible: editor.hasWindowCounts
+                    anchors.bottom: parent.bottom
+                    spacing: 2
 
                     Repeater {
-                        model: chip.shownBars
+                        model: Math.max(1, Math.min(bar.modelData.windows, 3))
 
-                        // Height of a full column: 3 squares of 4px with 2px gaps.
-                        Item {
-                            id: bar
-
-                            required property var modelData
-                            readonly property color squareColor: modelData.workspaceId === chip.def.active
-                                ? "#ffffff" : (modelData.windows > 0 ? "#8cffffff" : "#26ffffff")
-
+                        Rectangle {
                             width: 5
-                            height: 16
-
-                            Column {
-                                anchors.bottom: parent.bottom
-                                spacing: 2
-
-                                Repeater {
-                                    model: Math.max(1, Math.min(bar.modelData.windows, 3))
-
-                                    Rectangle {
-                                        width: 5
-                                        height: 4
-                                        radius: 2
-                                        color: bar.squareColor
-                                    }
-                                }
-                            }
+                            height: 4
+                            radius: 1.5
+                            color: workspaces.color
                         }
                     }
                 }
             }
+        }
+    }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !chip.showBars
-                text: chip.def ? (chip.showName ? chip.def.name : chip.def.sample) : ""
-                color: "#ffffff"
-                font.family: Theme.sansFamily
-                font.pixelSize: chip.showName ? Theme.fontSizeSmall : 17
-                font.bold: !chip.showName
+    // One item in the shelf, or under the pointer.
+    component Token: Control {
+        id: token
+
+        property int itemId: -1
+        property bool isUsed: false
+        property bool isGhost: false
+        property bool isHovered: false
+        property bool isPressed: false
+        readonly property var def: editor.definition(itemId)
+
+        padding: 0
+        leftPadding: 10
+        rightPadding: isGhost ? 12 : 8
+        implicitHeight: 32
+        opacity: enabled ? 1 : 0.4
+
+        background: Rectangle {
+            radius: 8
+            color: token.isGhost ? Theme.card
+                : (token.isPressed ? Theme.fillPressed : (token.isHovered ? Theme.fillHover : Theme.fill))
+            border.width: token.isGhost ? 1 : 0
+            border.color: Theme.fieldOutline
+
+            FocusRing {
+                shown: token.visualFocus
+                parentRadius: parent.radius
             }
         }
 
-        MouseArea {
-            property real pressX: 0
-            property real pressY: 0
-            property bool isDragging: false
+        contentItem: Row {
+            spacing: 6
 
-            anchors.fill: parent
-            enabled: chip.isInteractive && (chip.inIsland || !chip.isUsed)
-            preventStealing: true
-            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-
-            onPressed: mouse => {
-                pressX = mouse.x
-                pressY = mouse.y
-                isDragging = false
-            }
-            onPositionChanged: mouse => {
-                if (!pressed)
-                    return
-                if (!isDragging && Math.hypot(mouse.x - pressX, mouse.y - pressY) >= 4) {
-                    isDragging = true
-                    editor.begin(chip, pressX, pressY)
+            // The island's icons are white; this gives them the text color.
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: (token.def?.icon ?? "") !== ""
+                source: visible ? "file://" + ConfigStore.resource_dir + "/" + token.def.icon : ""
+                width: 18
+                height: 18
+                mipmap: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: Theme.text
                 }
-                if (isDragging)
-                    editor.move(chip, mouse.x, mouse.y)
             }
-            onReleased: mouse => {
-                if (isDragging)
-                    editor.finish(chip, mouse.x, mouse.y)
-                isDragging = false
+
+            Workspaces {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: token.def?.bars !== undefined
+                limit: 5
+                color: Theme.text
             }
-            onCanceled: {
-                isDragging = false
-                editor.cancel()
+
+            TextLabel {
+                anchors.verticalCenter: parent.verticalCenter
+                text: token.def?.name ?? ""
+            }
+
+            Glyph {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !token.isGhost
+                width: 14
+                height: 14
+                strokeWidth: 2.2
+                name: token.isUsed ? "check" : "plus"
+                color: token.isUsed ? Theme.accent : Theme.secondary
             }
         }
     }

@@ -1,0 +1,78 @@
+import QtQuick
+import QtQuick.Shapes
+
+// Line icon drawn on a 20 x 20 grid.
+Item {
+    id: glyph
+
+    property string name
+    property color color: Theme.text
+
+    readonly property var paths: ({
+        appearance: {stroke: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0 -15Z", fill: "M10 2.5a7.5 7.5 0 0 1 0 15Z"},
+        position: {
+            stroke: "M5 3.5h10a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1 -2.5 2.5h-10a2.5 2.5 0 0 1 -2.5 -2.5v-8a2.5 2.5 0 0 1 2.5 -2.5Z",
+            fill: "M8 6h4a1.5 1.5 0 0 1 0 3h-4a1.5 1.5 0 0 1 0 -3Z"
+        },
+        clock: {stroke: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0 -15ZM10 6v4.25l2.75 1.75", fill: ""},
+        custom: {
+            stroke: "M4.25 3h2.5a1.25 1.25 0 0 1 1.25 1.25v2.5a1.25 1.25 0 0 1 -1.25 1.25h-2.5a1.25 1.25 0 0 1 -1.25 -1.25v-2.5a1.25 1.25 0 0 1 1.25 -1.25Z"
+                + "M13.25 3h2.5a1.25 1.25 0 0 1 1.25 1.25v2.5a1.25 1.25 0 0 1 -1.25 1.25h-2.5a1.25 1.25 0 0 1 -1.25 -1.25v-2.5a1.25 1.25 0 0 1 1.25 -1.25Z"
+                + "M4.25 12h2.5a1.25 1.25 0 0 1 1.25 1.25v2.5a1.25 1.25 0 0 1 -1.25 1.25h-2.5a1.25 1.25 0 0 1 -1.25 -1.25v-2.5a1.25 1.25 0 0 1 1.25 -1.25Z"
+                + "M14.5 12v5M12 14.5h5",
+            fill: ""
+        },
+        advanced: {
+            stroke: "M2.5 6h7.25M14.25 6h3.25M12 3.75a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 1 0 0 -4.5Z"
+                + "M2.5 14h3.25M10.25 14h7.25M8 11.75a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 1 0 0 -4.5Z",
+            fill: ""
+        },
+        about: {
+            stroke: "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0 -15ZM10 9.25v4.5",
+            fill: "M10 5.4a1.05 1.05 0 1 0 0 2.1a1.05 1.05 0 1 0 0 -2.1Z"
+        },
+        warning: {
+            stroke: "M10 3.25l7.25 12.75h-14.5ZM10 8v3.5",
+            fill: "M10 13a.9 .9 0 1 0 0 1.8a.9 .9 0 1 0 0 -1.8Z"
+        },
+        up: {stroke: "M5.5 12.25l4.5 -4.5l4.5 4.5", fill: ""},
+        down: {stroke: "M5.5 7.75l4.5 4.5l4.5 -4.5", fill: ""},
+        plus: {stroke: "M10 4.5v11M4.5 10h11", fill: ""},
+        check: {stroke: "M4.5 10.5l3.75 3.75l7.25 -8.5", fill: ""},
+        external: {stroke: "M6.5 13.5l7 -7M7.5 6.5h6v6", fill: ""}
+    })
+    readonly property var path: paths[name] ?? {stroke: "", fill: ""}
+    property real strokeWidth: 1.6
+
+    implicitWidth: 20
+    implicitHeight: 20
+
+    Shape {
+        width: 20
+        height: 20
+        scale: glyph.width / 20
+        transformOrigin: Item.TopLeft
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: glyph.color
+            strokeWidth: glyph.strokeWidth
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathSvg {
+                path: glyph.path.stroke
+            }
+        }
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: glyph.color
+
+            PathSvg {
+                path: glyph.path.fill
+            }
+        }
+    }
+}
