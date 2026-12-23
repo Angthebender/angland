@@ -14,6 +14,7 @@
 #include "widgets.hpp"
 #include "app/API.hpp"
 #include "app/island.hpp"
+#include "app/modes.hpp"
 #include "backend/timer.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
@@ -274,8 +275,12 @@ void on_switch_click(const Object::Event& e) {
 				Bluetooth::set_enabled(!s.is_on);
 			return;
 		case Id::Mute:
+			Modes::set_silent(!s.is_on);
+			set_switch(id, Modes::is_silent(), true);
+			break;
 		case Id::Night:
-			set_switch(id, !s.is_on, true);
+			Modes::set_night(!s.is_on);
+			set_switch(id, Modes::is_night(), true);
 			break;
 	}
 	Island::request_redraw(true);
@@ -451,9 +456,11 @@ void build_header() {
 	n.battery_num_  = Widgets::make_text(*context, n.battery_ring_, fonts.caption_font, Color::k_white);
 
 	make_switch(right, Id::Mute, "bell");
-	make_switch(right, Id::Night, "moon");
-	set_switch(Id::Mute, false, false);
-	set_switch(Id::Night, false, false);
+	set_switch(Id::Mute, Modes::is_silent(), false);
+	if(Modes::has_night()) {
+		make_switch(right, Id::Night, "moon");
+		set_switch(Id::Night, Modes::is_night(), false);
+	}
 	Panel::make_round_button(*context, right, "gear", k_gear, [](const Object::Event&) { callbacks.on_settings_clicked(); });
 }
 

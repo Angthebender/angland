@@ -82,6 +82,7 @@ set(SRC
         src/app/API.cpp
         src/app/main_loop.cpp
         src/app/control.cpp
+        src/app/modes.cpp
         src/app/island.cpp
         src/app/settings.cpp
         src/app/views/clock_view.cpp

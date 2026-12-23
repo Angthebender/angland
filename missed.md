@@ -278,6 +278,10 @@ Bands are scaled against their own average, so quiet and loud songs look the sam
 Where: `src/app/views/control_center.cpp`, `Id::Night`, `Id::Mute`
 The click handler only updates the toggle, and no night-light code was found in `src`.
 Confirmed 2026-12-23: clicked both in a nested session. They turn blue and say "On"; the code does nothing else.
+Changed 2026-12-23: Night Mode warms the screens through Hyprland's color control and is hidden where that is missing.
+Checked in the test session: two monitors, 0.9 s fade, nothing sent afterwards, restored when switched off or on quit.
+UNVERIFIED on the real screens. If another program (hyprsunset) holds the color control, the button still turns blue
+without effect. Silent is remembered in `Modes`, but nothing makes a sound yet; the timer chime will be the first.
 
 ### M-003 · P2 · design · default tint fails the readability floor
 Where: `src/config/config.hpp`, `color{"#00000044"}`

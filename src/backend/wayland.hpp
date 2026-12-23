@@ -120,6 +120,12 @@ void set_keyboard_callbacks(const KeyboardCallbacks& callbacks);
 /// @brief Takes keyboard focus now and lets the user move it away, or gives it up; applied with the next frame.
 void set_keyboard_focusable(bool is_focusable);
 
+/// @brief Returns true if the compositor offers color control (Hyprland does).
+[[nodiscard]] bool can_set_warmth();
+
+/// @brief Warms the colors of every monitor; 0 is neutral, 1 the warmest.
+void set_warmth(float warmth);
+
 /// @brief Returns true if prepare_events() already took in something to act on, so waiting for the fd would miss it.
 [[nodiscard]] bool has_pending_work(bool is_animating);
 

@@ -27,6 +27,7 @@
 #include "backend/timer.hpp"
 #include "ext-background-effect-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
+#include "hyprland-ctm-control-v1-client-protocol.h"
 #include "gpu/gpu_surface.hpp"
 #include "utils/log.hpp"
 #include "viewporter-client-protocol.h"
@@ -108,6 +109,14 @@ Output*                     keyboard_on{};  // the one asking for or holding key
 bool                        should_cover_all{true};
 bool                        has_monitor_change{};
 
+unique_ptr<hyprland_ctm_control_manager_v1, DeleteWayland<hyprland_ctm_control_manager_v1_destroy> > ctm_manager{};
+uint32_t        ctm_global{};
+uint32_t        ctm_version{};
+bool            is_ctm_blocked{};
+float           warmth_now{};
+constexpr float k_warm_green_cut{.2f}; // about 4000 K together
+constexpr float k_warm_blue_cut{.4f};
+
 uint32_t    wanted_width{};
 uint32_t    wanted_height{};
 uint32_t    surface_width{};
@@ -162,6 +171,15 @@ bool                       has_blur_warned{false};
 bool                       is_blur_shaped{false};
 BlurShape                  blur_shape{};
 vector<array<int32_t, 4> > blur_scratch{};
+
+void ctm_blocked(void*, hyprland_ctm_control_manager_v1*) {
+	Log::logger(Log::LogLevel::Warning, "Another program controls the screen colors, Night Mode has no effect");
+	is_ctm_blocked = true;
+}
+
+constexpr hyprland_ctm_control_manager_v1_listener k_ctm_listener{
+	.blocked = ctm_blocked,
+};
 
 void effect_capabilities(void*, ext_background_effect_manager_v1*, uint32_t flags) {
 	const bool is_capable{(flags & EXT_BACKGROUND_EFFECT_MANAGER_V1_CAPABILITY_BLUR) != 0};
@@ -631,6 +649,10 @@ void registry_global(void*, wl_registry* registry, uint32_t name, const char* in
 			return;
 		}
 		Log::logger(Log::LogLevel::Debug, "Background effect manager bound successfully");
+	} else if(interface_name == hyprland_ctm_control_manager_v1_interface.name) {
+		// Bound only while it is used: one client at a time may hold it.
+		ctm_global  = name;
+		ctm_version = min(version, 2u);
 	} else if(interface_name == wl_seat_interface.name) {
 		seat.reset(static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, min(version, 7u))));
 
@@ -797,8 +819,12 @@ void drop_closed_outputs() {
 }
 
 // Brings the surfaces in line with the monitors that exist.
+void apply_warmth();
+
 void sync_outputs() {
 	has_monitor_change = false;
+	if(warmth_now > 0.f)
+		apply_warmth(); // a new monitor starts neutral
 	drop_closed_outputs();
 	if(should_cover_all) {
 		for(const auto& o : outputs)
@@ -818,6 +844,32 @@ void sync_outputs() {
 	}
 	update_scale();
 	has_pending_redraw = true;
+}
+
+void apply_warmth() {
+	if(ctm_global == 0)
+		return;
+	if(warmth_now <= 0.f) {
+		ctm_manager.reset(); // puts every monitor back
+		is_ctm_blocked = false;
+		return;
+	}
+	if(!ctm_manager) {
+		ctm_manager.reset(static_cast<hyprland_ctm_control_manager_v1*>(
+			wl_registry_bind(registry.get(), ctm_global, &hyprland_ctm_control_manager_v1_interface, ctm_version)));
+		if(!ctm_manager)
+			return;
+		hyprland_ctm_control_manager_v1_add_listener(ctm_manager.get(), &k_ctm_listener, nullptr);
+	}
+	if(is_ctm_blocked)
+		return;
+	const auto cut = [](float share) { return wl_fixed_from_double(1. - static_cast<double>(share * warmth_now)); };
+	for(const Monitor& m : monitors)
+		hyprland_ctm_control_manager_v1_set_ctm_for_output(ctm_manager.get(), m.output.get(),
+			wl_fixed_from_int(1), 0, 0,
+			0, cut(k_warm_green_cut), 0,
+			0, 0, cut(k_warm_blue_cut));
+	hyprland_ctm_control_manager_v1_commit(ctm_manager.get());
 }
 
 // A hidden surface gets no frame callbacks; do not freeze the animations over it.
@@ -1075,9 +1127,19 @@ void shutdown() {
 		return;
 	}
 
+	ctm_manager.reset();
 	outputs.clear();
 	current = pointer_on = keyboard_on = nullptr;
 	GpuSurface::shutdown();
+}
+
+bool can_set_warmth() {
+	return ctm_global != 0;
+}
+
+void set_warmth(float warmth) {
+	warmth_now = clamp(warmth, 0.f, 1.f);
+	apply_warmth();
 }
 
 bool has_pending_work(bool is_animating) {
