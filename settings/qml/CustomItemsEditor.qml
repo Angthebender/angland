@@ -116,6 +116,7 @@ Column {
             remove(index)
     }
 
+    // The whole preview takes a drop, because the pill narrows while one of its items is held.
     function contains(target, point) {
         const p = overlay.mapToItem(target, point.x, point.y)
         return p.x >= 0 && p.x <= target.width && p.y >= 0 && p.y <= target.height
@@ -161,12 +162,12 @@ Column {
         ghost.x = point.x - ghost.width / 2
         // Below the pointer, so it does not cover the insertion marker.
         ghost.y = point.y + 12
-        overIsland = contains(stage.pill, point)
+        overIsland = contains(stage, point)
         dropIndex = overIsland ? indexAt(point) : -1
     }
 
     function finishDrag(point) {
-        const isOver = contains(stage.pill, point)
+        const isOver = contains(stage, point)
         const to = isOver ? indexAt(point) : -1
         const itemId = dragItemId
         const from = dragFromIsland ? dragIndex : -1
