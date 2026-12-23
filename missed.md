@@ -24,6 +24,20 @@ Evidence:
 
 ## Open
 
+### M-057 · P3 · untested · password prompt at the new panel width
+Found: 2026-12-23, ui-engineer (controls)
+What happens: the Wi-Fi password field takes its width from the panel now (340 instead of 408 px). It was not opened, because
+that means clicking a real network. The same goes for the slide of the Wi-Fi and Bluetooth switches.
+
+### M-056 · P3 · design · long names are cut early in the Wi-Fi and Bluetooth capsules
+Found: 2026-12-23, ui-engineer (controls), looking at the new Control Center
+Where: `src/app/views/control_center.cpp`, `k_link_text`: 80 px, about 11 letters; the pages behind them show the full name.
+
+### M-055 · P2 · design · secondary text is hard to read over a white window
+Found: 2026-12-23, ui-engineer (controls), panels over a white background with the default 55 % tint
+What happens: white at 64 % on that grey is about 2.9:1 (computed), so dates, weekends and notes miss 4.5:1. The readability
+floor in DESIGN section 6 only counts full white. Affects every page.
+
 ### M-054 · P3 · untested · brightness bar and battery ring on real hardware
 Found: 2026-12-23, ui-engineer (controls): this machine has no backlight and no system battery
 What happens: both were only seen in a throwaway build whose `SysInfo` returned made-up values (60 %; 82, 47 charging, 9 %).
