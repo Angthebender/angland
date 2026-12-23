@@ -144,6 +144,7 @@ a moment later, so `env.sh` got `WAYLAND_DISPLAY=`. Wait for the second line of 
 Found: 2026-12-23, systems-engineer, starting and stopping `pw-record` in the rig while other builds ran
 What happens: 1 of 120 screenshots taken 0.7 s after the start showed no sign. The cause is not known. It did not come back in
 80 more starts; in 25 timed ones the sign came after 337-484 ms and left after 237-329 ms.
+Lead, same day, after the merge: 62 more starts with `build/rig/micloop.sh`, half of them at load 24, no miss. Still unexplained.
 
 ### M-077 · P3 · gap · two test traps: the install prefix and the pulse socket
 Found: 2026-12-23, systems-engineer

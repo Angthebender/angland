@@ -1,12 +1,13 @@
 #include "app/views/status_items.hpp"
 
-#include <array>
+#include <chrono>
 #include <cmath>
 #include <format>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "app/API.hpp"
 #include "app/clock_tools.hpp"
 #include "app/island.hpp"
 #include "app/views/digits.hpp"
@@ -14,6 +15,7 @@
 #include "app/views/panel.hpp"
 #include "app/views/timer_view.hpp"
 #include "app/views/widgets.hpp"
+#include "backend/timer.hpp"
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
 #include "scene/animation.hpp"
@@ -23,15 +25,19 @@ using Object::Handle;
 
 namespace {
 
-constexpr float k_gap{6.f};
-constexpr float k_end{9.f};       // from a badge to the end of the pill: as much as above and below it
-constexpr float k_clock_end{14.f}; // from the digits to the end
-constexpr float k_badge{20.f};
-constexpr float k_glyph{14.f};
+constexpr float k_dot{8.f};
+constexpr float k_dot_gap{4.f};
+constexpr float k_end{11.f}; // from the last sign to the end of the pill
+constexpr float k_clock_gap{8.f};
+constexpr float k_clock_height{20.f};
 constexpr float k_ring{16.f};
 constexpr float k_ring_line{2.5f};
 constexpr float k_ring_gap{5.f};
 constexpr float k_paused_opacity{.55f};
+constexpr float k_dot_start{.4f}; // scale a dot grows from
+constexpr auto  k_leave{std::chrono::milliseconds{180}};
+
+constexpr Timing k_fade{.duration_ = 180.f};
 
 Object::Context* context{};
 FontHandle       font{};
@@ -40,10 +46,13 @@ void (*on_clock_clicked)(){};
 
 optional<StatusItems::Clock> clock_now{};
 StatusItems::Privacy         privacy{};
+float                        clock_share{1.f};
+Timer::EventHandle           leave_timer{};
 
 struct Nodes {
 	Handle group_{};
 	Handle clock_{}, ring_{};
+	Handle mic_{}, camera_{};
 };
 
 Nodes n{};
@@ -73,7 +82,41 @@ Handle make_fixed(const Handle h) {
 	return h;
 }
 
-Handle make_image(const Handle parent, const string_view glyph, const float size) {
+float get_items_width() {
+	float width{};
+	if(clock_now)
+		width += get_clock_width();
+	if(clock_now && (has_mic() || has_camera()))
+		width += k_clock_gap - k_dot_gap;
+	for(const bool has_dot : {has_mic(), has_camera()})
+		if(has_dot)
+			width += k_dot + (width > 0.f ? k_dot_gap : 0.f);
+	return width;
+}
+
+// Dots fit into the margin beside the time. They take room only on pages that fill the pill, or after a running timer.
+float get_room() {
+	const float width{StatusItems::get_width()};
+	return clock_now ? width : width * (1.f - clock_share);
+}
+
+Handle make_dot(const Color& color, const bool is_new) {
+	const Handle dot{make_fixed(context->create_rect(n.group_,
+		Object::RectDesc{
+			.frame_  = {.width_ = k_dot, .height_ = k_dot},
+			.color_  = color,
+			.radius_ = k_dot * .5f,
+		}))};
+	if(is_new) {
+		context->set_opacity(dot, 0.f);
+		context->set_scale(dot, k_dot_start);
+		for(const Prop prop : {Prop::Opacity, Prop::Scale})
+			context->animate(Object::TAnimDesc{.h_ = dot, .to_ = 1.f, .t_ = k_fade, .delay_ = 0.f, .p_ = prop});
+	}
+	return dot;
+}
+
+Handle make_glyph(const Handle parent, const string_view glyph, const float size) {
 	const Handle image{make_fixed(
 		context->create_image(parent, Object::ImageDesc{.frame_ = {.width_ = size, .height_ = size}}))};
 	const float scale{Renderer::get_text_scale()};
@@ -83,25 +126,11 @@ Handle make_image(const Handle parent, const string_view glyph, const float size
 	return image;
 }
 
-void make_badge(const string_view glyph, const Color& color) {
-	const Handle badge{make_fixed(context->create_rect(n.group_,
-		Object::RectDesc{
-			.frame_  = {.width_ = k_badge, .height_ = k_badge},
-			.color_  = color,
-			.radius_ = k_badge * .5f,
-		}))};
-	Object::LayoutData centered{};
-	centered.align_   = Object::Alignment::Center;
-	centered.justify_ = Object::Justify::Center;
-	context->set_layout(badge, centered);
-	make_image(badge, glyph, k_glyph);
-}
-
 void make_clock() {
-	n.clock_ = make_fixed(context->create_group(n.group_, {.width_ = get_clock_width(), .height_ = k_badge}));
+	n.clock_ = make_fixed(context->create_group(n.group_, {.width_ = get_clock_width(), .height_ = k_clock_height}));
 	context->set_layout(n.clock_, Widgets::row(k_ring_gap));
 	if(clock_now->is_stopwatch_)
-		context->image(make_image(n.clock_, "stopwatch", k_ring)).set_tint(Palette::k_orange);
+		context->image(make_glyph(n.clock_, "stopwatch", k_ring)).set_tint(Palette::k_orange);
 	else
 		n.ring_ = make_fixed(context->create_ring(n.clock_,
 			Object::RingDesc{
@@ -122,7 +151,11 @@ void make_clock() {
 	});
 }
 
-void build() {
+void build(const bool should_animate) {
+	const bool had_mic{context->is_alive(n.mic_)};
+	const bool had_camera{context->is_alive(n.camera_)};
+	Timer::cancel(leave_timer);
+	leave_timer = {};
 	vector<Handle> old{};
 	for(const Handle h : context->children(n.group_))
 		old.push_back(h);
@@ -130,20 +163,25 @@ void build() {
 		context->destroy(h);
 	n = {.group_ = n.group_};
 	clock_text.stop();
-	context->set_size(n.group_, StatusItems::get_width(), Widgets::k_page_height);
-	// Timer first, so the badges keep their place at the end.
-	if(clock_now)
+	context->set_size(n.group_, get_room(), Widgets::k_page_height);
+	// Timer first, so the dots keep their place at the end.
+	if(clock_now) {
 		make_clock();
+		if(has_mic() || has_camera())
+			make_fixed(context->create_group(n.group_, {.width_ = k_clock_gap - k_dot_gap * 2.f, .height_ = k_dot}));
+	}
 	if(has_mic())
-		make_badge(privacy.is_mic_muted_ ? "mic_off" : "mic_on", privacy.is_mic_muted_ ? Panel::k_red : Palette::k_orange);
+		n.mic_ = make_dot(privacy.is_mic_muted_ ? Panel::k_red : Palette::k_orange, should_animate && !had_mic);
 	if(has_camera())
-		make_badge("camera", Panel::k_green);
+		n.camera_ = make_dot(Panel::k_green, should_animate && !had_camera);
+	// A node instead of padding: a row without width has no room for padding.
+	make_fixed(context->create_group(n.group_, {.width_ = k_end - k_dot_gap, .height_ = k_dot}));
 }
 
 void rebuild() {
 	if(!n.group_)
 		return;
-	build();
+	build(true);
 	on_resize();
 	Island::request_redraw(true);
 }
@@ -179,34 +217,63 @@ void set_clock(optional<Clock> clock) {
 }
 
 void set_privacy(const Privacy& arg_privacy) {
-	if(exchange(privacy, arg_privacy) != arg_privacy)
+	if(exchange(privacy, arg_privacy) == arg_privacy)
+		return;
+	bool is_leaving{};
+	for(const auto& [dot, is_wanted] : {pair{n.mic_, has_mic()}, pair{n.camera_, has_camera()}})
+		if(!is_wanted && dot) {
+			is_leaving = true;
+			for(const Prop prop : {Prop::Opacity, Prop::Scale})
+				context->animate(Object::TAnimDesc{
+					.h_ = dot, .to_ = prop == Prop::Scale ? k_dot_start : 0.f, .t_ = k_fade, .delay_ = 0.f, .p_ = prop});
+		}
+	if(!is_leaving) {
 		rebuild();
+		return;
+	}
+	// The others move up once the dot is gone.
+	Timer::cancel(leave_timer);
+	leave_timer = Api::push_event(k_leave, [] { leave_timer = {}; rebuild(); }, 0.f);
+	Island::request_redraw(true);
 }
 
 float get_width() {
-	float width{};
-	if(clock_now)
-		width += k_gap + get_clock_width();
-	if(has_mic())
-		width += k_gap + k_badge;
-	if(has_camera())
-		width += k_gap + k_badge;
-	return width > 0.f ? width + (has_mic() || has_camera() ? k_end : k_clock_end) - k_gap : 0.f;
+	const float width{get_items_width()};
+	return width > 0.f ? width + k_end : 0.f;
 }
 
-void start(const Handle row) {
+bool has_clock() {
+	return clock_now.has_value();
+}
+
+void set_clock_share(const float share, const Timing* const timing) {
+	clock_share = share;
+	if(!n.group_)
+		return;
+	if(timing)
+		context->animate(
+			Object::TAnimDesc{.h_ = n.group_, .to_ = get_room(), .t_ = *timing, .delay_ = 0.f, .p_ = Prop::W});
+	else
+		context->set_prop(n.group_, Prop::W, get_room());
+}
+
+void start(const Handle row, const float share) {
 	// Nobody kept the time up to date while the pill was not there.
 	ClockTools::set_watching(ClockTools::Viewer::Pill, true);
-	n.group_ = make_fixed(context->create_group(row, {.width_ = get_width(), .height_ = Widgets::k_page_height}));
-	Object::LayoutData layout{Widgets::row(k_gap)};
-	layout.justify_ = Object::Justify::Start;
+	clock_share = share;
+	n.group_    = make_fixed(context->create_group(row, {.width_ = get_room(), .height_ = Widgets::k_page_height}));
+	// Aligned to the end: dots without room of their own reach back over the page's margin.
+	Object::LayoutData layout{Widgets::row(k_dot_gap)};
+	layout.justify_ = Object::Justify::End;
 	context->set_layout(n.group_, layout);
-	build();
+	build(false);
 }
 
 void stop() {
 	ClockTools::set_watching(ClockTools::Viewer::Pill, false);
 	clock_text.stop();
+	Timer::cancel(leave_timer);
+	leave_timer = {};
 	if(n.group_)
 		context->destroy(n.group_);
 	n = {};
