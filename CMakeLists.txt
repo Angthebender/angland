@@ -91,6 +91,7 @@ set(SRC
         src/app/views/swipe_view.cpp
         src/app/views/status_items.cpp
         src/app/views/timer_view.cpp
+        src/app/views/digits.cpp
         src/app/views/calendar_view.cpp
         src/app/views/lyrics_view.cpp
         src/app/views/widgets.cpp

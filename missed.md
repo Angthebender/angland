@@ -24,6 +24,28 @@ Evidence:
 
 ## Open
 
+### M-063 · P2 · bug · the clock can be wrong for up to a minute after the computer slept
+Found: 2026-12-23, ui-engineer, while choosing a clock for the timer
+Where: `src/backend/timer.cpp` uses CLOCK_MONOTONIC, which stands still during suspend; `clock_view.cpp` and
+`control_center.cpp` wait "until the next minute" with it.
+What happens: read in the code, not reproduced. After waking, the pill shows the old time until the rest of that minute has
+passed. The timer and the stopwatch are not affected: they have their own CLOCK_BOOTTIME timerfd.
+
+### M-062 · P2 · gap · the timer's alert cannot be seen over a fullscreen window
+Found: 2026-12-23, ui-engineer
+Cause: the island is on the `TOP` layer, below fullscreen windows. The chime still plays. Moving to `OVERLAY` for the time of an
+alert would fix it, but must not cover games or films for anything less.
+
+### M-061 · P3 · design · the signs had half of their margin on the right of the pill
+Found: 2026-12-23, ui-engineer, first screenshot with a running timer
+Where: `status_items.cpp`: the row was centered, so `k_end` was split between both sides: 5 px from the digits to the edge.
+Fixed on `timer`: the row starts at the left; 9 px behind a badge, 14 px behind digits.
+
+### M-060 · P2 · gap · Silent does not silence the timer yet
+Found: 2026-12-23, ui-engineer. Same root as M-004: the toggle in Control Center is only a drawing and forgets its state.
+On `timer`: `Island::set_silent()` / `is_silent()` exist and the chime obeys them. `control_center.cpp` belongs to the branch
+`controls`; it must call `Island::set_silent()` on a click and show `Island::is_silent()` when it opens.
+
 ### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
 Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app
 Cause: eglSwapBuffers reads the Wayland socket. Events it queued were dispatched by prepare_events(), then poll slept.

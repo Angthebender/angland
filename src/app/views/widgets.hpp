@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -54,7 +55,7 @@ void move_to(Object::Context& ctx, Object::Handle h, Prop p, float value, bool s
 /// @brief Cuts UTF-8 text to `max_width` pixels, ending it with an ellipsis.
 [[nodiscard]] std::string elide(std::string_view text, FontHandle font, float max_width);
 
-/// @brief Current local time as the clock shows it, following the 12/24h setting.
-[[nodiscard]] std::string format_time();
+/// @brief Local time as the clock shows it, following the 12/24h setting.
+[[nodiscard]] std::string format_time(std::chrono::system_clock::time_point time = std::chrono::system_clock::now());
 
 }

@@ -22,6 +22,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "app/clock_math.hpp"
+#include "app/clock_tools.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/timer_view.hpp"
@@ -38,15 +40,54 @@ struct Command {
 	string_view name_{};
 	string_view help_{};
 	void (*run_)(string_view argument){};
+	bool (*is_valid_)(string_view argument){}; // without it the command takes no argument
 };
 
+bool is_valid(const Command& command, string_view argument) {
+	return command.is_valid_ ? command.is_valid_(argument) : argument.empty();
+}
+
 void open_timer(TimerView::Tab tab) {
+	if(TimerView::is_alerting()) {
+		ClockTools::stop_countdown();
+		return;
+	}
 	const bool is_open{!StateManager::is_hidden() && Island::get_state() == StateType::Timer && TimerView::get_tab() == tab};
 	TimerView::select(tab);
 	if(is_open)
 		StateManager::show(StateManager::get_resting_state());
 	else if(StateManager::is_hidden() || Island::get_state() != StateType::Timer)
 		StateManager::show(StateType::Timer);
+}
+
+void run_timer(string_view argument) {
+	if(argument.empty())
+		open_timer(TimerView::Tab::Timer);
+	else if(argument == "pause")
+		ClockTools::toggle_countdown();
+	else if(argument == "stop")
+		ClockTools::stop_countdown();
+	else if(const auto length{ClockMath::parse_length(argument)})
+		ClockTools::start_countdown(*length);
+}
+
+bool is_timer_argument(string_view argument) {
+	return argument.empty() || argument == "pause" || argument == "stop" || ClockMath::parse_length(argument);
+}
+
+void run_stopwatch(string_view argument) {
+	if(argument.empty())
+		open_timer(TimerView::Tab::Stopwatch);
+	else if(argument == "start")
+		ClockTools::start_stopwatch();
+	else if(argument == "stop")
+		ClockTools::pause_stopwatch();
+	else if(argument == "reset")
+		ClockTools::reset_stopwatch();
+}
+
+bool is_stopwatch_argument(string_view argument) {
+	return argument.empty() || argument == "start" || argument == "stop" || argument == "reset";
 }
 
 void toggle_page(StateType state) {
@@ -64,8 +105,9 @@ constexpr array k_commands{
 	Command{"controls", "open or close Control Center", [](string_view) { toggle_page(StateType::ControlCenter); }},
 	Command{"wifi", "open or close the Wi-Fi page", [](string_view) { toggle_page(StateType::Wifi); }},
 	Command{"bluetooth", "open or close the Bluetooth page", [](string_view) { toggle_page(StateType::Bluetooth); }},
-	Command{"timer", "open or close the timer", [](string_view) { open_timer(TimerView::Tab::Timer); }},
-	Command{"stopwatch", "open or close the stopwatch", [](string_view) { open_timer(TimerView::Tab::Stopwatch); }},
+	Command{"timer", "open or close the timer; `timer 5m`, `1h30m`, `90s` or `10` (minutes) starts one,\n"
+		"             `timer pause` pauses or goes on, `timer stop` ends it", run_timer, is_timer_argument},
+	Command{"stopwatch", "open or close the stopwatch; also `stopwatch start`, `stop` and `reset`", run_stopwatch, is_stopwatch_argument},
 	Command{"calendar", "open or close the calendar", [](string_view) { toggle_page(StateType::Calendar); }},
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };
@@ -107,8 +149,10 @@ int connect_running() {
 namespace Control {
 
 int send(const string_view command) {
-	const string_view name{command.substr(0, command.find(' '))};
-	if(!find_command(name)) {
+	const auto           space{command.find(' ')};
+	const string_view    name{command.substr(0, space)};
+	const Command* const known{find_command(name)};
+	if(!known) {
 		println("Usage: angland [command]\nWithout a command it starts the island in the background.\n");
 		println("  {:<10} {}", "settings", "open the settings window");
 		println("  {:<10} {}", "run", "start in this terminal and show its messages");
@@ -116,6 +160,11 @@ int send(const string_view command) {
 			println("  {:<10} {}", c.name_, c.help_);
 		return name == "help" || name == "--help" || name == "-h" ? EXIT_SUCCESS : EXIT_FAILURE;
 	}
+	if(space != string_view::npos)
+		if(const string_view argument{command.substr(space + 1)}; argument.empty() || !is_valid(*known, argument)) {
+			println(stderr, "`{}` does not understand \"{}\"\n{}: {}", name, argument, name, known->help_);
+			return EXIT_FAILURE;
+		}
 	const int client{connect_running()};
 	if(client == -1) {
 		println(stderr, "angland is not running");
@@ -231,8 +280,9 @@ void process() {
 			continue;
 		const string_view text{buffer.data(), static_cast<size_t>(n)};
 		const auto        space{text.find(' ')};
-		if(const Command* const command{find_command(text.substr(0, space))})
-			command->run_(space == string_view::npos ? string_view{} : text.substr(space + 1));
+		const string_view argument{space == string_view::npos ? string_view{} : text.substr(space + 1)};
+		if(const Command* const command{find_command(text.substr(0, space))}; command && is_valid(*command, argument))
+			command->run_(argument);
 	}
 }
 

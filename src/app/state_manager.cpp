@@ -7,6 +7,7 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #include "app/API.hpp"
+#include "app/clock_tools.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
 #include "app/views/calendar_view.hpp"
@@ -55,7 +56,7 @@ StateSize size_of(StateType t) {
 		case StateType::Bluetooth:
 			return {.width_ = 440, .height_ = 392, .radius_ = 20};
 		case StateType::Timer:
-			return {.width_ = to_px(TimerView::k_width), .height_ = to_px(TimerView::k_height), .radius_ = TimerView::k_radius};
+			return {.width_ = to_px(TimerView::k_width), .height_ = to_px(TimerView::get_height()), .radius_ = TimerView::k_radius};
 		case StateType::Calendar:
 			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
 	}
@@ -79,6 +80,7 @@ constexpr float k_drop_widen_delay{150.f};
 float anchor_top{};
 
 StateType resting_state{StateType::Clock}; // collapsed page to return to
+bool      is_peeking{}; // a hidden island came back only for an alert, so it leaves the windows their space
 
 void place_root() {
 	ctx.set_layout(root,
@@ -107,6 +109,29 @@ bool is_expended(StateType type) {
 	}
 
 	return false;
+}
+
+TimerView::Fonts get_timer_fonts() {
+	return {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_};
+}
+
+// The alert never takes away a panel the user opened: the panel grows a row for it.
+bool has_banner(StateType type) {
+	return is_expended(type) && type != StateType::Timer && TimerView::is_alerting();
+}
+
+StateSize size_with_banner(StateType type) {
+	StateSize size{size_of(type)};
+	if(has_banner(type))
+		size.height_ += to_px(TimerView::k_banner_height);
+	return size;
+}
+
+void start_banner(StateType type) {
+	const StateSize size{size_of(type)};
+	TimerView::start_banner(
+		ctx, bg, static_cast<float>(size.height_), static_cast<float>(size.width_), get_timer_fonts());
+	ctx.set_padding(bg, {.bottom_ = TimerView::k_banner_height});
 }
 
 void on_bg_click(const Object::Event& e) {
@@ -173,7 +198,7 @@ void move_island(const float y, const Spring& spring, AnimCallback on_done = {})
 void apply_zone() {
 	const auto& config{Config::get_config()};
 	int         zone{config.zone};
-	if(Island::get_island().is_hidden_)
+	if(Island::get_island().is_hidden_ || is_peeking)
 		zone = 0; // hidden means the windows get the space
 	else if(zone < 0)
 		zone = max(0, 2 * static_cast<int>(anchor_top) + Island::k_rest_height - CompositorEffects::get_window_gap());
@@ -301,6 +326,7 @@ void init(const Resources& arg_resources) {
 
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
 	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page, on_lift);
+	TimerView::init();
 	StatusItems::init(ctx, resources.label_, on_status_resize, [] { StateManager::switch_state(StateType::Timer); });
 	apply_zone();
 }
@@ -328,6 +354,7 @@ void sync_surface() {
 	const auto width{static_cast<float>(surface_w)};
 	const auto height{static_cast<float>(surface_h)};
 	ctx.set_size(root, width, height);
+	TimerView::follow();
 	ctx.layout();
 
 	const Frame f{ctx.get_absolute_frame(bg)};
@@ -353,11 +380,14 @@ void sync_surface() {
 }
 
 void hide() {
+	if(TimerView::is_alerting())
+		ClockTools::stop_countdown(); // pushing the alert away answers it, and may have hidden the island already
 	if(Island::get_island().is_hidden_)
 		return;
 	if(is_expended(Island::get_state()) || Island::get_state() == StateType::Osd)
 		switch_state(resting_state);
 	Island::set_hidden(true);
+	is_peeking = false;
 	apply_zone();
 	move_island(get_hidden_y(), Springs::k_collapse, [] {
 		if(!Island::get_island().is_hidden_)
@@ -371,6 +401,8 @@ void hide() {
 
 void show(const StateType state) {
 	if(!Island::get_island().is_hidden_) {
+		if(exchange(is_peeking, false))
+			apply_zone();
 		if(state != Island::get_state())
 			switch_state(state);
 		return;
@@ -387,6 +419,30 @@ void show(const StateType state) {
 	}
 	start_view(state, k_drop_widen_delay);
 	move_island(0.f, Springs::k_drop);
+}
+
+void raise_alert() {
+	if(Island::get_island().is_hidden_) {
+		is_peeking = true;
+		show(StateType::Timer);
+	} else if(const StateType state{Island::get_state()}; has_banner(state)) {
+		start_banner(state);
+		refresh_size();
+	} else {
+		switch_state(StateType::Timer);
+	}
+}
+
+void end_alert() {
+	if(is_peeking) {
+		hide();
+	} else if(Island::get_state() == StateType::Timer) {
+		switch_state(resting_state);
+	} else if(is_expended(Island::get_state())) {
+		TimerView::stop_banner();
+		ctx.set_padding(bg, {});
+		refresh_size();
+	}
 }
 
 bool is_hidden() {
@@ -417,13 +473,16 @@ void switch_state(const StateType state) {
 
 void refresh_size() {
 	const StateType state{Island::get_state()};
-	resize(size_of(state), is_expended(state));
+	resize(size_with_banner(state), is_expended(state));
 	Island::request_redraw(true);
 }
 }
 
 namespace {
-void start_view(const StateType state, const float delay) {
+void start_view(const StateType wanted, const float delay) {
+	// Closing a panel does not answer the alert it showed.
+	const StateType state{!is_expended(wanted) && TimerView::is_alerting() ? StateType::Timer : wanted};
+
 	const vector<Object::Handle> ghosts{take_ghosts()};
 	StateManager::stop();
 	// The next state looks up again whatever fallback it needs, e.g. for a CJK title.
@@ -431,7 +490,8 @@ void start_view(const StateType state, const float delay) {
 	Utils::trim_heap();
 
 	Island::set_state(state);
-	Wayland::set_keyboard_focusable(is_expended(state));
+	// The alert comes on its own, while the user may be typing somewhere else.
+	Wayland::set_keyboard_focusable(is_expended(state) && !(state == StateType::Timer && TimerView::is_alerting()));
 	if(ctx.get_scale(bg) != 1.f || ctx.is_animating(bg, Prop::Scale))
 		scale_bg(1.f);
 
@@ -497,9 +557,7 @@ void start_view(const StateType state, const float delay) {
 			break;
 
 		case StateType::Timer:
-			TimerView::start(ctx,
-				bg,
-				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
+			TimerView::start(ctx, bg, get_timer_fonts());
 			break;
 
 		case StateType::Calendar:
@@ -510,10 +568,12 @@ void start_view(const StateType state, const float delay) {
 			break;
 	}
 
+	if(has_banner(state))
+		start_banner(state);
 	ctx.set_clip(bg, true);
 	fade_in(delay + Timings::k_content_in_delay);
 	fade_out(ghosts);
-	resize(size_of(state), is_expended(state), delay);
+	resize(size_with_banner(state), is_expended(state), delay);
 
 	Island::request_redraw(true);
 }
