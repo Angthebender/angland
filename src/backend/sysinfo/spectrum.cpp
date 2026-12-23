@@ -214,6 +214,7 @@ void start() {
 			);
 
 	// The shared context only has the protocol modules; new_simple builds a full one for this stream.
+	// Two hops per wakeup are still more than the bars draw, and a shorter period would hold for the whole graph.
 	s->stream_ = pw_stream_new_simple(loop,
 		"angland-spectrum",
 		pw_properties_new(PW_KEY_MEDIA_TYPE,
@@ -225,7 +226,7 @@ void start() {
 			PW_KEY_STREAM_CAPTURE_SINK,
 			"true",
 			PW_KEY_NODE_LATENCY,
-			"512/48000",
+			"1024/48000",
 			nullptr),
 		&k_events,
 		s.get());

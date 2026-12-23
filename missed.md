@@ -24,6 +24,12 @@ Evidence:
 
 ## Open
 
+### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
+Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
+What happens: 2.5-2.8 % on two monitors (`look` before the merge: 2.5-2.6 %), 1.87 % on one. Paused 0.00 %.
+Cause: drawing every frame twice. Test builds: leaving out all bar and time work saves about 0.1 %; drawing only the bars still
+costs 1.9-2.0 %; 24 fps instead of 30 costs 2.2 %. Expanding only the monitor under the pointer (M-027) would fix it.
+
 ### M-036 · P3 · untested · visualizer colors with real songs
 Found: 2026-12-23, ui-engineer
 What happens: the ramp was tuned with a synthetic pop loop: -32 LUFS white, -14 LUFS green with gold peaks, -7.6 LUFS red all the
