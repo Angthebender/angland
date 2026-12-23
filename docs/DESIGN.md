@@ -64,10 +64,10 @@ microphone (orange in use, red and crossed out when muted), camera (green). They
 ## 5. Color
 | Token | Value | Use |
 | --- | --- | --- |
-| `accent` | `#0A84FF` | On state, selection, progress |
+| `accent` | `#0A84FF` | On state, selection, progress (not in the player, see section 8) |
 | `green` | `#30D158` | Charging, connected, call |
-| `yellow` | `#FFD60A` | Caution, louder audio |
-| `orange` | `#FF9F0A` | Timer, mic in use, loud audio |
+| `yellow` | `#FFD60A` | Caution |
+| `orange` | `#FF9F0A` | Timer, mic in use |
 | `red` | `#FF453A` | Destructive, recording, low battery, loudest audio |
 | `fill` | white 10 % | Cards and off switches |
 | `fill_hover` | white 16 % | Hover |
@@ -156,6 +156,11 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
 ## 8. Audio visualizer
 Looks like the small one in the iPhone's island: a few rounded bars, always calm, clearly tied to the sound.
 
+**Player.** 372 x 148, radius 36. Margins are measured to the ink: 16 above and left of the artwork, right of the last bar, and
+below the play glyph. Artwork 56 with a concentric radius of 20. Play and pause are 22 high, previous and next 15. The progress
+bar is 4 high and 8 while hovered or dragged; it is white, so the visualizer is the only color. Times keep one width per
+digit. Hovering a button shows a round `fill`, pressing it `fill_hover`.
+
 **Shape.** 5 bars, 3 px wide, 2 px gap, fully round, growing from the middle. Height 4-18 in compact, 6-22 expanded. A slight
 center emphasis so it reads as one shape.
 
@@ -166,17 +171,21 @@ separate loudness reading:
 1. RMS of each 512-sample hop, in dBFS.
 2. Map -48 dB to 0 and -8 dB to 1, clamp.
 3. Smooth: 80 ms rise, 400 ms fall.
-4. Color ramp, mixed in linear light: `0.00 #64D2FF` (quiet) · `0.35 #30D158` · `0.60 #FFD60A` · `0.80 #FF9F0A` · `1.00 #FF453A` (loudest).
-5. Each bar shifts by up to 0.08 along the ramp from its own height, so the group has life but reads as one color.
+4. Color ramp: white `#FFFFFF` up to `0.42` (-31 dB) · green `#30D158` from `0.60` to `0.92` (-24 to -11 dB) · red `#FF453A` from
+   `0.97` (-9 dB). So a quiet passage is white, a song at a streaming level is green, and only loud peaks turn red. No blue or purple.
+   Mixed in linear light with the strongest channel kept, so green turns to red through a short clear gold, not brown.
+5. Each bar shifts by up to 0.02 along the ramp from its own height: life, but the group still reads as one color.
+6. Height and color change in the same frame. The same bars and colors everywhere they appear.
 
 | Setting | Options |
 | --- | --- |
-| Color mode | **Loudness** (default), Album art (what Apple does), White |
+| Color mode | **Loudness** (default), White |
 | Sensitivity | 0.5x-2x |
 | Smoothness | Calm, Normal, Lively |
 
 **Limits.** Redraw at 30 fps at most, only while playing and visible. No strobing: color may not go from one end to the
-other faster than 80 ms. Paused: bars settle to dots in 250 ms, then capture and redraw stop completely.
+other faster than 80 ms. Paused: bars settle to dots (3 x 3, white 40 %) in 250 ms, then capture and redraw stop completely.
+Playing but silent: the same dots, and redraws only follow the time, until sound returns.
 
 ## 9. Pointer and keyboard
 | Input | Result |

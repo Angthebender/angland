@@ -21,4 +21,15 @@ void stop();
 /// All zero while stopped. Fades out by itself if the sink stops delivering audio.
 [[nodiscard]] std::array<float, k_bands> get_levels();
 
+/// @brief Returns how loud the output is, 0..1 for -48..-8 dBFS RMS, smoothed. Unlike the levels it is absolute,
+/// so a quiet song reads low. Zero while stopped; fades out by itself if the sink stops delivering audio.
+[[nodiscard]] float get_loudness();
+
+/// @brief Returns true while every level and the loudness are zero, so whoever draws them can stop.
+[[nodiscard]] bool is_silent();
+
+/// @brief Registers the listener invoked when sound starts after silence; nullptr removes it.
+/// It runs inside the capture stream's callback, so it must not call stop.
+void set_sound_listener(void (*listener)());
+
 }
