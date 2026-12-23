@@ -24,6 +24,12 @@ Evidence:
 
 ## Open
 
+### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
+Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app
+Cause: eglSwapBuffers reads the Wayland socket. Events it queued were dispatched by prepare_events(), then poll slept.
+The second monitor stayed empty for up to a minute, and an animation frame could start up to 16 ms late.
+Fix: `Wayland::has_pending_work()` makes that wait return at once. Waiting for the test-engineer.
+
 ### M-029 · P3 · perf · first launch after an install holds about 50 MB more
 Found: 2026-12-23, lead, measuring two monitors
 What happens: with an empty NVIDIA shader cache the driver compiles our shaders in-process and keeps about 40 MB of heap
@@ -62,6 +68,7 @@ Where: `settings/qml/IslandPreview.qml`, the two `layer.enabled` items. Started 
 Found: 2026-12-23, ui-engineer
 Where: `README.md`: it says Qt 6.5+ (now 6.7, for per-corner radii) and that the app bundles fonts under the OFL (Lora and its
 license are removed; the app uses the installed Inter). Not edited here because the file belongs to the lead.
+Fixed 2026-12-23 in README.md. Waiting for the test-engineer.
 
 ### M-041 · P3 · untested · dark and light with qt6ct or another Qt theme set
 Found: 2026-12-23, ui-engineer, screenshots stayed light with a dark preference
@@ -77,6 +84,7 @@ What happens: glaze truncates the file and then writes it. A crash or power loss
 reload can read an empty or partial file (not seen in about 30 writes during one slider drag, polled every 0.5 ms).
 Should write a temporary file next to it and rename; keep a symlinked config working. A reload should ignore a file that
 does not parse. A full disk is reported (glaze checks the stream), but by then the old file is already gone.
+Fixed 2026-12-23: temporary file, fsync, rename; links and read-only files are respected. Waiting for the test-engineer.
 
 ### M-022 · P3 · gap · 30 s battery poll when UPower is missing
 Found: 2026-12-23, performance judge

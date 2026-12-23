@@ -26,5 +26,4 @@ OpenGL ES on NVIDIA, Vulkan on AMD and Intel. Override with `ANGLAND_GFX_BACKEND
 ## Credits
 Angland is a fork of [Tide Island](https://github.com/enhaoswen/Tide-Island-New) by enhaoswen and its contributors, and
 stays under the same license, [GPL-3.0](LICENSE). It also stands on [sokol](https://github.com/floooh/sokol),
-[Glaze](https://github.com/stephenberry/glaze) and [stb](https://github.com/nothings/stb). The settings app bundles its
-own fonts under the OFL.
+[Glaze](https://github.com/stephenberry/glaze) and [stb](https://github.com/nothings/stb).
