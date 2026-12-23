@@ -24,6 +24,15 @@ Evidence:
 
 ## Open
 
+### M-022 · P3 · gap · 30 s battery poll when UPower is missing
+Found: 2026-12-23, performance judge
+Where: `src/backend/sysinfo/power.cpp:27`, `start_poll()`. Breaks the "no polling" rule. Inactive here because UPower runs.
+
+### M-021 · P2 · perf · Vulkan never sleeps and misses every memory budget on NVIDIA
+Found: 2026-12-23, performance judge; the lead's own samples agree
+What happens: about 25 wakeups per second at idle, 20 of them from the driver's `[vkps] Update` thread, and 112-115 MB in
+every state. GLES has none of this and is the automatic choice. So Vulkan is not a fix for M-008 on this GPU.
+
 ### M-020 · P3 · gap · nothing stops two islands running at once
 Found: 2026-12-23, completeness judge, from `rig` screenshots showing a second clock pill
 Cause: proven for the screenshots: the lead's earlier ASan process ignored SIGINT and was still running. `hyprctl layers`
@@ -89,16 +98,19 @@ the user's running island. At 240 Hz animations draw up to 4x the frames. Droppe
 
 ### M-008 · P1 · perf · compact music is over the CPU budget
 Found: 2026-12-23, lead, `scripts/perf.sh music` on GLES
-What happens: 2.73, 2.47 and 2.80 % compact and 3.20 % in the player, against 2 %. About 275 wakeups per second.
-Cause: partly known. 43 % of samples are in `clock_gettime`, 31 % in NVIDIA's EGL library, 11 % in our code. The caller of
+What happens: 2.5-2.8 % compact (lead), 3.25-3.30 % (performance judge) and 3.20 % in the player, against 2 %. Near-silent
+input, bars at rest. About 275 wakeups per second.
+Cause: partly known. 43 % of samples are in `clock_gettime`, 31-43 % in NVIDIA's EGL library, 8-11 % in our code. `__GL_YIELD=USLEEP` does not help (3.15 %). The caller of
 `clock_gettime` is not identified: call-graph recording failed. The view also redraws at 30 fps when no bar has moved.
 Vulkan uses 0.95 % for the same view, but about 80 MB more memory.
 
-### M-007 · P1 · perf · idle memory passes 40 MB after normal use on NVIDIA
-Found: 2026-12-23, lead, repeated Control Center opens
-What happens: 31-35 MB fresh, 40.7 MB after 26 opens, 47-48 MB after about 200, then flat (+40 kB over 50 more).
-Cause: `/dev/nvidia*` mappings grow from 3 to 16 MB. Our heap stays near 6 MB. Driver buffers, not a leak in our code.
-ARCHITECTURE says to report NVIDIA separately; ask the user whether the budget should exclude driver memory.
+### M-007 · P1 · perf · memory grows about 13 MB with use and passes the 40 MB idle budget on NVIDIA
+Found: 2026-12-23, lead, repeated Control Center opens; corrected by the performance judge
+What happens: 35.3 MB fresh, 40.4 at 25 cycles, 44.2 at 75, 48.3 at 175, 48.6 at 500. Misses two budgets: 40 MB idle, and
+under 1 MB growth in 200 cycles. After cycle 175 it still creeps by about 0.7 kB per cycle, unexplained.
+Cause: mostly `/dev/nvidia*` mappings, 3 to 16 MB, in steps of about 4 MB. Our heap goes from about 6.1 to 6.7 MB. What makes
+the driver keep them is not known. The lead first wrote "flat, +40 kB" from a 50-cycle window, which was too short.
+ARCHITECTURE says to report NVIDIA separately; ask the user whether the budgets should exclude driver memory.
 
 ### M-006 · P2 · assumption · hyprglass can be tuned live for one layer
 Found: planning, from its README only
@@ -127,3 +139,5 @@ Budgets are targets, not measurements, until phase 0 is done.
 ## Closed
 
 ## Lessons
+- Check the state on screen before trusting a measurement. Three samples in phase 0 measured the wrong state.
+- Measure growth over the full window the budget names. Short windows hide steps.
