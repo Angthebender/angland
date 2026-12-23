@@ -31,7 +31,7 @@ Then stop, show the user what changed and wait for their go-ahead.
 | Hyprland version, config type | 0.57.2, Lua (`hyprland.lua`). `hyprglass` 1.2.0 is already installed and loaded |
 | GPU, driver, backend chosen | RTX 3060 Ti, NVIDIA 620.73.04, GLES (automatic choice) |
 | Monitor, scale, refresh rate | DP-1 1920x1080 at 240 Hz and HDMI-A-1 1920x1080 at 120 Hz, both scale 1 |
-| Idle CPU / PSS | 0.00-0.07 % / 31-35 MB fresh, **47-48 MB at rest after ~200 panel opens, over budget** (M-007) |
+| Idle CPU / PSS | 0.00-0.07 % / 31-35 MB fresh, **45.5-48.6 MB after 200 or more panel opens, over budget** (M-007) |
 | Music CPU / PSS | Compact 2.5-3.3 % / 36-39 MB; player open 3.2 % / 36 MB, near-silent input. **Over the 2 % budget** (M-008). Paused: 0.00 % |
 | Expanded CPU / PSS | Control Center, still: 0.00 % / 32.3 MB |
 | Radios and power | Wi-Fi card present but not connected (the machine is on Ethernet), one Bluetooth adapter, no backlight, no laptop battery |

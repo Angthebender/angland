@@ -30,7 +30,7 @@ Where: `src/backend/sysinfo/power.cpp:27`, `start_poll()`. Breaks the "no pollin
 
 ### M-021 · P2 · perf · Vulkan never sleeps and misses every memory budget on NVIDIA
 Found: 2026-12-23, performance judge; the lead's own samples agree
-What happens: about 25 wakeups per second at idle, 20 of them from the driver's `[vkps] Update` thread, and 112-115 MB in
+What happens: about 25 wakeups per second at idle, 20 of them from the driver's `[vkps] Update` thread, idle CPU up to 0.15 % (budget 0.1 %), and 112-115 MB in
 every state. GLES has none of this and is the automatic choice. So Vulkan is not a fix for M-008 on this GPU.
 
 ### M-020 · P3 · gap · nothing stops two islands running at once
@@ -132,11 +132,13 @@ Where: `src/config/config.hpp`, `color{"#00000044"}`
 ### M-002 · P2 · gap · full-surface blur flash when hiding
 Known Hyprland issue #16073. Clear the blur region before the island leaves the screen, then test it.
 
+## Closed
+
 ### M-001 · P1 · untested · base has not been built or measured on this machine
 Budgets are targets, not measurements, until phase 0 is done.
-2026-12-23: release (GLES and Vulkan) and ASan build; numbers are in `docs/PLAN.md`. Waiting for a judge to close it.
-
-## Closed
+2026-12-23: release (GLES and Vulkan) and ASan build; numbers are in `docs/PLAN.md`.
+Closed 2026-12-23 by the performance judge: it re-measured idle, Control Center, music, paused, growth and Vulkan with
+`scripts/perf.sh` and got matching results. What is still unmeasured is in M-009 and M-017.
 
 ## Lessons
 - Check the state on screen before trusting a measurement. Three samples in phase 0 measured the wrong state.
