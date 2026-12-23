@@ -311,7 +311,7 @@ void relayout() {
 	context->set_pos(row, -content * .5f, 0.f);
 
 	const float stepped{ceil((content + k_padding * 2.f) / k_width_step) * k_width_step};
-	const float w{clamp(stepped, Widgets::k_page_min_width, Widgets::k_page_max_width)};
+	const float w{clamp(stepped, Widgets::k_page_min_width, Widgets::get_page_max_width())};
 	if(w == width)
 		return;
 	width = w;

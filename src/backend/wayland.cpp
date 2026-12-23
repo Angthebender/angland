@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -88,9 +89,10 @@ struct Output {
 	bool                                  is_closed{};
 
 	// What the compositor was last told, so only changes are sent.
-	vector<array<int32_t, 4> > blur_sent{};
+	vector<Liquid::Box>        blur_sent{};
 	bool                       has_sent_blur{};
-	SurfaceRect                input_sent{-1, -1, -1, -1};
+	vector<Liquid::Box>        input_sent{};
+	bool                       has_sent_input{};
 	SurfaceRect                drawn{}; // where the island was in the last frame
 	int32_t                    zone_sent{-1};
 	uint32_t                   keyboard_sent{ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE};
@@ -125,7 +127,7 @@ uint32_t    buffer_width{};
 uint32_t    buffer_height{};
 float       surface_scale{1.0f}; // the sharpest monitor's; the others are scaled down from it
 int32_t     exclusive_zone{};
-SurfaceRect input_rect{};
+vector<Liquid::Box> input_boxes{};
 SurfaceRect island_rect{};
 
 float pointer_x{};
@@ -161,16 +163,12 @@ int32_t                    repeat_delay{}; // ms
 uint32_t                   repeat_key{};   // XKB keycode
 Timer::EventHandle         repeat_timer{};
 
-struct BlurShape {
-	float x_{}, y_{}, width_{}, height_{}, radius_{};
-};
-
 bool                       is_blur_capable{false};
 bool                       is_blur_enabled{false};
 bool                       has_blur_warned{false};
 bool                       is_blur_shaped{false};
-BlurShape                  blur_shape{};
-vector<array<int32_t, 4> > blur_scratch{};
+Liquid::Pair               blur_shape{};
+vector<Liquid::Box>        blur_scratch{};
 
 void ctm_blocked(void*, hyprland_ctm_control_manager_v1*) {
 	Log::logger(Log::LogLevel::Warning, "Another program controls the screen colors, Night Mode has no effect");
@@ -196,48 +194,24 @@ constexpr ext_background_effect_manager_v1_listener k_effect_manager_listener{
 	.capabilities = effect_capabilities,
 };
 
-void build_blur_rects(const BlurShape& shape, vector<array<int32_t, 4> >& out) {
-	out.clear();
-	if(!(shape.width_ > 0.f) || !(shape.height_ > 0.f))
-		return;
-	if(is_blur_shaped) {
-		const int left{static_cast<int>(floor(shape.x_))};
-		const int top{static_cast<int>(floor(shape.y_))};
-		out.push_back({left,
-		               top,
-		               static_cast<int>(ceil(shape.x_ + shape.width_)) - left,
-		               static_cast<int>(ceil(shape.y_ + shape.height_)) - top,});
-		return;
-	}
-	const float r{clamp(shape.radius_, 0.f, min(shape.width_, shape.height_) * 0.5f)};
-	const float top_center{shape.y_ + r};
-	const float bottom_center{shape.y_ + shape.height_ - r};
+void build_blur_boxes(const Liquid::Pair& shape, vector<Liquid::Box>& out) {
 	// Most compositors clip blur to whole logical pixels without looking at alpha: keep every strip inside the curve,
 	// since blur past the drawn edge shows far more than an unblurred rim inside it.
-	const int   first_row{static_cast<int>(ceil(shape.y_))};
-	const int   last_row{static_cast<int>(floor(shape.y_ + shape.height_))};
-
-	for(int row{first_row}; row < last_row; ++row) {
-		// Distance from the corner circle center to the row edge farther from it: the narrowest the curve gets.
-		float d{0.f};
-		if(static_cast<float>(row) < top_center)
-			d = top_center - static_cast<float>(row);
-		else if(static_cast<float>(row + 1) > bottom_center)
-			d = static_cast<float>(row + 1) - bottom_center;
-		const float inset{d > 0.f ? r - sqrt(max(0.f, r * r - d * d)) : 0.f};
-		const int   left{static_cast<int>(ceil(shape.x_ + inset))};
-		const int   right{static_cast<int>(floor(shape.x_ + shape.width_ - inset))};
-		if(right <= left)
+	if(!is_blur_shaped) {
+		Liquid::get_boxes(shape, out);
+		return;
+	}
+	out.clear();
+	const float neck{shape.blend_ * .25f};
+	for(const Liquid::Shape& s : {shape.first_, shape.second_}) {
+		if(!(s.width_ > 0.f) || !(s.height_ > 0.f))
 			continue;
-
-		if(!out.empty()) {
-			auto& last{out.back()};
-			if(last[0] == left && last[2] == right - left && last[1] + last[3] == row) {
-				++last[3];
-				continue;
-			}
-		}
-		out.push_back({left, row, right - left, 1});
+		const int left{static_cast<int>(floor(s.x_ - neck))};
+		const int top{static_cast<int>(floor(s.y_ - neck))};
+		out.push_back({left,
+			top,
+			static_cast<int>(ceil(s.x_ + s.width_ + neck)) - left,
+			static_cast<int>(ceil(s.y_ + s.height_ + neck)) - top});
 	}
 }
 
@@ -246,7 +220,7 @@ void flush_blur(Output& o) {
 		return;
 
 	if(is_blur_enabled)
-		build_blur_rects(blur_shape, blur_scratch);
+		build_blur_boxes(blur_shape, blur_scratch);
 	else
 		blur_scratch.clear();
 
@@ -272,16 +246,17 @@ void flush_blur(Output& o) {
 
 // Clicks outside the island reach the window below.
 void flush_input(Output& o) {
-	if(o.input_sent == input_rect)
+	if(o.has_sent_input && o.input_sent == input_boxes)
 		return;
 	wl_region* region{wl_compositor_create_region(compositor.get())};
 	if(!region)
 		return;
-	if(input_rect.width > 0 && input_rect.height > 0)
-		wl_region_add(region, input_rect.x, input_rect.y, input_rect.width, input_rect.height);
+	for(const auto& [x, y, w, h] : input_boxes)
+		wl_region_add(region, x, y, w, h);
 	wl_surface_set_input_region(o.surface.get(), region);
 	wl_region_destroy(region);
-	o.input_sent = input_rect;
+	o.input_sent     = input_boxes;
+	o.has_sent_input = true;
 }
 
 void flush_zone(Output& o) {
@@ -1009,10 +984,16 @@ void set_all_monitors(bool is_on_all) {
 		sync_outputs();
 }
 
-void set_input_area(float x, float y, float width, float height) {
-	const int left{static_cast<int>(floor(x))};
-	const int top{static_cast<int>(floor(y))};
-	input_rect = {left, top, static_cast<int>(ceil(x + width)) - left, static_cast<int>(ceil(y + height)) - top};
+void set_input_areas(span<const Frame> areas) {
+	input_boxes.clear();
+	for(const Frame& f : areas) {
+		const int left{static_cast<int>(floor(f.x_))};
+		const int top{static_cast<int>(floor(f.y_))};
+		const int width{static_cast<int>(ceil(f.x_ + f.width_)) - left};
+		const int height{static_cast<int>(ceil(f.y_ + f.height_)) - top};
+		if(width > 0 && height > 0)
+			input_boxes.push_back({left, top, width, height});
+	}
 }
 
 void grab_input() {
@@ -1021,7 +1002,7 @@ void grab_input() {
 	// Hyprland ends a press when the pointer leaves the input area; a quick flick is out before the next frame.
 	wl_surface_set_input_region(pointer_on->surface.get(), nullptr);
 	wl_surface_commit(pointer_on->surface.get());
-	pointer_on->input_sent = {-1, -1, -1, -1};
+	pointer_on->has_sent_input = false;
 }
 
 void set_island_area(float x, float y, float width, float height) {
@@ -1045,8 +1026,8 @@ void set_blur_shaped(bool is_shaped) {
 		has_pending_redraw = true;
 }
 
-void set_blur_shape(float x, float y, float width, float height, float radius) {
-	blur_shape = {x, y, width, height, radius};
+void set_blur_shape(const Liquid::Pair& shape) {
+	blur_shape = shape;
 }
 
 void set_pointer_callbacks(const PointerCallbacks& callbacks) {

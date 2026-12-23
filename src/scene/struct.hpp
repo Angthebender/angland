@@ -13,6 +13,7 @@
 
 #include "graphics/texture.hpp"
 #include "utils/color.hpp"
+#include "utils/liquid.hpp"
 #include "utils/struct.hpp"
 
 namespace Object {
@@ -387,6 +388,8 @@ struct RectData {
 	Color color_{};
 	float radius_{};
 	float light_{}; // strength of the light along the edge, 0 for none
+	const Liquid::Pair* pair_{};    // drawn in place of the node, in surface coordinates; outlives it
+	bool                is_bare_{}; // not drawn itself: it only shapes its clip and what the pointer meets
 };
 
 // Arc starts at 12 o'clock and runs clockwise with round caps; `track` fills the rest.

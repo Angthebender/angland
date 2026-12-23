@@ -22,7 +22,7 @@
 #include "app/views/digits.hpp"
 #include "app/views/palette.hpp"
 #include "app/views/panel.hpp"
-#include "app/views/status_items.hpp"
+#include "app/views/timer_ball.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/sysinfo/chime.hpp"
 #include "backend/timer.hpp"
@@ -165,7 +165,6 @@ struct Nodes {
 };
 
 Object::Context*  context{};
-Handle            page{};
 TimerView::Fonts  fonts{};
 FontHandle        big_font{}, large_font{}; // loaded only while the page is open
 Digits::Metrics   big{}, large{};
@@ -738,7 +737,7 @@ void refresh() {
 		context->set_opacity(n.body_, 0.f);
 		fade(n.body_, 1.f, Timings::k_content_in, Timings::k_content_in_delay);
 		refresh_controls(true);
-		StateManager::refresh_size();
+		StateManager::refresh_timer();
 	}
 	watch();
 	Island::request_redraw(true);
@@ -763,11 +762,11 @@ void press(const Action action) {
 		} else if(is_running) {
 			ClockTools::add_lap();
 			build_laps(true);
-			StateManager::refresh_size();
+			StateManager::refresh_timer();
 		} else {
 			ClockTools::reset_stopwatch();
 			build_laps(false);
-			StateManager::refresh_size();
+			StateManager::refresh_timer();
 		}
 	}
 	Island::request_redraw(true);
@@ -851,25 +850,26 @@ bool on_key(const Object::KeyEvent& e) {
 	}
 }
 
-void refresh_sign() {
+void refresh_ball() {
 	const Phase countdown{ClockTools::get_countdown_phase()};
 	const Phase stopwatch{ClockTools::get_stopwatch_phase()};
+	optional<TimerBall::Clock> clock{};
 	if(countdown == Phase::Running || countdown == Phase::Paused) {
 		const auto left{ClockTools::get_countdown_left()};
-		StatusItems::set_clock(StatusItems::Clock{
-			.text_      = ClockMath::format_clock(ClockMath::to_shown_left(left)),
+		clock = {
+			.time_      = ClockMath::to_shown_left(left),
 			.progress_  = duration<float>{left} / duration<float>{ClockTools::get_countdown_length()},
 			.is_paused_ = countdown == Phase::Paused,
-		});
+		};
 	} else if(stopwatch != Phase::Idle) {
-		StatusItems::set_clock(StatusItems::Clock{
-			.text_         = ClockMath::format_clock(floor<seconds>(ClockTools::get_stopwatch_time())),
+		clock = {
+			.time_         = floor<seconds>(ClockTools::get_stopwatch_time()),
 			.is_paused_    = stopwatch == Phase::Paused,
 			.is_stopwatch_ = true,
-		});
-	} else {
-		StatusItems::set_clock(nullopt);
+		};
 	}
+	if(TimerBall::set_clock(clock))
+		StateManager::refresh_timer();
 }
 
 void raise_alert() {
@@ -886,7 +886,7 @@ void raise_alert() {
 }
 
 void on_change(const ClockTools::Change change) {
-	refresh_sign();
+	refresh_ball();
 	if(change == ClockTools::Change::Tick) {
 		if(n.content_) {
 			refresh_time();
@@ -898,6 +898,11 @@ void on_change(const ClockTools::Change change) {
 		chosen = min(ClockTools::get_countdown_length(), k_most_settable);
 
 	const bool is_ringing{TimerView::is_alerting()};
+	// A timer that was just started here needs no page any more.
+	if(n.content_ && scene == Scene::Setup && ClockTools::get_countdown_phase() == Phase::Running) {
+		StateManager::close_timer();
+		return;
+	}
 	if(exchange(was_ringing, is_ringing) == is_ringing) {
 		if(n.content_)
 			refresh();
@@ -908,7 +913,7 @@ void on_change(const ClockTools::Change change) {
 	} else {
 		SysInfo::Chime::stop();
 		Timer::cancel(retry_timer);
-		if(n.content_ && !has_opened_itself)
+		if(n.content_ && !has_opened_itself && ClockTools::get_countdown_phase() != Phase::Running)
 			refresh();
 		else
 			StateManager::end_alert();
@@ -924,6 +929,7 @@ void init() {
 }
 
 void shutdown() {
+	stop();
 	ClockTools::shutdown();
 	SysInfo::Chime::shutdown();
 }
@@ -958,10 +964,9 @@ bool is_alerting() {
 	return ClockTools::get_countdown_phase() == Phase::Ringing;
 }
 
-void start(Object::Context& ctx, const Handle arg_page, const Fonts& arg_fonts) {
+void start(Object::Context& ctx, const Handle page, const Fonts& arg_fonts) {
 	stop();
 	context = &ctx;
-	page    = arg_page;
 	fonts   = arg_fonts;
 
 	big_font   = Api::load_font("Inter", 34, Text::Weight::DemiBold);
@@ -974,10 +979,6 @@ void start(Object::Context& ctx, const Handle arg_page, const Fonts& arg_fonts) 
 	typed             = 0;
 	column            = k_minutes;
 
-	Object::LayoutData centered{Widgets::row(0.f)};
-	centered.align_ = Object::Alignment::Start;
-	ctx.set_layout(page, centered);
-	ctx.set_clip(page, true);
 	n.content_ = ctx.create_group(page, {.width_ = k_width, .height_ = get_height()});
 	build_header();
 	n.primary_   = make_button(n.content_, Action::Primary, 0.f, 0.f, k_button, k_button_icon);
@@ -997,9 +998,7 @@ void stop() {
 	scene = Scene::None;
 	watch();
 	digits.stop();
-	context->destroy(content);
-	context->clear_layout(page);
-	context->set_clip(page, false);
+	fade_away(content);
 	n                 = {};
 	wheels            = {};
 	has_opened_itself = false;

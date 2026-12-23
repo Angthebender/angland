@@ -258,6 +258,30 @@ void apply_clip_uniform() {
 	sg_apply_uniforms(UB_clip_uniform, SG_RANGE(clip_state));
 }
 
+void draw_shape(const Frame& quad, const Color& color, rect_radius_uniform_t shape, const float opacity) {
+	auto rgba{color.get_rgba()};
+	rgba[3] *= opacity;
+
+	const RectVert vertices{rectangle_vertices(quad, rgba)};
+	const int      offset{sg_append_buffer(rect_vertex_buffer, SG_RANGE(vertices))};
+	if(sg_query_buffer_overflow(rect_vertex_buffer)) {
+		Log::fatal("Vertex buffer overflow");
+	}
+
+	sg_bindings bindings{};
+	bindings.vertex_buffers[0]        = rect_vertex_buffer;
+	bindings.vertex_buffer_offsets[0] = offset;
+	sg_apply_pipeline(rectangle_pipeline);
+	sg_apply_bindings(&bindings);
+	const auto project{projection()};
+	shape.light_edge = k_light_edge;
+	shape.light_glow = k_light_glow;
+	sg_apply_uniforms(UB_rect_proj_uniform, SG_RANGE(project));
+	sg_apply_uniforms(UB_rect_radius_uniform, SG_RANGE(shape));
+	apply_clip_uniform();
+	sg_draw(0, 4, 1);
+}
+
 // sokol expects the callback not to return on panic (level 0) once a logger is installed.
 void sokol_log(const char* tag,
 	uint32_t               level,
@@ -489,29 +513,39 @@ Texture prepare_text(string_view text, FontHandle font, float scale, float sub_x
 }
 
 void GpuRenderer::draw_rect(const Frame& frame, const Color& color, float radius, float light, float opacity) {
-	auto rgba{color.get_rgba()};
-	rgba[3] *= opacity;
+	auto shape{radius_uniform<rect_radius_uniform_t>(frame, clamp_radius(radius, frame))};
+	shape.light = light;
+	shape.blend = -1.f;
+	draw_shape(frame, color, shape, opacity);
+}
 
-	const RectVert vertices{rectangle_vertices(frame, rgba)};
-	const int      offset{sg_append_buffer(rect_vertex_buffer, SG_RANGE(vertices))};
-	if(sg_query_buffer_overflow(rect_vertex_buffer)) {
-		Log::fatal("Vertex buffer overflow");
+void GpuRenderer::draw_pair(const Liquid::Pair& pair, const Color& color, float light, float opacity) {
+	const auto to_frame = [](const Liquid::Shape& s) {
+		return Frame{.x_ = s.x_, .y_ = s.y_, .width_ = s.width_, .height_ = s.height_};
+	};
+	const Frame first{to_frame(pair.first_)};
+	const Frame second{to_frame(pair.second_)};
+	if(second.width_ <= 0.f || second.height_ <= 0.f) {
+		draw_rect(first, color, pair.first_.radius_, light, opacity);
+		return;
 	}
+	auto shape{radius_uniform<rect_radius_uniform_t>(first, Liquid::get_radius(pair.first_))};
+	shape.light              = light;
+	shape.other_center[0]    = second.x_ + second.width_ * .5f;
+	shape.other_center[1]    = second.y_ + second.height_ * .5f;
+	shape.other_half_size[0] = second.width_ * .5f;
+	shape.other_half_size[1] = second.height_ * .5f;
+	shape.other_radius       = Liquid::get_radius(pair.second_);
+	shape.blend              = pair.blend_;
 
-	sg_bindings bindings{};
-	bindings.vertex_buffers[0]        = rect_vertex_buffer;
-	bindings.vertex_buffer_offsets[0] = offset;
-	sg_apply_pipeline(rectangle_pipeline);
-	sg_apply_bindings(&bindings);
-	const auto project{projection()};
-	auto       radius_data{radius_uniform<rect_radius_uniform_t>(frame, clamp_radius(radius, frame))};
-	radius_data.light      = light;
-	radius_data.light_edge = k_light_edge;
-	radius_data.light_glow = k_light_glow;
-	sg_apply_uniforms(UB_rect_proj_uniform, SG_RANGE(project));
-	sg_apply_uniforms(UB_rect_radius_uniform, SG_RANGE(radius_data));
-	apply_clip_uniform();
-	sg_draw(0, 4, 1);
+	const float swell{pair.blend_ * .25f}; // the most a blend adds
+	const float left{min(first.x_, second.x_) - swell};
+	const float top{min(first.y_, second.y_) - swell};
+	const Frame around{.x_ = left,
+		.y_     = top,
+		.width_ = max(first.x_ + first.width_, second.x_ + second.width_) + swell - left,
+		.height_ = max(first.y_ + first.height_, second.y_ + second.height_) + swell - top};
+	draw_shape(around, color, shape, opacity);
 }
 
 void GpuRenderer::draw_image(const Frame& frame,

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "app/control.hpp"
+#include "app/drop.hpp"
 #include "app/island.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
@@ -223,7 +224,7 @@ void run() {
 			// again if callbacks ran so their changes make it into this frame.
 			if(ctx.dispatch_events())
 				ctx.layout();
-			StateManager::sync_surface();
+			StateManager::sync_surface(dt_ms * island->animation_scale_);
 
 			Wayland::invalidate();
 			has_stepped = true;
@@ -272,6 +273,7 @@ void shutdown() {
 	ClockView::shutdown();
 	StateManager::stop();
 	TimerView::shutdown();
+	Drop::shutdown();
 	SpotifyBridge::shutdown();
 	Media::shutdown();
 	Privacy::shutdown();

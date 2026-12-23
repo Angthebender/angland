@@ -44,6 +44,14 @@ void test_format() {
 	check(format_clock(3600s) == "1:00:00");
 	check(format_clock(24h) == "24:00:00");
 	check(format_clock(-5s) == "0:00");
+	check(format_short(599s, true) == "9:59");
+	check(format_short(600s, true) == "10m");
+	check(format_short(601s, true) == "11m");
+	check(format_short(601s, false) == "10m");
+	check(format_short(99min, true) == "99m");
+	check(format_short(99min + 1s, true) == "2h");
+	check(format_short(119min, false) == "1h");
+	check(format_short(24h, true) == "24h");
 	check(format_hundredths(0ns) == "0:00.00");
 	check(format_hundredths(9ms) == "0:00.00");
 	check(format_hundredths(10ms) == "0:00.01");

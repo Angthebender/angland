@@ -53,12 +53,12 @@ void open_timer(TimerView::Tab tab) {
 		ClockTools::stop_countdown();
 		return;
 	}
-	const bool is_open{!StateManager::is_hidden() && Island::get_state() == StateType::Timer && TimerView::get_tab() == tab};
+	const bool is_open{StateManager::is_timer_open() && TimerView::get_tab() == tab};
 	TimerView::select(tab);
 	if(is_open)
-		StateManager::show(StateManager::get_resting_state());
-	else if(StateManager::is_hidden() || Island::get_state() != StateType::Timer)
-		StateManager::show(StateType::Timer);
+		StateManager::close_timer();
+	else if(!StateManager::is_timer_open())
+		StateManager::open_timer();
 }
 
 void run_timer(string_view argument) {

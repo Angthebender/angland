@@ -32,6 +32,35 @@ Evidence:
 
 ## Open
 
+### M-094 · P3 · gap · the running clock inside the pill has no caller any more
+Found: 2026-12-23, ui-engineer (liquid). `StatusItems::set_clock`, its ring, digits and stopwatch glyph are never used since the
+ball shows the time. Kept on purpose until the lead decides; deleting them takes about 90 lines out of `status_items.*`.
+
+### M-093 · P2 · untested · the drop on a real screen and on other compositors
+Found: 2026-12-23, ui-engineer (liquid). All checks ran in the nested Hyprland with captures. Not seen: the motion by eye on a real
+display, and the blur strips of `Liquid::get_boxes` on a compositor whose blur ignores alpha (only unit tests cover them).
+
+### M-092 · P3 · bug · a 640 px lyrics page with both dots is wider than the surface under the pointer
+Found: 2026-12-23, ui-engineer (liquid), while fitting the ball. Calculated, not seen: 640 + 31 px for two dots, times 1.03 for
+the hover, is 691 px; the surface has 680. With one dot it is 679 and fits. The ends would be cut off by 5 px each.
+Not from the ball: with a ball out, pages stop at 528 px, which leaves room for two dots, the hover and the ball.
+
+### M-091 · P1 · bug · a wide page and a ball emptied the texture pool
+Found: 2026-12-23, ui-engineer (liquid), a very long title on the lyrics page, a dot, then `angland timer 9m`
+What happens / what should happen: "No room for a 373*15 texture"; the title vanished. The page should only get narrower.
+Cause: `make_room_for_ball()` compared the width with its signs to a limit without them, so it rebuilt the page from inside
+the rebuild until the pool was empty. Never merged anywhere.
+Fix: it rebuilds once, when the room is taken (branch `liquid`).
+Evidence: `build/shots/wide.png` and an empty error log after the fix.
+
+### M-090 · P2 · bug · the camera and microphone dots jump onto the clock while a panel opens
+Found: 2026-12-23, ui-engineer (liquid), slow-motion film of the pill growing into the player with a camera in use.
+Where: `src/scene/layout.cpp` centers every ghost, `take_ghosts` in `src/app/state_manager.cpp`. Came with the dots of `foundation`.
+What happens / what should happen: for 90 ms the fading dot lies over the time; it should fade where it was.
+Cause: the signs are a node of their own, without width beside the clock. As a ghost it was centered by itself.
+Fix: the old page fades as one group of the island's width (branch `liquid`).
+Evidence: `build/shots/music_in.png` before; after the fix see the report of the branch.
+
 ### M-068 · P3 · untested · timer on a real suspend, a stopwatch over one hour, and the sound by ear
 Found: 2026-12-23, ui-engineer (timer). The rig cannot suspend the machine; the chime was only measured from a recording.
 

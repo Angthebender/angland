@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "app/API.hpp"
-#include "app/clock_tools.hpp"
 #include "app/island.hpp"
 #include "app/views/digits.hpp"
 #include "app/views/palette.hpp"
@@ -258,8 +257,6 @@ void set_clock_share(const float share, const Timing* const timing) {
 }
 
 void start(const Handle row, const float share) {
-	// Nobody kept the time up to date while the pill was not there.
-	ClockTools::set_watching(ClockTools::Viewer::Pill, true);
 	clock_share = share;
 	n.group_    = make_fixed(context->create_group(row, {.width_ = get_room(), .height_ = Widgets::k_page_height}));
 	// Aligned to the end: dots without room of their own reach back over the page's margin.
@@ -270,7 +267,6 @@ void start(const Handle row, const float share) {
 }
 
 void stop() {
-	ClockTools::set_watching(ClockTools::Viewer::Pill, false);
 	clock_text.stop();
 	Timer::cancel(leave_timer);
 	leave_timer = {};

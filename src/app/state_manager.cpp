@@ -1,6 +1,7 @@
 #include "app/state_manager.hpp"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "app/API.hpp"
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
+#include "app/drop.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
 #include "app/views/calendar_view.hpp"
@@ -19,7 +21,9 @@
 #include "app/views/status_items.hpp"
 #include "app/views/swipe_view.hpp"
 #include "app/views/sysinfo.hpp"
+#include "app/views/timer_ball.hpp"
 #include "app/views/timer_view.hpp"
+#include "app/views/widgets.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/wayland.hpp"
 #include "config/config.hpp"
@@ -56,8 +60,6 @@ StateSize size_of(StateType t) {
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
 			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
-		case StateType::Timer:
-			return {.width_ = to_px(TimerView::k_width), .height_ = to_px(TimerView::get_height()), .radius_ = TimerView::k_radius};
 		case StateType::Calendar:
 			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
 	}
@@ -82,6 +84,7 @@ float anchor_top{};
 
 StateType resting_state{StateType::Clock}; // collapsed page to return to
 bool      is_peeking{}; // a hidden island came back only for an alert, so it leaves the windows their space
+bool      has_timer_page{}; // its page hangs under the pill
 
 void place_root() {
 	ctx.set_layout(root,
@@ -104,7 +107,6 @@ bool is_expended(StateType type) {
 		case StateType::ControlCenter:
 		case StateType::Wifi:
 		case StateType::Bluetooth:
-		case StateType::Timer:
 		case StateType::Calendar:
 			return true;
 	}
@@ -118,7 +120,7 @@ TimerView::Fonts get_timer_fonts() {
 
 // The alert never takes away a panel the user opened: the panel grows a row for it.
 bool has_banner(StateType type) {
-	return is_expended(type) && type != StateType::Timer && TimerView::is_alerting();
+	return is_expended(type) && TimerView::is_alerting();
 }
 
 StateSize size_with_banner(StateType type) {
@@ -207,15 +209,23 @@ void apply_zone() {
 }
 
 vector<Object::Handle> take_ghosts() {
-	vector<Object::Handle> kids{};
+	vector<Object::Handle> ghosts{};
+	vector<Object::Handle> page{};
 	for(const Object::Handle h : ctx.children(bg))
-		kids.push_back(h);
-	for(Object::Handle& h : kids) {
-		if(!ctx.is_ghost(h))
-			h = ctx.make_ghost(h);
-		ctx.detach(h);
+		(ctx.is_ghost(h) ? ghosts : page).push_back(h);
+	if(!page.empty()) {
+		// As one group: ghosts are centered, and each part on its own would lose its place in the page.
+		const Frame          now{ctx.get_frame(bg)};
+		const Object::Handle group{ctx.create_group(bg, {.width_ = now.width_, .height_ = now.height_})};
+		for(const Object::Handle h : page) {
+			ctx.detach(h);
+			ctx.attach(h, group);
+		}
+		ghosts.push_back(ctx.make_ghost(group));
 	}
-	return kids;
+	for(const Object::Handle h : ghosts)
+		ctx.detach(h);
+	return ghosts;
 }
 
 // What the island showed fades out over the first moments of the change instead of vanishing.
@@ -293,6 +303,46 @@ void on_lift(const float dy, const bool is_released) {
 }
 
 void start_view(StateType state, float delay);
+
+void refresh_focus() {
+	// The alert comes on its own, while the user may be typing somewhere else.
+	Wayland::set_keyboard_focusable(is_expended(Island::get_state()) || (has_timer_page && !TimerView::is_alerting()));
+}
+
+void start_timer_page() {
+	if(has_timer_page)
+		return;
+	has_timer_page = true;
+	TimerView::start(ctx, Drop::get_panel(), get_timer_fonts());
+	refresh_focus();
+	StateManager::refresh_timer();
+}
+
+// The ball opens what it stands for; the free space of its panel closes it.
+void on_drop_click(const Object::Event& e) {
+	if(e.button_ != Object::Button::Left)
+		return;
+	if(has_timer_page) {
+		StateManager::close_timer();
+		return;
+	}
+	TimerView::select(TimerBall::is_stopwatch() ? TimerView::Tab::Stopwatch : TimerView::Tab::Timer);
+	StateManager::open_timer();
+}
+
+// A page may be as wide as the surface; with a ball beside it, both have to fit.
+void make_room_for_ball() {
+	static bool has_room{};
+	const bool  has_ball{TimerBall::has_clock()};
+	// Rebuilding the page comes back here, so remember first.
+	if(exchange(has_room, has_ball) == has_ball)
+		return;
+	Widgets::reserve_ball(has_ball);
+	const StateType state{Island::get_state()};
+	if(has_ball && (state == StateType::Lyrics || state == StateType::Custom) && !ctx.is_dragging() && !StateManager::is_hidden() &&
+		static_cast<float>(SwipeView::get_width(state)) > Widgets::get_page_max_width())
+		start_view(state, 0.f);
+}
 }
 
 namespace StateManager {
@@ -332,7 +382,9 @@ void init(const Resources& arg_resources) {
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
 	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page, on_lift);
 	TimerView::init();
-	StatusItems::init(ctx, resources.label_, on_status_resize, [] { StateManager::switch_state(StateType::Timer); });
+	StatusItems::init(ctx, resources.label_, on_status_resize, StateManager::open_timer);
+	Drop::init(ctx, root, bg, on_drop_click);
+	TimerBall::init(ctx, Drop::get_ball(), resources.time_);
 	apply_zone();
 }
 
@@ -352,7 +404,7 @@ void start() {
 	scale_bg(1.f, Springs::k_expand);
 }
 
-void sync_surface() {
+void sync_surface(const float dt_ms) {
 	if(!root)
 		return;
 	const auto [surface_w, surface_h] = Wayland::get_surface_size();
@@ -362,26 +414,42 @@ void sync_surface() {
 	TimerView::follow();
 	ctx.layout();
 
-	const Frame f{ctx.get_absolute_frame(bg)};
-	Wayland::set_island_area(f.x_, f.y_, f.width_, f.height_);
+	Drop::follow(dt_ms);
+	// Behind the screen edge there is nothing to keep warm.
+	if(is_hidden() && Drop::is_out() && !Drop::is_moving() && !ctx.is_animating(root, Prop::Y))
+		Drop::reset();
+
+	const Liquid::Pair shape{Drop::get_pair()};
+	const Frame        f{ctx.get_absolute_frame(bg)};
+	const Liquid::Shape& drop{shape.second_};
+	const float        swell{shape.blend_ * .25f};
+	float              left{f.x_}, top{f.y_}, right{f.x_ + f.width_}, bottom{f.y_ + f.height_};
+	if(drop.width_ > 0.f) {
+		left   = min(left, drop.x_) - swell;
+		top    = min(top, drop.y_) - swell;
+		right  = max(right, drop.x_ + drop.width_) + swell;
+		bottom = max(bottom, drop.y_ + drop.height_) + swell;
+	}
+	Wayland::set_island_area(left, top, right - left, bottom - top);
 
 	// Input follows where the island is heading, so the pointer meets the final shape right away.
 	if(ctx.is_pressed()) {
-		Wayland::set_input_area(0.f, 0.f, width, height); // leaving the surface would end the drag
+		Wayland::set_input_areas(array{Frame{0.f, 0.f, width, height}}); // leaving the surface would end the drag
 	} else if(Island::get_island().is_hidden_) {
-		Wayland::set_input_area((width - k_reveal_width) * .5f, 0.f, k_reveal_width, k_reveal_height);
+		Wayland::set_input_areas(array{Frame{(width - k_reveal_width) * .5f, 0.f, k_reveal_width, k_reveal_height}});
 	} else {
 		const Frame now{ctx.get_frame(bg)};
 		const auto  target = [](Prop p, float v) { return ctx.get_anim_target(bg, p).value_or(v); };
 		const float scale{target(Prop::Scale, ctx.get_scale(bg))};
 		const float w{target(Prop::W, now.width_) * scale};
-		Wayland::set_input_area((width - w) * .5f, anchor_top, w, target(Prop::H, now.height_) * scale);
+		const Frame body{(width - w) * .5f, anchor_top, w, target(Prop::H, now.height_) * scale};
+		Wayland::set_input_areas(array{body, Drop::get_target(body)});
 	}
 
-	const bool is_blur{Settings::get_settings().is_blur_ && f.y_ + f.height_ > 0.f};
+	const bool is_blur{Settings::get_settings().is_blur_ && bottom > 0.f};
 	Wayland::set_blur(is_blur);
 	if(is_blur)
-		Wayland::set_blur_shape(f.x_, f.y_, f.width_, f.height_, ctx.rect(bg).get_radius() * ctx.get_absolute_scale(bg));
+		Wayland::set_blur_shape(shape);
 }
 
 void hide() {
@@ -393,6 +461,8 @@ void hide() {
 		switch_state(resting_state);
 	Island::set_hidden(true);
 	is_peeking = false;
+	close_timer();
+	refresh_timer();
 	apply_zone();
 	move_island(get_hidden_y(), Springs::k_collapse, [] {
 		if(!Island::get_island().is_hidden_)
@@ -429,25 +499,63 @@ void show(const StateType state) {
 void raise_alert() {
 	if(Island::get_island().is_hidden_) {
 		is_peeking = true;
-		show(StateType::Timer);
+		show(resting_state); // which finds the alert and lets it out
 	} else if(const StateType state{Island::get_state()}; has_banner(state)) {
 		start_banner(state);
 		refresh_size();
 	} else {
-		switch_state(StateType::Timer);
+		start_timer_page();
 	}
 }
 
 void end_alert() {
 	if(is_peeking) {
 		hide();
-	} else if(Island::get_state() == StateType::Timer) {
-		switch_state(resting_state);
+	} else if(has_timer_page) {
+		close_timer();
 	} else if(is_expended(Island::get_state())) {
 		TimerView::stop_banner();
 		ctx.set_padding(bg, {});
 		refresh_size();
 	}
+}
+
+void open_timer() {
+	if(is_hidden())
+		show(resting_state);
+	else if(is_expended(Island::get_state()))
+		switch_state(resting_state);
+	start_timer_page();
+}
+
+void close_timer() {
+	if(!exchange(has_timer_page, false))
+		return;
+	TimerView::stop();
+	refresh_focus();
+	refresh_timer();
+}
+
+bool is_timer_open() {
+	return has_timer_page;
+}
+
+void refresh_timer() {
+	const bool has_ball{TimerBall::has_clock()};
+	const bool is_free{!is_expended(Island::get_state())}; // a panel takes the drop in
+	if(is_hidden()) {
+		// What is out leaves together with the pill; nothing new comes out behind the screen edge.
+		if(Drop::get_place() == DropMotion::Place::Below || !has_ball)
+			has_ball ? Drop::rest() : Drop::absorb();
+	} else if(has_timer_page) {
+		Drop::open(TimerView::k_width, TimerView::get_height(), TimerView::k_radius);
+	} else if(has_ball && is_free) {
+		Drop::rest();
+	} else {
+		Drop::absorb();
+	}
+	ClockTools::set_watching(ClockTools::Viewer::Ball, !is_hidden() && Drop::get_place() == DropMotion::Place::Side);
+	make_room_for_ball();
 }
 
 bool is_hidden() {
@@ -484,10 +592,7 @@ void refresh_size() {
 }
 
 namespace {
-void start_view(const StateType wanted, const float delay) {
-	// Closing a panel does not answer the alert it showed.
-	const StateType state{!is_expended(wanted) && TimerView::is_alerting() ? StateType::Timer : wanted};
-
+void start_view(const StateType state, const float delay) {
 	const vector<Object::Handle> ghosts{take_ghosts()};
 	StateManager::stop();
 	// The next state looks up again whatever fallback it needs, e.g. for a CJK title.
@@ -495,8 +600,9 @@ void start_view(const StateType wanted, const float delay) {
 	Utils::trim_heap();
 
 	Island::set_state(state);
-	// The alert comes on its own, while the user may be typing somewhere else.
-	Wayland::set_keyboard_focusable(is_expended(state) && !(state == StateType::Timer && TimerView::is_alerting()));
+	if(is_expended(state))
+		StateManager::close_timer();
+	refresh_focus();
 	if(ctx.get_scale(bg) != 1.f || ctx.is_animating(bg, Prop::Scale))
 		scale_bg(1.f);
 
@@ -563,10 +669,6 @@ void start_view(const StateType wanted, const float delay) {
 				on_control_center_back);
 			break;
 
-		case StateType::Timer:
-			TimerView::start(ctx, bg, get_timer_fonts());
-			break;
-
 		case StateType::Calendar:
 			CalendarView::start(ctx,
 				bg,
@@ -581,6 +683,10 @@ void start_view(const StateType wanted, const float delay) {
 	fade_in(delay + Timings::k_content_in_delay);
 	fade_out(ghosts);
 	resize(size_with_banner(state), is_expended(state), delay);
+	// Closing a panel does not answer the alert it showed: it hangs under the pill from now on.
+	if(!is_expended(state) && TimerView::is_alerting())
+		start_timer_page();
+	StateManager::refresh_timer();
 
 	Island::request_redraw(true);
 }
@@ -602,8 +708,12 @@ void handle_key(const Wayland::KeyEvent& event) {
 		Island::request_redraw(true);
 		return;
 	}
-	if(event.keysym == XKB_KEY_Escape && !event.is_repeat && is_expended(Island::get_state()))
+	if(event.keysym != XKB_KEY_Escape || event.is_repeat)
+		return;
+	if(is_expended(Island::get_state()))
 		switch_state(resting_state);
+	else
+		close_timer();
 }
 
 void stop() {
@@ -627,9 +737,6 @@ void stop() {
 			break;
 		case StateType::Bluetooth:
 			CcBT::stop();
-			break;
-		case StateType::Timer:
-			TimerView::stop();
 			break;
 		case StateType::Calendar:
 			CalendarView::stop();

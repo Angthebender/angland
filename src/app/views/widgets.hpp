@@ -17,6 +17,14 @@ namespace Widgets {
 inline constexpr float k_page_height{38.f};
 inline constexpr float k_page_min_width{220.f};
 inline constexpr float k_page_max_width{640.f};
+/// @brief The same while a ball rests beside the pill: both still fit into the surface.
+inline constexpr float k_page_max_width_with_ball{528.f};
+
+/// @brief Returns the widest a page may be now.
+[[nodiscard]] float get_page_max_width();
+
+/// @brief Leaves room for a ball from the next page on, or no longer.
+void reserve_ball(bool is_reserved);
 
 inline constexpr size_t k_bar_count{5};
 inline constexpr float  k_bar_width{3.f};

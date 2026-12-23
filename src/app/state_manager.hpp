@@ -22,8 +22,8 @@ void init(const Resources& resources);
 void start();
 
 /// @brief Tells the Wayland surfaces where the island is: pointer input, blur and repaint area.
-/// Call every frame after animations/events and right before drawing.
-void sync_surface();
+/// Also moves the drop by `dt_ms`. Call every frame after animations/events and right before drawing.
+void sync_surface(float dt_ms);
 
 /// @brief Stops the active view and switches to the given state.
 void switch_state(StateType state);
@@ -31,13 +31,25 @@ void switch_state(StateType state);
 /// @brief Springs to the size of the active page again after its content changed.
 void refresh_size();
 
+/// @brief Lets the timer page out of the pill, or grows the ball into it; closes what else was open.
+void open_timer();
+
+/// @brief Takes the page back: to a ball beside the pill while something is timed, else into the pill.
+void close_timer();
+
+/// @brief Returns true while the page hangs under the pill.
+[[nodiscard]] bool is_timer_open();
+
+/// @brief Sends the drop to where the timers, the page and the pill want it now.
+void refresh_timer();
+
 /// @brief Slides the island out of the screen and frees its space until show().
 void hide();
 
 /// @brief Brings a hidden island back down, or switches a visible one to `state`.
 void show(StateType state);
 
-/// @brief Shows the timer's alert: in the pill's place, coming down from behind the screen edge, or inside an open panel.
+/// @brief Shows the timer's alert: under the pill, also one that was hidden, or inside an open panel.
 void raise_alert();
 
 /// @brief Returns to what the island showed before the alert.

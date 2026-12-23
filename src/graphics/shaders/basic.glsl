@@ -51,23 +51,52 @@ layout(binding = 1) uniform rect_radius_uniform {
     float light;      // strength of the edge light, 0 for a flat fill
     float light_edge; // thickness of the bright line
     float light_glow; // how far it bleeds inwards
+    // A second shape that flows together with the first, as in src/utils/liquid.hpp.
+    vec2 other_center;
+    vec2 other_half_size;
+    float other_radius;
+    float blend;      // how far the two reach for each other; below 0 there is no second shape
 };
 
 @include_block clip
 
+float box(vec2 pos, vec2 size, float r) {
+    vec2 q = abs(pos) - size + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Lit from the top left: brightest in that corner, an echo in the opposite one, nothing in the other two.
+float light_at(vec2 pos, vec2 size) {
+    float diagonal = -0.5 * (pos.x / size.x + pos.y / size.y);
+    return smoothstep(0.05, 1.0, diagonal) + 0.55 * smoothstep(0.05, 1.0, -diagonal);
+}
+
 void main() {
     vec2 local_pos = Position - center;
-    vec2 q = abs(local_pos) - half_size + radius;
-    float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    float dist = box(local_pos, half_size, radius);
+    float share = 0.0;  // of the second shape
+    float slope = 1.0;
+    if (blend >= 0.0) {
+        float other = box(Position - other_center, other_half_size, other_radius);
+        float k = max(blend, 1e-3);
+        float h = max(k - abs(dist - other), 0.0) / k;
+        share = dist < other ? 0.5 * h * h : 1.0 - 0.5 * h * h;
+        dist = min(dist, other) - 0.25 * k * h * h;
+        // Between the two the distance grows slower than the way; without this the light would fill the neck.
+        slope = clamp(length(vec2(dFdx(dist), dFdy(dist))) / max(fwidth(Position.x), 1e-4), 0.05, 1.0);
+    }
     float px = fwidth(dist) * 0.5;
+    if (blend >= 0.0)
+        px = max(px, 1e-4);
     float alpha = (1.0 - smoothstep(-px, px, dist)) * clip_coverage(Position);
     vec4 color = frag_color;
     if (light > 0.0) {
-        // Lit from the top left: brightest in that corner, an echo in the opposite one, nothing in the other two.
-        float diagonal = -0.5 * (local_pos.x / half_size.x + local_pos.y / half_size.y);
-        float lit = smoothstep(0.05, 1.0, diagonal) + 0.55 * smoothstep(0.05, 1.0, -diagonal);
-        float depth = max(-dist, 0.0);
-        float line = 1.0 - smoothstep(light_edge - px, light_edge + px, depth);
+        float lit = light_at(local_pos, half_size);
+        if (blend >= 0.0)
+            lit = mix(lit, light_at(Position - other_center, other_half_size), share);
+        float depth = max(-dist, 0.0) / slope;
+        float soft = px / slope;
+        float line = 1.0 - smoothstep(light_edge - soft, light_edge + soft, depth);
         float shine = light * lit * max(line, 0.22 * exp(-depth / light_glow));
         // White laid over the fill.
         float a = shine + color.a * (1.0 - shine);

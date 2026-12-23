@@ -11,7 +11,8 @@ tuning, chosen to feel similar. Apple does not publish those numbers.
 Sizes are logical pixels (1 px = 1 pt at scale 1).
 
 ## 1. Principles
-1. **One object.** The island is a single shape that changes. Panels never pop up beside it. Content appears inside it.
+1. **One object.** The island is a single shape that changes. Nothing pops up beside it: a second activity is a drop of the
+   pill. It leaves through a neck and melts back into it (section 7).
 2. **Glance first.** Compact shows one fact. Details wait for a click.
 3. **Only speak when it matters.** Expand by itself only for things that need attention **[HIG]**.
 4. **Things stay in place.** Artwork, icon and bars move to their expanded position. They do not fade out and reappear **[HIG]**.
@@ -27,7 +28,7 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
 | HUD | 248 x 38 | 19 | Volume, brightness, power |
 | Expanded | 372 x 84-160 | 36 | Player, notification, timer alert |
-| Timer page | 372 x 126-238 | 36 | Setting a timer, countdown, stopwatch; the height follows the content |
+| Drop panel | 372 x 84-238 | 36 | Timer page and its alert, 10 px below the pill, which keeps showing the time |
 | Panel | 372 x up to 420 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
 
 Apple lists 36.67 pt compact height and expanded sizes of 371-408 x 84-160 pt **[HIG]**. The Panel size is our addition:
@@ -54,11 +55,16 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Calendar:** 40 px rows, weekends in secondary white, today in a red circle. Months lie under each other, so the buttons
   point up and down and scrolling moves the same way. The title goes back to today. The locale decides the first weekday.
 
-**Status signs** sit at the right end of the collapsed pill: a running timer (orange ring and time), and plain 8 px dots 4 px
-apart: microphone (orange in use, red while muted), then camera (green in use). No dot when nothing is in use. Dots sit in the
-margin beside the time, so they neither widen the pill nor move the time; they fade in and out in 180 ms. The director chose
-dots over icons, as on the iPhone: the one exception to "never use color alone".
-The stopwatch has a stopwatch glyph instead of the ring; a countdown goes first if both run. Paused signs are dimmed.
+**Status signs** sit at the right end of the collapsed pill: plain 8 px dots 4 px apart, microphone (orange in use, red while
+muted), then camera (green in use). No dot when nothing is in use. Dots sit in the margin beside the time, so they neither
+widen the pill nor move the time; they fade in and out in 180 ms. The director chose dots over icons, as on the iPhone: the one
+exception to "never use color alone". A running timer or stopwatch is not a sign: it is the ball beside the pill.
+
+### Ball
+- 38 px, 8 px right of the pill. The pill does not move for it and stays centered.
+- **Timer:** a 2 px orange ring that empties, with the time in it: "4:05", from ten minutes on "25m", from a hundred on "2h".
+- **Stopwatch:** a faint ring with an orange hand that goes round once a minute. Paused content is dimmed to 55 %.
+- A click opens its page. A countdown goes first if both run. While a page fills the pill, the ball is a part of it.
 
 ### Timer page
 - **Setting:** three wheels (h, min, s) with the chosen row on a fill, larger numbers above; one row is 38 px. Scroll, drag, fling,
@@ -67,8 +73,9 @@ The stopwatch has a stopwatch glyph instead of the ring; a countdown goes first 
 - **Stopwatch:** time with hundredths, start and stop on the right, lap or reset on the left, the last three laps below.
 - **Keys:** digits set the marked wheel, Left/Right choose it, Up/Down turn it, Return or Space starts and pauses, Backspace
   clears or cancels, Tab changes the page, L laps, R resets or repeats, Esc closes.
-- **The end:** the pill opens itself into an alert (372 x 84) with Repeat and Stop, also while hidden. It takes no keyboard focus. If
-  a panel is open, the alert is a 56 px row at its bottom instead. It gives up after 60 s.
+- **Starting** a countdown closes the page: it shrinks to the ball. The stopwatch stays open for its laps.
+- **The end:** the ball grows into an alert (372 x 84) under the pill with Repeat and Stop. A hidden pill comes down
+  first. It takes no keyboard focus. If a panel is open, the alert is a 56 px row at its bottom instead. It gives up after 60 s.
 - **Chime:** three rising notes (587, 880, 1318 Hz) made by the island itself, every 2 s, softer the first two times. Silent
   switches it off.
 - Round buttons are 52 px, 1.03 under the pointer and 0.92 while pressed. Digits stand in cells of one width.
@@ -181,7 +188,23 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
 - **First start:** a dot grows into the pill in place. **Hidden** (swipe up, or `angland hide`): it slides up behind the edge
   and the windows get its space. **Back:** it drops down as a dot and opens on the way.
 - Nothing lasts over 2 s **[HIG]**. HUD stays 1.25 s after the last change, notifications 5 s, paused while hovered.
-- Detaching a second activity: the bubble stretches out of the pill's side and separates. Merging is the reverse.
+
+### The drop
+| Token | Stiffness, damping | Use |
+| --- | --- | --- |
+| `pull` | 340, 27 | Out of the pill, until the neck snaps |
+| `swell` | 224, 24 | From there to the panel |
+| `gather` | 322, 31 | Panel to ball |
+| `melt` | 380, 34 | Back into the pill |
+| `reach` | 1400, 70 | How far the two shapes reach for each other |
+| `settle` | 500, 26 | The edge of the pill after it gave or took the drop |
+
+- One shape: the distance fields of pill and drop are blended by a smooth minimum. The neck holds up to a gap of 17 px below and
+  11 px at the side, snaps, and then the blend goes to zero. At rest there is no blend, so no bulge.
+- The edge light follows the blended outline. Nothing is written across a neck: the content of a melting ball is gone at contact.
+- Turns depend on where the drop is, never on a clock, so every moment can be interrupted.
+- The pill gets 1.5 px thinner while the drop hangs on it. It never moves sideways.
+- Content appears when the panel has 88 % of its width.
 - **Reduce motion:** replace springs, scale and drift with a 150 ms cross-fade. The visualizer keeps color but moves at most 30 %.
 
 ## 8. Audio visualizer

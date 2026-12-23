@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "spring.hpp"
 #include "struct.hpp"
 
 namespace Object {
@@ -40,29 +41,6 @@ enum class Ease : uint8_t {
 	OutCubic,
 	InOutCubic,
 };
-
-/// @brief Physical parameters of a spring animation.
-struct Spring {
-	float stiffness_{400.f};
-	float damping_{32.f};
-	float mass_{1.f};
-};
-
-namespace Springs {
-
-// The island's own moves, from docs/DESIGN.md section 7.
-inline constexpr Spring k_expand{224.f, 24.f, 1.f};
-inline constexpr Spring k_collapse{322.f, 36.f, 1.f};
-inline constexpr Spring k_drop{130.f, 18.f, 1.f}; // coming down from behind the screen edge
-inline constexpr Spring k_press{816.f, 49.f, 1.f};
-inline constexpr Spring k_rubber{322.f, 22.f, 1.f}; // something stretched past its end, let go
-
-inline constexpr Spring k_smooth{280.f, 28.f, 1.f};
-inline constexpr Spring k_snappy{400.f, 32.f, 1.f};
-inline constexpr Spring k_bouncy{300.f, 18.f, 1.f};
-inline constexpr Spring k_gentle{200.f, 24.f, 1.f};
-
-}
 
 /// @brief Duration and easing of a timed animation.
 struct Timing {

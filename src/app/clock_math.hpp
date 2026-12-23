@@ -44,6 +44,9 @@ struct Span {
 /// @brief Formats like "4:05" or "1:04:05".
 [[nodiscard]] std::string format_clock(std::chrono::seconds time);
 
+/// @brief Formats in at most four characters: "4:05", from ten minutes on "25m", from a hundred on "2h".
+[[nodiscard]] std::string format_short(std::chrono::seconds time, bool should_round_up);
+
 /// @brief Formats like "4:05.27" or "1:04:05.27".
 [[nodiscard]] std::string format_hundredths(Duration time);
 

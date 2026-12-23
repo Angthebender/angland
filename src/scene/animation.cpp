@@ -42,49 +42,6 @@ float ease(Ease e, float t) {
 	return t;
 }
 
-void spring_step(float& value, float& velocity, float target, float stiffness, float damping, float mass, float dt) {
-	const double k{max(stiffness, 1e-3f)};
-	const double m{max(mass, 1e-4f)};
-	const double c{max(damping, 0.f)};
-
-	const double w0{sqrt(k / m)};
-	const double zeta{c / (2.0 * sqrt(k * m))};
-	const double x{static_cast<double>(value) - target};
-	const double v{velocity};
-	const double t{dt};
-
-	double nx, nv;
-
-	if(zeta < 1.0 - 1e-4) {
-		const double wd{w0 * sqrt(1.0 - zeta * zeta)};
-		const double a{zeta * w0};
-		const double e{exp(-a * t)};
-		const double cs{cos(wd * t)};
-		const double sn{sin(wd * t)};
-		const double b{(v + a * x) / wd};
-		nx = e * (x * cs + b * sn);
-		nv = e * ((b * wd - a * x) * cs - (x * wd + a * b) * sn);
-	} else if(zeta > 1.0 + 1e-4) {
-		const double s{sqrt(zeta * zeta - 1.0)};
-		const double r1{-w0 * (zeta - s)};
-		const double r2{-w0 * (zeta + s)};
-		const double c2{(v - r1 * x) / (r2 - r1)};
-		const double c1{x - c2};
-		const double e1{exp(r1 * t)};
-		const double e2{exp(r2 * t)};
-		nx = c1 * e1 + c2 * e2;
-		nv = c1 * r1 * e1 + c2 * r2 * e2;
-	} else {
-		const double e{exp(-w0 * t)};
-		const double b{v + w0 * x};
-		nx = e * (x + b * t);
-		nv = e * (v - w0 * b * t);
-	}
-
-	value    = static_cast<float>(target + nx);
-	velocity = static_cast<float>(nv);
-}
-
 }
 
 Animator::Entry* Animator::acquire(Object::Context& ctx, Object::Handle h, Prop p) {
@@ -183,7 +140,7 @@ std::optional<float> Animator::get_target(Object::Handle h, Prop p) const {
 // dt_ms in milliseconds. Springs are solved in seconds internally.
 bool Animator::step(Entry& e, float dt_ms) {
 	if(e.mode_ == Mode::Spring) {
-		spring_step(e.value_, e.velocity_, e.target_, e.spring_.k_, e.spring_.c_, e.spring_.m_, dt_ms * 0.001f);
+		Springs::advance(e.value_, e.velocity_, e.target_, {e.spring_.k_, e.spring_.c_, e.spring_.m_}, dt_ms * 0.001f);
 
 		if(fabs(e.value_ - e.target_) < rest_pos(e.prop_) && fabs(e.velocity_) < rest_vel(e.prop_)) {
 			e.value_    = e.target_;
