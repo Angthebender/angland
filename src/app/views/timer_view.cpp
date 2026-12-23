@@ -17,6 +17,7 @@
 #include "app/clock_math.hpp"
 #include "app/clock_tools.hpp"
 #include "app/island.hpp"
+#include "app/modes.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/digits.hpp"
 #include "app/views/palette.hpp"
@@ -884,11 +885,6 @@ void raise_alert() {
 		StateManager::raise_alert();
 }
 
-// The one place the chime asks. Silent is not connected yet (M-060): this becomes Modes::is_silent().
-bool should_be_quiet() {
-	return false;
-}
-
 void on_change(const ClockTools::Change change) {
 	refresh_sign();
 	if(change == ClockTools::Change::Tick) {
@@ -906,7 +902,7 @@ void on_change(const ClockTools::Change change) {
 		if(n.content_)
 			refresh();
 	} else if(is_ringing) {
-		if(!should_be_quiet())
+		if(!Modes::is_silent())
 			SysInfo::Chime::start();
 		raise_alert();
 	} else {

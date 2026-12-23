@@ -50,9 +50,10 @@ Found: 2026-12-23, ui-engineer, first screenshot with a running timer
 Where: `status_items.cpp`: the row was centered, so `k_end` was split between both sides: 5 px from the digits to the edge.
 Fixed on `timer`: the row starts at the left; 9 px behind a badge, 14 px behind digits.
 
-### M-060 · P2 · gap · Silent does not silence the timer yet
-Found: 2026-12-23, ui-engineer (timer). Same root as M-004: Silent has no state yet.
-Where: `src/app/views/timer_view.cpp`, `should_be_quiet()` returns false. It becomes `Modes::is_silent()` when `modes.hpp` is merged.
+### M-060 · P2 · gap · Silent did not silence the timer
+Found: 2026-12-23, ui-engineer (timer): Silent had no state in the base of this branch (M-004).
+Fixed after merging `modes.hpp`: the chime asks `Modes::is_silent()` when it starts. Waiting for the test-engineer.
+Open: turning Silent on while it already rings does not stop the sound; Stop does.
 
 ### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
 Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
@@ -130,12 +131,64 @@ Found: 2026-12-23, ui-engineer (controls), turning a calendar page whose days we
 Where: `src/graphics/texture.cpp`, `create()`: `Log::fatal` when sokol's image pool is full. The pool has its default size of
 128, and every text node owns one image. The Bluetooth and Wi-Fi pages create 24 rows with 3 to 4 images each.
 What should happen: a missing texture, not a dead island; or a larger `image_pool_size` in `renderer.cpp`.
-The calendar now draws a month into one texture. The fatal exit itself is still there.
+The calendar now draws a month into one texture.
+Changed 2026-12-23: the pool holds 512, and a texture without room stays empty instead of ending the island. A throwaway
+build with 24 slots opened every page, skipped 141 textures and kept running. Waiting for the test-engineer.
 
 ### M-050 · P3 · bug · the test rig can start with an empty WAYLAND_DISPLAY
 Found: 2026-12-23, ui-engineer (controls), starting the rig
 Where: `build/rig/up.sh` (not in git): it reads `hyprland.lock` as soon as the socket exists; Hyprland writes the display name
 a moment later, so `env.sh` got `WAYLAND_DISPLAY=`. Wait for the second line of the lock file. Only this rig's `env.sh` was fixed.
+
+### M-078 · P3 · untested · one recording in 120 had no orange sign after 0.7 s
+Found: 2026-12-23, systems-engineer, starting and stopping `pw-record` in the rig while other builds ran
+What happens: 1 of 120 screenshots taken 0.7 s after the start showed no sign. The cause is not known. It did not come back in
+80 more starts; in 25 timed ones the sign came after 337-484 ms and left after 237-329 ms.
+
+### M-077 · P3 · gap · two test traps: the install prefix and the pulse socket
+Found: 2026-12-23, systems-engineer
+What happens: `cmake --preset release-gcc -DSOMETHING=ON` without `-DCMAKE_INSTALL_PREFIX` sets the prefix back to `/usr`; the
+next `cmake --install` was refused there, nothing was written. In a rig `pipewire-pulse` takes the desktop's socket path from
+`XDG_RUNTIME_DIR`; it found it in use and gave up. Give it its own `server.address` in the rig's `pipewire-pulse.conf.d`.
+
+### M-076 · P3 · gap · a missing PipeWire is retried every 2 s
+Found: 2026-12-23, systems-engineer, reading `src/backend/sysinfo/pipewire.cpp`, `schedule_reconnect()`
+What happens: a timer runs for as long as no PipeWire answers. "Idle means idle" asks for a watch on its socket instead.
+
+### M-075 · P3 · gap · an app can hide its recording from the orange sign
+Found: 2026-12-23, systems-engineer, by design
+What happens: level meters such as pavucontrol's are known only by `stream.monitor = true`, which every app sets for itself;
+the same goes for `node.link-group`. The sign informs, it does not protect. The same holds for an app that runs `pipewire` itself to read the camera.
+
+### M-074 · P2 · untested · what the rig cannot show about camera and microphone
+Found: 2026-12-23, systems-engineer
+UNVERIFIED: `angland mic` on a real sound card (it writes the card's route, the rig has only virtual microphones); turning a
+real camera on and off (only one that was already on was read); a libcamera camera; plugging a real camera in and out;
+an app of another user or in a container; Vulkan.
+
+### M-073 · P3 · assumption · an open camera counts as a used one
+Found: 2026-12-23, systems-engineer, `src/backend/privacy/camera.cpp`
+What happens: the kernel does not tell others whether a device streams, only who has it open. An app that keeps it open without
+streaming gets a sign: a false sign is better than a missing one. Not seen: a container with a device node of its own, and
+a hidden process (another user's) that had the camera before the island started, or while a second app closes it.
+A real open that inotify merges into a known burst of probes shows up to 30 s late.
+
+### M-072 · P2 · gap · mute buttons inside apps are invisible
+Found: 2026-12-23, systems-engineer
+What happens: an app that mutes itself may keep its stream running and send silence; that looks like any recording, so the
+sign stays orange. Checked with a PulseAudio client: when it corks its stream the sign goes away, and comes back later.
+Muting only the app's stream in a mixer also stays orange. What Discord's own button does is UNVERIFIED (the user was on a call).
+
+### M-071 · P2 · gap · the volume HUD hides the camera and microphone signs
+Found: 2026-12-23, systems-engineer, muting the rig's sink while a camera was in use
+Where: `StateType::Osd`; also every expanded page and the hidden island. The signs belong to the collapsed page only.
+What happens: for about 1.5 s after a volume key there is no sign, although the camera is on.
+
+### M-070 · P1 · perf · an app that probes the cameras every 3 s cost 0.40 % CPU
+Found: 2026-12-23, systems-engineer, real desktop with Discord on a call: each 3 s ten opens and closes in one burst
+Cause: every burst started a scan of /proc, about 12 ms on its own thread. The idle budget is 0.1 %.
+Fix: a burst that was looked into and changed nothing is remembered (`ProbeFilter`); the same burst again starts no scan, only
+one check 30 s later. Same desktop, same probing: 0.03 % in 60 s, 1 wakeup per second. Waiting for the test-engineer.
 
 ### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
 Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app
@@ -308,6 +361,10 @@ Bands are scaled against their own average, so quiet and loud songs look the sam
 Where: `src/app/views/control_center.cpp`, `Id::Night`, `Id::Mute`
 The click handler only updates the toggle, and no night-light code was found in `src`.
 Confirmed 2026-12-23: clicked both in a nested session. They turn blue and say "On"; the code does nothing else.
+Changed 2026-12-23: Night Mode warms the screens through Hyprland's color control and is hidden where that is missing.
+Checked in the test session: two monitors, 0.9 s fade, nothing sent afterwards, restored when switched off or on quit.
+UNVERIFIED on the real screens. If another program (hyprsunset) holds the color control, the button still turns blue
+without effect. Silent is remembered in `Modes`, but nothing makes a sound yet; the timer chime will be the first.
 
 ### M-003 · P2 · design · default tint fails the readability floor
 Where: `src/config/config.hpp`, `color{"#00000044"}`

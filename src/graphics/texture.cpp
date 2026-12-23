@@ -97,7 +97,8 @@ struct Texture::Impl {
 		image_ = sg_make_image(&desc);
 		if(sg_query_image_state(image_) != SG_RESOURCESTATE_VALID) {
 			release();
-			Log::fatal("Failed to create texture");
+			Log::logger(Log::LogLevel::Error, "No room for a {}*{} texture, it stays empty", width, height);
+			return;
 		}
 
 		sg_view_desc view_desc{};
@@ -105,7 +106,8 @@ struct Texture::Impl {
 		view_                   = sg_make_view(&view_desc);
 		if(sg_query_view_state(view_) != SG_RESOURCESTATE_VALID) {
 			release();
-			Log::fatal("Failed to create texture view");
+			Log::logger(Log::LogLevel::Error, "No view for a {}*{} texture, it stays empty", width, height);
+			return;
 		}
 
 		width_      = width;
@@ -153,6 +155,8 @@ void Texture::update(int width, int height, Format format, span<const uint8_t> p
 	if(!can_reuse) {
 		impl_->release();
 		impl_->create(width, height, pixel_format, {});
+		if(!is_valid())
+			return;
 	}
 
 	sg_image_data data{};
