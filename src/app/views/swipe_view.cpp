@@ -145,11 +145,12 @@ void place_pages(float p) {
 // What the signs add to a page; the clock alone has wide margins that would leave a hole next to them.
 float signs_width(float clock_share) {
 	const float width{StatusItems::get_width()};
-	return width > 0.f ? width - k_clock_trim * clock_share : 0.f;
+	return StatusItems::has_clock() ? width - k_clock_trim * clock_share : width * (1.f - clock_share);
 }
 
 void follow_pointer() {
 	place_pages(s->progress_);
+	StatusItems::set_clock_share(1.f - abs(s->progress_));
 	context->set_size(s->bg_, pose_of(s->progress_).width_ + signs_width(1.f - abs(s->progress_)), k_height);
 }
 
@@ -159,6 +160,7 @@ void animate_pages(float p) {
 	const auto   to = [&](Handle h, Prop prop, float v) {
 		context->animate(Object::TAnimDesc{.h_ = h, .to_ = v, .t_ = k_settle, .delay_ = 0.f, .p_ = prop});
 	};
+	StatusItems::set_clock_share(pose.clock_alpha_, &k_settle);
 	to(n.clock_, Prop::X, pose.clock_x_);
 	to(n.lyrics_, Prop::X, pose.lyrics_x_);
 	to(n.custom_, Prop::X, pose.custom_x_);
@@ -389,7 +391,7 @@ void build() {
 	context->set_size_mode(s->room_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	centered.justify_ = Object::Justify::Center;
 	context->set_layout(s->room_, centered);
-	StatusItems::start(bg);
+	StatusItems::start(bg, 1.f - abs(s->progress_));
 
 	// A zero-width anchor at the page's center. It has no layout, so page positions stick.
 	n.content_ = context->create_group(s->room_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});

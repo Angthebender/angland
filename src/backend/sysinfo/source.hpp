@@ -39,6 +39,12 @@ bool dispatch();
 /// @brief Returns the loop that PipeWire objects must live on, or nullptr if unavailable.
 pw_loop* get_loop();
 
+/// @brief Function told about a new connection, and with nullptr that it is about to go.
+using CoreListener = void (*)(pw_core*);
+
+/// @brief Shares the connection with one other module; the listener hears of the current one at once.
+void set_core_listener(CoreListener listener);
+
 /// @brief Returns current volume, or nullopt if unavailable.
 std::optional<Volume> get_volume();
 

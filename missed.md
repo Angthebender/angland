@@ -159,6 +159,57 @@ Found: 2026-12-23, ui-engineer (controls), starting the rig
 Where: `build/rig/up.sh` (not in git): it reads `hyprland.lock` as soon as the socket exists; Hyprland writes the display name
 a moment later, so `env.sh` got `WAYLAND_DISPLAY=`. Wait for the second line of the lock file. Only this rig's `env.sh` was fixed.
 
+### M-078 · P3 · untested · one recording in 120 had no orange sign after 0.7 s
+Found: 2026-12-23, systems-engineer, starting and stopping `pw-record` in the rig while other builds ran
+What happens: 1 of 120 screenshots taken 0.7 s after the start showed no sign. The cause is not known. It did not come back in
+80 more starts; in 25 timed ones the sign came after 337-484 ms and left after 237-329 ms.
+Lead, same day, after the merge: 62 more starts with `build/rig/micloop.sh`, half of them at load 24, no miss. Still unexplained.
+
+### M-077 · P3 · gap · two test traps: the install prefix and the pulse socket
+Found: 2026-12-23, systems-engineer
+What happens: `cmake --preset release-gcc -DSOMETHING=ON` without `-DCMAKE_INSTALL_PREFIX` sets the prefix back to `/usr`; the
+next `cmake --install` was refused there, nothing was written. In a rig `pipewire-pulse` takes the desktop's socket path from
+`XDG_RUNTIME_DIR`; it found it in use and gave up. Give it its own `server.address` in the rig's `pipewire-pulse.conf.d`.
+
+### M-076 · P3 · gap · a missing PipeWire is retried every 2 s
+Found: 2026-12-23, systems-engineer, reading `src/backend/sysinfo/pipewire.cpp`, `schedule_reconnect()`
+What happens: a timer runs for as long as no PipeWire answers. "Idle means idle" asks for a watch on its socket instead.
+
+### M-075 · P3 · gap · an app can hide its recording from the orange sign
+Found: 2026-12-23, systems-engineer, by design
+What happens: level meters such as pavucontrol's are known only by `stream.monitor = true`, which every app sets for itself;
+the same goes for `node.link-group`. The sign informs, it does not protect. The same holds for an app that runs `pipewire` itself to read the camera.
+
+### M-074 · P2 · untested · what the rig cannot show about camera and microphone
+Found: 2026-12-23, systems-engineer
+UNVERIFIED: `angland mic` on a real sound card (it writes the card's route, the rig has only virtual microphones); turning a
+real camera on and off (only one that was already on was read); a libcamera camera; plugging a real camera in and out;
+an app of another user or in a container; Vulkan.
+
+### M-073 · P3 · assumption · an open camera counts as a used one
+Found: 2026-12-23, systems-engineer, `src/backend/privacy/camera.cpp`
+What happens: the kernel does not tell others whether a device streams, only who has it open. An app that keeps it open without
+streaming gets a sign: a false sign is better than a missing one. Not seen: a container with a device node of its own, and
+a hidden process (another user's) that had the camera before the island started, or while a second app closes it.
+A real open that inotify merges into a known burst of probes shows up to 30 s late.
+
+### M-072 · P2 · gap · mute buttons inside apps are invisible
+Found: 2026-12-23, systems-engineer
+What happens: an app that mutes itself may keep its stream running and send silence; that looks like any recording, so the
+sign stays orange. Checked with a PulseAudio client: when it corks its stream the sign goes away, and comes back later.
+Muting only the app's stream in a mixer also stays orange. What Discord's own button does is UNVERIFIED (the user was on a call).
+
+### M-071 · P2 · gap · the volume HUD hides the camera and microphone signs
+Found: 2026-12-23, systems-engineer, muting the rig's sink while a camera was in use
+Where: `StateType::Osd`; also every expanded page and the hidden island. The signs belong to the collapsed page only.
+What happens: for about 1.5 s after a volume key there is no sign, although the camera is on.
+
+### M-070 · P1 · perf · an app that probes the cameras every 3 s cost 0.40 % CPU
+Found: 2026-12-23, systems-engineer, real desktop with Discord on a call: each 3 s ten opens and closes in one burst
+Cause: every burst started a scan of /proc, about 12 ms on its own thread. The idle budget is 0.1 %.
+Fix: a burst that was looked into and changed nothing is remembered (`ProbeFilter`); the same burst again starts no scan, only
+one check 30 s later. Same desktop, same probing: 0.03 % in 60 s, 1 wakeup per second. Waiting for the test-engineer.
+
 ### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
 Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app
 Cause: eglSwapBuffers reads the Wayland socket. Events it queued were dispatched by prepare_events(), then poll slept.

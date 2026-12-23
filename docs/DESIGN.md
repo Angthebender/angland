@@ -53,8 +53,10 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Calendar:** 40 px rows, weekends in secondary white, today in a red circle. Months lie under each other, so the buttons
   point up and down and scrolling moves the same way. The title goes back to today. The locale decides the first weekday.
 
-**Status signs** sit at the right end of the collapsed pill, 20 px round, 6 px apart: running timer (orange ring and time),
-microphone (orange in use, red and crossed out when muted), camera (green). They leave with what they show.
+**Status signs** sit at the right end of the collapsed pill: a running timer (orange ring and time), and plain 8 px dots 4 px
+apart: microphone (orange in use, red while muted), then camera (green in use). No dot when nothing is in use. Dots sit in the
+margin beside the time, so they neither widen the pill nor move the time; they fade in and out in 180 ms. The director chose
+dots over icons, as on the iPhone: the one exception to "never use color alone".
 
 ## 4. Type and icons
 | Role | Size | Weight |

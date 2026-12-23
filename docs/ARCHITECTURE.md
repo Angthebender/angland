@@ -14,7 +14,7 @@ source if you share builds. Settings stays a separate Qt app that costs nothing 
 
 ## Layout
 ```text
-src/app            states, views                 src/backend/wifi, bluetooth, sysinfo, wminfo
+src/app            states, views                 src/backend/wifi, bluetooth, sysinfo, wminfo, privacy
 src/scene          node tree, springs, input     src/backend/effects    compositor blur rules
 src/graphics,gpu   renderer, text, shaders       src/config, settings   config file, Qt settings app
 src/music, lyricsmpris   media and lyrics        islandctl/ (new)       command-line client
@@ -43,7 +43,7 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 | No automated tests | n/a |
 | No pairing prompts: fixed PIN `0000`, passkeys rejected or never shown, numeric codes accepted without showing them | `bluetooth.cpp`, `k_agent_vtable`, `register_agent()` |
 | No Wi-Fi forget or disconnect and no Bluetooth forget in the UI; the backends have them | `cc_wifi.cpp`, `cc_bt.cpp` |
-| No mute control, output picker or input picker | `sysinfo/pipewire.cpp`, `control_center.cpp` |
+| No mute control (`angland mic` mutes the microphone), output picker or input picker | `sysinfo/pipewire.cpp`, `control_center.cpp` |
 | Wi-Fi and Bluetooth panels have no text for no adapter, daemon missing or an empty list | `cc_wifi.cpp`, `cc_bt.cpp` |
 | Wi-Fi rows can reorder under the pointer | `cc_wifi.cpp`, `update_rows()` |
 | Nothing stops two islands running at once | `src/app` |
@@ -85,6 +85,27 @@ window. Offer it only behind a labeled opt-in, and restore the old value when tu
 Reuse the PipeWire capture. Add `get_loudness()` beside `get_levels()`, computed from the same samples; no second stream.
 Check whether the captured monitor is before or after the volume control on this machine. If it is after, color follows
 the volume knob: note which it is and correct for sink volume if so. Interpolate between readings in the view.
+
+## Camera and microphone signs
+`src/backend/privacy` reports `{camera on, mic on, mic muted}` to `StatusItems`. `detect.*` holds the decisions without any I/O.
+
+| Fact | Signal |
+| --- | --- |
+| Camera, opened directly | inotify on `/dev/video*` says that something changed; 300 ms later one scan of `/proc/*/fd` says who holds it |
+| Camera, through PipeWire | a `Video/Source` node with `device.api` v4l2 or libcamera is running |
+| Microphone in use | a link from an `Audio/Source` to a running capture stream or JACK client of another process |
+| Microphone muted | `mute` of the node named by `default.audio.source`; a sink's monitor is no microphone |
+
+- PipeWire and WirePlumber keep devices open while idle, so their files do not count; their node state does. They are known
+  by a root-owned `/proc/PID/exe`, not by their process name.
+- Metadata nodes and loopback devices are told apart by udev's `ID_V4L_CAPABILITIES` and sysfs. No device is ever opened.
+- An open without a close and without a visible holder is another user's process and counts.
+- The scan takes about 12 ms, so it runs on a thread that lives only that long. Some apps probe all cameras every few
+  seconds; a burst that changed nothing before starts no new scan, only one check 30 s later.
+- PipeWire: a second registry on SysInfo's connection (`set_core_listener`), so no second socket, loop or reconnect logic.
+- Signs appear after 300 ms and go 100-200 ms after the end; mute is shown at once.
+- Tests: configure with `-DANGLAND_BUILD_TESTS=ON`, then `ctest`. Debug builds take `ANGLAND_TEST_DEV_DIR`, a directory with fake
+  `video0` files, so that no test needs a camera.
 
 ## IPC
 Unix socket `$XDG_RUNTIME_DIR/island.sock`, mode 0600, line-based. Client `islandctl`:

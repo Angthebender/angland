@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ANGLAND_BUILD_SETTINGS "Build the Qt Quick settings app" ON)
 option(ANGLAND_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ANGLAND_BUILD_TESTS "Build the unit tests; run them with ctest" OFF)
 option(ANGLAND_WITH_UPOWER "Read battery state from UPower, polling sysfs only when it is unavailable" ON)
 if(ANGLAND_SANITIZE)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
@@ -62,6 +63,10 @@ if(ANGLAND_BUILD_VULKAN)
 endif()
 message(STATUS "Vulkan executable: ${ANGLAND_BUILD_VULKAN}")
 
+if(ANGLAND_BUILD_TESTS)
+    enable_testing()
+endif()
+
 add_subdirectory(src/lyricsmpris)
 add_subdirectory(src/utils)
 add_subdirectory(src/config)
@@ -74,6 +79,7 @@ add_subdirectory(src/scene)
 add_subdirectory(src/backend/sysinfo)
 add_subdirectory(src/backend/wifi)
 add_subdirectory(src/backend/bluetooth)
+add_subdirectory(src/backend/privacy)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -142,6 +148,7 @@ target_link_libraries(angland_app PUBLIC
         angland_sysinfo
         angland_wifi
         angland_bluetooth
+        angland_privacy
 )
 
 target_compile_options(angland_app PRIVATE
