@@ -32,7 +32,7 @@ What happens: with an empty NVIDIA shader cache the driver compiles our shaders 
 ### M-028 · P2 · untested · different scales, Vulkan and real 240 Hz with several monitors
 Found: 2026-12-23, lead
 What happens: both rig monitors and both of the user's are scale 1. All monitors are drawn at the sharpest one's scale;
-two scale-2 monitors and the Vulkan path with two windows ran fine; mixed scales and 1.25 still need a run.
+two scale-2 monitors, 1 + 1.25 (changed live) and Vulkan with two windows ran fine; the real 240 Hz desktop still needs a run.
 
 ### M-027 · P2 · gap · all monitors mirror each other
 Found: 2026-12-23, lead, by design for now
@@ -57,6 +57,7 @@ Found: 2026-12-23, performance judge; the lead's own samples agree
 What happens: about 25 wakeups per second at idle, 20 of them from the driver's `[vkps] Update` thread, idle CPU up to 0.15 % (budget 0.1 %), and 112-115 MB in
 every state. GLES has none of this and is the automatic choice. So Vulkan is not a fix for M-008 on this GPU.
 2026-12-23: with two windows Vulkan had 142 wakeups per second at rest, 0.00 % CPU and 71 MB (warm cache, after unplugging monitors).
+Warm cache, 2 fresh monitors: 142 wakeups per second, 0.12 % CPU, 42.3 MB; 0 off-center frames in 521.
 
 ### M-020 · P3 · gap · nothing stops two islands running at once
 Found: 2026-12-23, completeness judge, from `rig` screenshots showing a second clock pill
