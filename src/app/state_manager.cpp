@@ -52,9 +52,9 @@ StateSize size_of(StateType t) {
 		case StateType::Osd:
 			return {.width_ = SysInfoView::get_width(), .height_ = 38, .radius_ = 19};
 		case StateType::Wifi:
-			return {.width_ = 440, .height_ = 452, .radius_ = 20};
+			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
-			return {.width_ = 440, .height_ = 392, .radius_ = 20};
+			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
 		case StateType::Timer:
 			return {.width_ = to_px(TimerView::k_width), .height_ = to_px(TimerView::k_height), .radius_ = TimerView::k_radius};
 		case StateType::Calendar:
