@@ -75,6 +75,8 @@ struct AnglandConfig {
 	bool     twenty_four_h{false};
 	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
 	std::string resting_page{k_resting_time};
+	// Offer to connect a calendar on the calendar page. Goes off for good once the line was closed.
+	bool        calendar_hint{true};
 	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
 	std::string settings_appearance{k_appearance_automatic};
 	// Keys that work everywhere under Hyprland; the island binds them while it runs.
@@ -105,6 +107,9 @@ void init();
 
 /// @brief Handles a readable watch() fd; returns true if the settings changed. A broken file keeps the last good ones.
 bool reload();
+
+/// @brief Returns true once if a file of this name next to the config file changed; reload() is what notices it.
+[[nodiscard]] bool take_change(std::string_view name);
 
 /// @brief Returns the config loaded by init().
 [[nodiscard]] const AnglandConfig& get_config();

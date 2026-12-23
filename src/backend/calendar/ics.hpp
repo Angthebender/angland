@@ -74,6 +74,9 @@ enum class ParseError : uint8_t {
 /// @brief Returns true for a web address that is safe to hand to a browser.
 [[nodiscard]] bool is_safe_link(std::string_view link);
 
+/// @brief Returns what people call the video meetings at an address, e.g. "Zoom"; empty for any other address.
+[[nodiscard]] std::string_view get_service(std::string_view link);
+
 /// @brief Finds the address of a video meeting in a text; empty if there is none.
 [[nodiscard]] std::string find_meeting_link(std::string_view text);
 

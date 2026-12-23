@@ -296,9 +296,12 @@ string elide(string_view text, FontHandle font, float max_width) {
 }
 
 string format_time(const chrono::system_clock::time_point time) {
+	return format_time(chrono::floor<chrono::seconds>(chrono::current_zone()->to_local(time)));
+}
+
+string format_time(const chrono::local_seconds time) {
 	const bool is_24_h{Settings::get_settings().is_24h_};
-	const auto local{chrono::current_zone()->to_local(time)};
-	string     s{is_24_h ? format("{:%H:%M}", local) : format("{:%I:%M %p}", local)};
+	string     s{is_24_h ? format("{:%H:%M}", time) : format("{:%I:%M %p}", time)};
 	if(!is_24_h) {
 		if(s.front() == '0')
 			s.erase(0, 1);

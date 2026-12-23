@@ -92,6 +92,7 @@ set(SRC
         src/app/control.cpp
         src/app/clock_math.cpp
         src/app/clock_tools.cpp
+        src/app/calendars.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/drop.cpp
@@ -104,6 +105,8 @@ set(SRC
         src/app/views/timer_ball.cpp
         src/app/views/digits.cpp
         src/app/views/calendar_view.cpp
+        src/app/views/day_list.cpp
+        src/app/views/mask.cpp
         src/app/views/lyrics_view.cpp
         src/app/views/widgets.cpp
         src/app/views/text_field.cpp

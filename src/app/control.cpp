@@ -13,6 +13,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <fcntl.h>
 #include <spawn.h>
@@ -27,6 +28,7 @@
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/timer_view.hpp"
+#include "backend/calendar/ics.hpp"
 #include "backend/ipc.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "utils/log.hpp"
@@ -116,6 +118,36 @@ constexpr array k_commands{
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };
 
+/// @brief Starts a program of its own that outlives the island; returns 0 or an errno value. An empty argument is left
+/// out. A quiet one cannot repeat its argument in our log.
+int spawn(const string& program, string argument, bool is_quiet) {
+	string name{program};
+	array  arguments{name.data(), argument.empty() ? nullptr : argument.data(), static_cast<char*>(nullptr)};
+
+	posix_spawn_file_actions_t files{};
+	posix_spawn_file_actions_init(&files);
+	if(is_quiet)
+		for(const int out : {STDOUT_FILENO, STDERR_FILENO})
+			posix_spawn_file_actions_addopen(&files, out, "/dev/null", O_WRONLY, 0);
+	posix_spawnattr_t attributes{};
+	posix_spawnattr_init(&attributes);
+	// The island blocks the signals it reads through its signalfd; a child would keep them blocked.
+	sigset_t none{};
+	sigemptyset(&none);
+	posix_spawnattr_setsigmask(&attributes, &none);
+	posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSID);
+	// Earlier ones were our children too; collect those that have ended.
+	static vector<pid_t> children{};
+	erase_if(children, [](pid_t child) { return waitpid(child, nullptr, WNOHANG) != 0; });
+	pid_t     child{};
+	const int error{posix_spawnp(&child, program.c_str(), &files, &attributes, arguments.data(), environ)};
+	if(error == 0)
+		children.push_back(child);
+	posix_spawnattr_destroy(&attributes);
+	posix_spawn_file_actions_destroy(&files);
+	return error;
+}
+
 const Command* find_command(string_view name) {
 	const auto* const it{ranges::find(k_commands, name, &Command::name_)};
 	return it == k_commands.end() ? nullptr : it;
@@ -195,28 +227,20 @@ int start_in_background() {
 	return EXIT_SUCCESS;
 }
 
-void open_settings() {
+void open_settings(string_view page) {
 	// Next to this program, so a build that is not installed opens its own.
 	error_code ec{};
 	const auto here{filesystem::read_symlink("/proc/self/exe", ec).parent_path() / "angland-settings"};
 	const string program{!ec && filesystem::exists(here, ec) ? here.string() : string{"angland-settings"}};
-	string       name{program};
-	array        arguments{name.data(), static_cast<char*>(nullptr)};
-
-	posix_spawnattr_t attributes{};
-	posix_spawnattr_init(&attributes);
-	// The island blocks the signals it reads through its signalfd; a child would keep them blocked.
-	sigset_t none{};
-	sigemptyset(&none);
-	posix_spawnattr_setsigmask(&attributes, &none);
-	posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSID);
-	// The last window was our child too; collect it once it is closed.
-	static pid_t child{};
-	if(child > 0)
-		waitpid(child, nullptr, WNOHANG);
-	if(const int error{posix_spawnp(&child, program.c_str(), nullptr, &attributes, arguments.data(), environ)}; error != 0)
+	if(const int error{spawn(program, string{page}, false)}; error != 0)
 		Log::logger(Log::LogLevel::Error, "Control: cannot open the settings: {}", strerror(error));
-	posix_spawnattr_destroy(&attributes);
+}
+
+void open_link(string_view link) {
+	if(!Ics::is_safe_link(link))
+		return;
+	if(const int error{spawn("xdg-open", string{link}, true)}; error != 0)
+		Log::logger(Log::LogLevel::Error, "Control: cannot open the browser: {}", strerror(error));
 }
 
 bool init() {

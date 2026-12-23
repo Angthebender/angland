@@ -6,12 +6,14 @@
 #include <string_view>
 #include <utility>
 
+#include "app/calendars.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
 #include "app/island.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/calendar_view.hpp"
 #include "app/views/clock_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
@@ -157,6 +159,7 @@ void init() {
 
 	CompositorEffects::start(config.color.get_rgba()[3]);
 	Shortcuts::start(config.shortcuts);
+	Calendars::init(CalendarView::refresh);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -275,6 +278,7 @@ void apply_config() {
 void shutdown() {
 	Control::shutdown();
 	Shortcuts::stop();
+	Calendars::shutdown();
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();

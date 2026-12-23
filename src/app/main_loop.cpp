@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "app/API.hpp"
+#include "app/calendars.hpp"
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/island.hpp"
@@ -21,6 +22,7 @@
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
+#include "backend/calendar/accounts.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
@@ -99,6 +101,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
 	SpotifyBridge::append_poll_fds(fds);
+	const size_t bridge_end{fds.size()};
+	Calendars::append_poll_fds(fds);
 
 	optional<nanoseconds> timeout{};
 	if(is_animating)
@@ -107,8 +111,11 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	if(Wayland::has_pending_work(is_animating))
 		timeout = max(frame_delay, nanoseconds{0ns});
 	const auto media_deadline{Media::get_next_deadline()};
-	if(media_deadline) {
-		const nanoseconds left{max(nanoseconds{*media_deadline - steady_clock::now()}, 0ns)};
+	const auto calendar_deadline{Calendars::get_next_deadline()};
+	for(const auto& deadline : {media_deadline, calendar_deadline}) {
+		if(!deadline)
+			continue;
+		const nanoseconds left{max(nanoseconds{*deadline - steady_clock::now()}, 0ns)};
 		timeout = timeout ? min(*timeout, left) : left;
 	}
 
@@ -144,9 +151,16 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	}
 
 	{
-		if(const span<const pollfd> bridge_fds{fds.begin() + static_cast<ptrdiff_t>(media_end), fds.end()};
+		if(const span<const pollfd> bridge_fds{fds.begin() + static_cast<ptrdiff_t>(media_end), fds.begin() + static_cast<ptrdiff_t>(bridge_end)};
 			ranges::any_of(bridge_fds, [](const pollfd& p) { return p.revents != 0; }))
 			SpotifyBridge::process(bridge_fds);
+	}
+
+	{
+		const span<const pollfd> calendar_fds{fds.begin() + static_cast<ptrdiff_t>(bridge_end), fds.end()};
+		if(ranges::any_of(calendar_fds, [](const pollfd& p) { return p.revents != 0; }) ||
+			(calendar_deadline && steady_clock::now() >= *calendar_deadline))
+			Calendars::process(calendar_fds);
 	}
 
 	if(fds[3].revents & POLLIN)
@@ -174,8 +188,12 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 		return false;
 	}
 
-	if((fds[10].revents & POLLIN) && Config::reload())
-		Api::apply_config();
+	if(fds[10].revents & POLLIN) {
+		if(Config::reload())
+			Api::apply_config();
+		if(Config::take_change(Accounts::k_file_name))
+			Calendars::reload();
+	}
 
 	if(fds[11].revents & POLLIN)
 		Privacy::process();

@@ -292,7 +292,7 @@ string_view get_host(string_view link) {
 }
 
 /// @brief Returns the name people know a meeting service by; empty if this is none.
-string_view get_service(string_view host) {
+string_view find_service(string_view host) {
 	constexpr array k_services{
 		pair{string_view{"meet.google.com"}, string_view{"Google Meet"}},
 		pair{string_view{"zoom.us"}, string_view{"Zoom"}},
@@ -323,7 +323,7 @@ string make_location(string_view text) {
 		return line;
 	}
 	string_view host{get_host(link)};
-	if(const string_view service{get_service(host)}; !service.empty())
+	if(const string_view service{find_service(host)}; !service.empty())
 		return string{service};
 	if(host.starts_with("www."))
 		host.remove_prefix(4);
@@ -742,6 +742,10 @@ bool is_safe_link(string_view link) {
 		port.size() <= 5 && ranges::all_of(port, [](char c) { return c >= '0' && c <= '9'; });
 }
 
+string_view get_service(string_view link) {
+	return is_safe_link(link) ? find_service(get_host(link)) : string_view{};
+}
+
 string find_meeting_link(string_view text) {
 	constexpr string_view k_scheme{"https://"};
 	for(size_t at{}; (at = text.find(k_scheme, at)) != string_view::npos; at += k_scheme.size()) {
@@ -753,7 +757,7 @@ string find_meeting_link(string_view text) {
 		// Descriptions are often HTML.
 		for(size_t entity{}; (entity = plain.find("&amp;", entity)) != string::npos; ++entity)
 			plain.erase(entity + 1, 4);
-		if(is_safe_link(plain) && !get_service(get_host(plain)).empty())
+		if(is_safe_link(plain) && !find_service(get_host(plain)).empty())
 			return plain;
 	}
 	return {};

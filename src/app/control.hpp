@@ -15,8 +15,11 @@ inline constexpr int k_go_on{-1};
 /// @brief Starts the island detached from the terminal; the caller exits with the result unless it is k_go_on.
 [[nodiscard]] int start_in_background();
 
-/// @brief Opens the settings window.
-void open_settings();
+/// @brief Opens the settings window, on `page` if one is named: "calendars".
+void open_settings(std::string_view page = {});
+
+/// @brief Hands a web address to the user's browser; anything but a plain https address is ignored.
+void open_link(std::string_view link);
 
 /// @brief Opens the socket; returns false if another island already answers on this display.
 [[nodiscard]] bool init();

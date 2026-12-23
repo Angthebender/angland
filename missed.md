@@ -32,6 +32,33 @@ Evidence:
 
 ## Open
 
+### M-103 · P3 · gap · the HTTP user agent changed for lyrics and covers too
+Found: 2026-12-23, calendar branch, making `Http` serve calendars
+Where: `src/lyricsmpris/detail/http.cpp`
+What happened: the shared client now calls itself "Angland/1.0" instead of "Angland-lyricsmpris/3.0". No lyrics server was
+asked with the new name, so whether one of them treats it differently is UNVERIFIED.
+
+### M-102 · P3 · gap · repeat rules that are not understood show only their first date
+Found: 2026-12-23, calendar branch, writing the parser
+Where: `src/backend/calendar/recurrence.cpp`, `ics.cpp`
+What happens: HOURLY and finer, BYWEEKNO, BYYEARDAY, BYHOUR, BYMINUTE and BYSECOND are not expanded, and an override with
+`RANGE=THISANDFUTURE` changes only its own date. Google, iCloud and Outlook do not write any of these from their own editors
+as far as known (assumption, not checked against real exports).
+
+### M-101 · P2 · bug · a group without a height forgets where it is
+Found: 2026-12-23, calendar branch, the day's events were drawn over the month's title
+Where: `src/scene/`, `create_group()` with a `Frame` that leaves out `height_`
+Cause: the default size is the largest float; `place()` adds half of it to the position and takes it away again, which
+rounds the position to 0. Nothing warns about it.
+Changed: the calendar gives a height of 0. The trap itself is still there for the next view.
+
+### M-100 · P2 · bug · a deleted file in the config folder went unnoticed
+Found: 2026-12-23, calendar branch, removing calendars.json in the test rig
+Where: `src/config/config.cpp`, `init()`
+Cause: the second `inotify_add_watch` is on the same folder unless config.json is a link, and replaces the first mask.
+Changed: `IN_MASK_ADD`. The month emptied and the status file was gone within 0.8 s of the removal. Waiting for the
+test-engineer.
+
 ### M-094 · P3 · gap · the running clock inside the pill has no caller any more
 Found: 2026-12-23, ui-engineer (liquid). `StatusItems::set_clock`, its ring, digits and stopwatch glyph are never used since the
 ball shows the time. Kept on purpose until the lead decides; deleting them takes about 90 lines out of `status_items.*`.

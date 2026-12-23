@@ -107,5 +107,6 @@ void move_to(Object::Context& ctx, Object::Handle h, Prop p, float value, bool s
 
 /// @brief Local time as the clock shows it, following the 12/24h setting.
 [[nodiscard]] std::string format_time(std::chrono::system_clock::time_point time = std::chrono::system_clock::now());
+[[nodiscard]] std::string format_time(std::chrono::local_seconds time);
 
 }

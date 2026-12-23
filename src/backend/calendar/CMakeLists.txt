@@ -4,12 +4,13 @@ add_library(angland_calendar STATIC
         feed.cpp
         ics.cpp
         recurrence.cpp
+        status.cpp
         zones.cpp
 )
 
 target_link_libraries(angland_calendar
         PUBLIC angland_utils LyricsMpris::LyricsMpris
-        PRIVATE angland_config lyricsmpris_glaze
+        PRIVATE angland_config angland_platform lyricsmpris_glaze
 )
 
 target_compile_options(angland_calendar PRIVATE -Wall -Wextra -Wpedantic -Werror)
