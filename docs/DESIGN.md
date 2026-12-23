@@ -26,7 +26,8 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | Compact | 180-260 x 38 | 19 | One activity: leading icon, trailing value |
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
 | HUD | 248 x 38 | 19 | Volume, brightness, power |
-| Expanded | 372 x 84-160 | 36 | Player, notification, timer |
+| Expanded | 372 x 84-160 | 36 | Player, notification, timer alert |
+| Timer page | 372 x 126-238 | 36 | Setting a timer, countdown, stopwatch; the height follows the content |
 | Panel | 372 x up to 420 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
 
 Apple lists 36.67 pt compact height and expanded sizes of 371-408 x 84-160 pt **[HIG]**. The Panel size is our addition:
@@ -55,6 +56,21 @@ inside it. When it leaves, the island returns to what it was showing.
 
 **Status signs** sit at the right end of the collapsed pill, 20 px round, 6 px apart: running timer (orange ring and time),
 microphone (orange in use, red and crossed out when muted), camera (green). They leave with what they show.
+The stopwatch has a stopwatch glyph instead of the ring; a countdown goes first if both run. Paused signs are dimmed. The
+gap to the end of the pill is 9 px behind a badge and 14 px behind digits.
+
+### Timer page
+- **Setting:** three wheels (h, min, s) with the chosen row on a fill, larger numbers above; one row is 38 px. Scroll, drag, fling,
+  click a neighbor, or type. Five presets start at once. The orange round button starts.
+- **Countdown:** remaining time inside a 140 px ring that empties, and when it ends. Cancel on the left, pause on the right.
+- **Stopwatch:** time with hundredths, start and stop on the right, lap or reset on the left, the last three laps below.
+- **Keys:** digits set the marked wheel, Left/Right choose it, Up/Down turn it, Return or Space starts and pauses, Backspace
+  clears or cancels, Tab changes the page, L laps, R resets or repeats, Esc closes.
+- **The end:** the pill opens itself into an alert (372 x 84) with Repeat and Stop, also while hidden. It takes no keyboard focus. If
+  a panel is open, the alert is a 56 px row at its bottom instead. It gives up after 60 s.
+- **Chime:** three rising notes (587, 880, 1318 Hz) made by the island itself, every 2 s, softer the first two times. Silent
+  switches it off.
+- Round buttons are 52 px, 1.03 under the pointer and 0.92 while pressed. Digits stand in cells of one width.
 
 ## 4. Type and icons
 | Role | Size | Weight |
@@ -76,6 +92,8 @@ microphone (orange in use, red and crossed out when muted), camera (green). They
 | `green` | `#30D158` | Charging, connected, call |
 | `yellow` | `#FFD60A` | Caution |
 | `orange` | `#FF9F0A` | Timer, mic in use |
+| `orange_soft` | `orange` 30 % | Empty part of the timer's ring, pause button |
+| `on_orange` | black 85 % | Glyph on orange |
 | `red` | `#FF453A` | Destructive, recording, low battery, loudest audio, today in the calendar |
 | `fill` | white 10 % | Cards and off switches |
 | `fill_hover` | white 16 % | Hover, empty part of a slider |

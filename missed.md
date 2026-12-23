@@ -24,6 +24,14 @@ Evidence:
 
 ## Open
 
+### M-068 · P3 · untested · timer on a real suspend, a stopwatch over one hour, and the sound by ear
+Found: 2026-12-23, ui-engineer (timer). The rig cannot suspend the machine; the chime was only measured from a recording.
+
+### M-067 · P3 · perf · one or two wakeups per second at rest since the camera sign was merged
+Found: 2026-12-23, ui-engineer (timer), `cost.sh` in the rig while a program was using the camera
+Evidence: `privacy` build, without timer code: 2 wakeups/s; `timer` before that merge: 0. Which descriptor wakes it was not looked up,
+nor whether it stops when the camera is free.
+
 ### M-066 · P1 · bug · the island crashed when it quit while a page was fading out
 Found: 2026-12-23, ui-engineer (timer), `angland wifi` twice, then `angland quit` within 0.1 s
 Evidence: `timer` release: segmentation fault in 3 of 3 runs, `sg_destroy_view` from `Context::~Context` in `exit()`. ASan builds stop at
