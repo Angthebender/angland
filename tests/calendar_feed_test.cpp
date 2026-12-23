@@ -24,6 +24,7 @@
 
 #include "backend/calendar/accounts.hpp"
 #include "backend/calendar/feed.hpp"
+#include "backend/calendar/status.hpp"
 #include "lyricsmpris/detail/http.hpp"
 
 using namespace std;
@@ -280,6 +281,41 @@ void test_download() {
 
 #endif
 
+void test_status() {
+	CHECK(Status::format_age(-5s) == "just now"); // the clock was set back
+	CHECK(Status::format_age(59s) == "just now");
+	CHECK(Status::format_age(60s) == "1 min ago");
+	CHECK(Status::format_age(59min) == "59 min ago");
+	CHECK(Status::format_age(1h) == "1 hour ago");
+	CHECK(Status::format_age(23h + 59min) == "23 hours ago");
+	CHECK(Status::format_age(days{1}) == "1 day ago");
+	CHECK(Status::format_age(days{40}) == "40 days ago");
+
+	const filesystem::path folder{filesystem::temp_directory_path() / format("angland-status-{}", getpid())};
+	filesystem::create_directories(folder);
+	setenv("XDG_RUNTIME_DIR", folder.c_str(), 1);
+	setenv("WAYLAND_DISPLAY", "wayland-7", 1);
+	CHECK(Status::get_path() == (folder / "angland-wayland-7-calendars.json").string());
+	CHECK(Status::load().empty());
+	const auto  now{floor<seconds>(system_clock::now())};
+	const array entries{Status::Entry{.id_ = "a", .result_ = Feed::Result::Ok, .updated_ = now, .is_loading_ = false},
+		Status::Entry{.id_ = "b", .result_ = Feed::Result::NotFound, .updated_ = {}, .is_loading_ = true}};
+	Status::save(entries);
+	struct stat info{};
+	CHECK(stat(Status::get_path().c_str(), &info) == 0 && (info.st_mode & 0777) == 0600);
+	const auto read{Status::load()};
+	CHECK(read.size() == 2);
+	if(read.size() == 2) {
+		CHECK(read[0].id_ == "a" && read[0].result_ == Feed::Result::Ok && read[0].updated_ == now && !read[0].is_loading_);
+		CHECK(read[1].id_ == "b" && read[1].result_ == Feed::Result::NotFound && !read[1].updated_ && read[1].is_loading_);
+	}
+	ofstream{Status::get_path()} << "[{\"id\": 5";
+	CHECK(Status::load().empty());
+	Status::remove();
+	CHECK(!filesystem::exists(Status::get_path()));
+	filesystem::remove_all(folder);
+}
+
 }
 
 int main() {
@@ -288,6 +324,7 @@ int main() {
 	CHECK(Feed::from_string("something") == Feed::Result::Failed);
 	test_links();
 	test_file();
+	test_status();
 #ifdef NDEBUG
 	// Release builds have no way to load without encryption, so there is nothing to talk to.
 	setenv("ANGLAND_TEST_HTTP", "1", 1);
