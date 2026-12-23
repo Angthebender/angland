@@ -24,6 +24,13 @@ Evidence:
 
 ## Open
 
+### M-064 · P2 · bug · hit testing a round node could break a precondition of std::clamp
+Found: 2026-12-23, ui-engineer, first ASan run of the timer page: the debug build stopped at `Assertion '!(__hi < __lo)'`
+Where: `src/scene/input.cpp`, `is_inside()`. A circle has radius = width / 2; at most scales rounding puts the upper bound below
+the lower one. It was there before for every round button; the press spring makes it likely. Release builds were not affected
+visibly, the result is one of two nearly equal bounds.
+Fixed on `timer` with min and max. Waiting for the test-engineer.
+
 ### M-063 · P2 · bug · the clock can be wrong for up to a minute after the computer slept
 Found: 2026-12-23, ui-engineer, while choosing a clock for the timer
 Where: `src/backend/timer.cpp` uses CLOCK_MONOTONIC, which stands still during suspend; `clock_view.cpp` and

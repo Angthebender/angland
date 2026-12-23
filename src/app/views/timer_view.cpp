@@ -292,7 +292,7 @@ void place(const Button& b, const float x, const float center_y, const bool is_s
 	Widgets::move_to(*context, b.box_, Prop::X, x, should_animate && was_shown);
 	Widgets::move_to(*context, b.box_, Prop::Y, y, should_animate && was_shown);
 	if(should_animate)
-		fade(b.box_, 1.f, Timings::k_content_in);
+		fade(b.box_, 1.f, Timings::k_content_in, was_shown ? 0.f : Timings::k_content_in_delay);
 	else
 		context->set_opacity(b.box_, 1.f);
 }
@@ -725,8 +725,14 @@ void refresh() {
 		refresh_time();
 	} else {
 		fade_away(n.body_);
-		scene = wanted;
-		typed = 0;
+		// On its way to or from the alert the second button would cross the text; it appears in place instead.
+		if(wanted == Scene::Alert || scene == Scene::Alert) {
+			context->cancel_animation(n.secondary_.box_, Prop::Opacity);
+			context->set_opacity(n.secondary_.box_, 0.f);
+		}
+		scene  = wanted;
+		typed  = 0;
+		column = k_minutes;
 		build_scene();
 		context->set_opacity(n.body_, 0.f);
 		fade(n.body_, 1.f, Timings::k_content_in, Timings::k_content_in_delay);
