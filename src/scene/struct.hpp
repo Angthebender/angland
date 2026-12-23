@@ -301,6 +301,7 @@ inline constexpr unsigned k_size_shift_v{9};
 inline constexpr uint16_t k_frozen{1u << 11u};
 inline constexpr uint16_t k_unscaled_children{1u << 12u}; // children ignore the node's own scale
 inline constexpr uint16_t k_ghost{1u << 13u}; // on its way out: drawn, but no input and no place in its parent's layout
+inline constexpr uint16_t k_floating{1u << 14u}; // keeps its own place, its parent's layout does not count it
 
 /// @brief Returns the bit shift that stores the size mode of an axis.
 [[nodiscard]] constexpr unsigned size_shift(Axis a) {

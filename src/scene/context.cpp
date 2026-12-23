@@ -444,6 +444,20 @@ void Context::set_tag(Handle h, uint32_t tag) {
 		n->tag_ = tag;
 }
 
+void Context::set_padding(Handle h, const Insets& padding) {
+	const Node* n{node(h)};
+	if(!n || n->layout_ == k_none)
+		return;
+	layouts_[n->layout_].padding_ = padding;
+	mark_dirty(h.id_);
+}
+
+void Context::set_floating(Handle h, bool is_floating) {
+	set_flag(h, Flag::k_floating, is_floating);
+	if(const Node* n = node(h))
+		mark_dirty(n->parent_);
+}
+
 void Context::set_layout(Handle h, const LayoutData& layout) {
 	Node* n{node(h)};
 	if(!n)
