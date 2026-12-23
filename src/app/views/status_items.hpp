@@ -6,7 +6,7 @@
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// The small signs at the right end of the collapsed pill: a running timer, the camera and the microphone.
+// The signs at the right end of the collapsed pill: a running timer, and a dot each for the microphone and the camera.
 namespace StatusItems {
 
 /// @brief A running timer or stopwatch.
@@ -36,11 +36,17 @@ void set_clock(std::optional<Clock> clock);
 /// @brief Shows what is in use.
 void set_privacy(const Privacy& privacy);
 
-/// @brief Returns the width the signs add to the pill, 0 without any.
+/// @brief Returns true while a timer or stopwatch is shown.
+[[nodiscard]] bool has_clock();
+
+/// @brief Returns the width of all signs with their margin, 0 without any.
 [[nodiscard]] float get_width();
 
+/// @brief Tells how much of the time page is in view, in [0, 1]; its margin has room for the dots.
+void set_clock_share(float share, const Timing* timing = nullptr);
+
 /// @brief Builds the signs as the last child of the collapsed page's row.
-void start(Object::Handle row);
+void start(Object::Handle row, float clock_share);
 
 /// @brief Destroys the signs.
 void stop();

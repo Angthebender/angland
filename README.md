@@ -32,7 +32,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
 - **Calendar.** Click the date in Control Center.
-- **Camera and microphone signs.** Green while an app uses the camera, orange while it listens, red while you are muted.
+- **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
 - **Lyrics.** Drag the pill sideways while a song plays.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
