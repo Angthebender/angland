@@ -14,7 +14,7 @@ Window {
     color: Theme.window
 
     // Ends editing, so a number that was typed but not confirmed is saved too.
-    onClosing: root.contentItem.forceActiveFocus()
+    onClosing: sidebar.forceActiveFocus()
 
     Shortcut {
         sequences: [StandardKey.Close, StandardKey.Quit]

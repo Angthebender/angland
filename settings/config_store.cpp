@@ -100,9 +100,18 @@ void ConfigStore::watch() {
 
 void ConfigStore::reload() {
 	watch();
-	// A change made here wins over the file.
-	if(has_unsaved_ || !Config::has_config())
+	if(has_unsaved_) {
+		// A change made here wins over the file. If its write failed, the file may accept it now.
+		if(file_state_ == FileState::Unsaved)
+			save();
 		return;
+	}
+	if(!Config::has_config()) {
+		// Deleting a broken file is how to get a good one.
+		if(file_state_ == FileState::Unreadable)
+			save();
+		return;
+	}
 
 	Config::AnglandConfig next{};
 	if(!Config::read(next)) {

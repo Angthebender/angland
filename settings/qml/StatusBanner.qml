@@ -64,7 +64,7 @@ Item {
                     id: detail
                     Layout.fillWidth: true
                     text: banner.isUnreadable
-                        ? "It has a mistake in it, so nothing can be changed here. Fix the file, or delete it and Angland writes a new one."
+                        ? "Fix the mistake in it, or delete it to get a new one. Until then nothing can be changed here."
                         : "Angland can't write its settings file. Check that the file isn't locked and the disk isn't full."
                     color: Theme.secondary
                     font.pixelSize: Theme.textSmall
