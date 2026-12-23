@@ -513,6 +513,9 @@ public:
 	/// @brief Returns true while a press has turned into a drag.
 	[[nodiscard]] bool is_dragging() const { return is_dragging_; }
 
+	/// @brief Returns true while a button is held that went down on a node.
+	[[nodiscard]] bool is_pressed() const { return bool{pressed_}; }
+
 	/// @brief Binds the callback run for keys while the node has focus; an empty one unbinds it.
 	bool on_key(Handle h, KeyCallback cb);
 

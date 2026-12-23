@@ -32,6 +32,10 @@ constexpr float k_clock_trim{28.f}; // margin the clock gives up once signs foll
 constexpr float k_vertical_tolerance{24.f};
 constexpr float k_enter_threshold{0.56f};
 constexpr float k_leave_threshold{0.44f};
+constexpr float k_flick_reach{.15f};    // seconds a flick goes on after the release
+constexpr auto  k_flick_rest{milliseconds{90}}; // held still for longer, it is no flick
+constexpr float k_speed_memory{.04f};   // seconds the speed is averaged over
+constexpr float k_shortest_move{.001f};
 
 constexpr Timing k_settle{.duration_ = 220.f, .ease_ = Ease::OutCubic};
 constexpr auto   k_tick{milliseconds{33}};
@@ -57,6 +61,8 @@ struct Drag {
 	float start_progress_{};
 	float last_x_{};
 	float press_y_{};
+	float speed_{}; // along the strip, pixels per second
+	steady_clock::time_point moved_at_{};
 };
 
 struct Session {
@@ -277,6 +283,7 @@ void begin_drag(const Object::Event& e) {
 		.start_progress_ = s->progress_,
 		.last_x_         = e.x_ - e.center_x_ - e.dx_,
 		.press_y_        = e.y_ - e.dy_,
+		.moved_at_       = steady_clock::now(),
 	};
 
 	// Both neighbours may come into view, and a settle may be about to stop the hidden ones.
@@ -307,6 +314,9 @@ void update_drag(const Object::Event& e) {
 	Drag&       d{*s->drag_};
 	const float x{e.x_ - e.center_x_};
 	const float dx{x - exchange(d.last_x_, x)};
+	const auto  now{steady_clock::now()};
+	const float seconds{max(duration<float>{now - exchange(d.moved_at_, now)}.count(), k_shortest_move)};
+	d.speed_ += (dx / seconds - d.speed_) * min(seconds / k_speed_memory, 1.f);
 	if(abs(e.y_ - d.press_y_) >= k_vertical_tolerance)
 		return;
 	// Work in pixels along the strip, so the side can change at the clock page.
@@ -334,6 +344,13 @@ float resolve(float from, float to) {
 
 void end_drag() {
 	const float start_progress{s->drag_->start_progress_};
+	// A flick lands where it was heading, not where the pointer let go, but never two pages on.
+	if(steady_clock::now() - s->drag_->moved_at_ < k_flick_rest) {
+		const float now{s->progress_};
+		const float reach{s->drag_->speed_ * k_flick_reach / distance_of(now)};
+		s->progress_ = clamp(
+			now + reach, start_progress >= .5f ? min(now, 0.f) : -1.f, start_progress <= -.5f ? max(now, 0.f) : 1.f);
+	}
 	s->drag_.reset();
 	s->progress_ = resolve(start_progress, s->progress_);
 	s->page_     = page_of(s->progress_);

@@ -428,7 +428,7 @@ void sync_surface(const float dt_ms) {
 	Wayland::set_island_area(left, top, right - left, bottom - top);
 
 	// Input follows where the island is heading, so the pointer meets the final shape right away.
-	if(ctx.is_dragging()) {
+	if(ctx.is_pressed()) {
 		Wayland::set_input_areas(array{Frame{0.f, 0.f, width, height}}); // leaving the surface would end the drag
 	} else if(Island::get_island().is_hidden_) {
 		Wayland::set_input_areas(array{Frame{(width - k_reveal_width) * .5f, 0.f, k_reveal_width, k_reveal_height}});

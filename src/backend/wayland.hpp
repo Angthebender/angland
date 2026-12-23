@@ -60,6 +60,9 @@ void set_all_monitors(bool is_on_all);
 /// @brief Sets the parts of the surface that take pointer input; the rest is click-through.
 void set_input_areas(std::span<const Frame> areas);
 
+/// @brief Takes the input of the whole surface under the pointer at once, until the next frame sets the area again.
+void grab_input();
+
 /// @brief Tells where the island is drawn, so the compositor repaints only that.
 void set_island_area(float x, float y, float width, float height);
 
