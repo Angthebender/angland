@@ -98,6 +98,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	optional<nanoseconds> timeout{};
 	if(is_animating)
 		timeout = frame_delay > 0ns ? frame_delay : nanoseconds{16ms};
+	// Swapping buffers reads the socket too, so a frame callback or a new surface may be here already.
+	if(Wayland::has_pending_work(is_animating))
+		timeout = max(frame_delay, nanoseconds{0ns});
 	const auto media_deadline{Media::get_next_deadline()};
 	if(media_deadline) {
 		const nanoseconds left{max(nanoseconds{*media_deadline - steady_clock::now()}, 0ns)};

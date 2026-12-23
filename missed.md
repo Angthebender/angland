@@ -59,6 +59,12 @@ Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s)
 159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, 158.279 s for an expected
 158.3 s. To close: the test-engineer repeats the drag.
 
+### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
+Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app
+Cause: eglSwapBuffers reads the Wayland socket. Events it queued were dispatched by prepare_events(), then poll slept.
+The second monitor stayed empty for up to a minute, and an animation frame could start up to 16 ms late.
+Fix: `Wayland::has_pending_work()` makes that wait return at once. Waiting for the test-engineer.
+
 ### M-029 · P3 · perf · first launch after an install holds about 50 MB more
 Found: 2026-12-23, lead, measuring two monitors
 What happens: with an empty NVIDIA shader cache the driver compiles our shaders in-process and keeps about 40 MB of heap
@@ -82,6 +88,38 @@ frames in about 1,190. To close: test-engineer repeats `build/rig/center.py` and
 ### M-025 · P2 · design · gap above the pill was 2 px and 22 px below
 Found: 2026-12-23, the director. The reserved zone ignored `general:gaps_out`. Now `zone: -1` balances both to
 `anchor_top` (10 px). A gap larger than the pill plus twice the margin cannot be balanced; it only shrinks the zone to 0.
+### M-044 · P3 · assumption · the settings preview is an approximation
+Found: 2026-12-23, ui-engineer, settings redesign
+Where: `settings/qml/IslandPreview.qml`
+What happens: blur has a fixed strength, because the real one is Hyprland's global setting. With a custom reserved height the
+sample window starts exactly there, while Hyprland adds `gaps_out`. "Automatic" is drawn as the comment in `config.hpp`
+describes it; at the time of writing the island on this branch did not implement `k_zone_auto` or `all_monitors` yet.
+
+### M-043 · P3 · bug · preview edges are coarse after the window moves to a monitor with another scale
+Found: 2026-12-23, ui-engineer, switching the rig from scale 1 to 2 with the window open
+Where: `settings/qml/IslandPreview.qml`, the two `layer.enabled` items. Started at scale 2 it is sharp.
+
+### M-042 · P3 · gap · README is out of date about the settings app
+Found: 2026-12-23, ui-engineer
+Where: `README.md`: it says Qt 6.5+ (now 6.7, for per-corner radii) and that the app bundles fonts under the OFL (Lora and its
+license are removed; the app uses the installed Inter). Not edited here because the file belongs to the lead.
+Fixed 2026-12-23 in README.md. Waiting for the test-engineer.
+
+### M-041 · P3 · untested · dark and light with qt6ct or another Qt theme set
+Found: 2026-12-23, ui-engineer, screenshots stayed light with a dark preference
+Cause: outside GNOME and KDE Qt reads the preference only through its `xdgdesktopportal` platform theme, which Hyprland does
+not select. `settings/main.cpp` now selects it unless `QT_QPA_PLATFORMTHEME` is set; then that theme decides.
+Evidence so far: in the rig with the real xdg-desktop-portal and its gtk backend, `gsettings set
+org.gnome.desktop.interface color-scheme` switched the open window both ways. Without a portal that has Settings it stays light.
+Qt logs a harmless "Could not register app ID" warning at start.
+
+### M-040 · P2 · bug · config file is not written atomically
+Found: 2026-12-23, ui-engineer, reading `src/config/config.cpp`, `write()` and `init()`
+What happens: glaze truncates the file and then writes it. A crash or power loss in between loses every setting, and a live
+reload can read an empty or partial file (not seen in about 30 writes during one slider drag, polled every 0.5 ms).
+Should write a temporary file next to it and rename; keep a symlinked config working. A reload should ignore a file that
+does not parse. A full disk is reported (glaze checks the stream), but by then the old file is already gone.
+Fixed 2026-12-23: temporary file, fsync, rename; links and read-only files are respected. Waiting for the test-engineer.
 
 ### M-022 · P3 · gap · 30 s battery poll when UPower is missing
 Found: 2026-12-23, performance judge

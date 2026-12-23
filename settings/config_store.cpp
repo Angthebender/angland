@@ -1,15 +1,68 @@
 #include "config_store.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
+#include <optional>
+#include <utility>
+
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QUrl>
 
 #include "backend/wminfo/probe.hpp"
 #include "config/config.hpp"
 
+namespace {
+
+constexpr int k_save_interval_ms{100};
+// Editors replace a file in several steps; wait for the last one.
+constexpr int k_reload_delay_ms{150};
+
+/// @brief Returns alpha for a transparency in percent.
+float to_alpha(int transparency) {
+	return 1.f - static_cast<float>(std::clamp(transparency, 0, 100)) / 100.f;
+}
+
+/// @brief Parses #RRGGBB, giving it alpha; returns nullopt when tint is anything else.
+std::optional<Color> to_color(const QString& tint, float alpha) {
+	const auto parsed{Color::parse(tint.toStdString())};
+	if(!parsed || tint.size() != 7)
+		return std::nullopt;
+	Color color{*parsed};
+	color[3] = alpha;
+	return color;
+}
+
+}
+
 ConfigStore::ConfigStore(QObject* parent) : QObject{parent} {
 	Config::init();
-	config_            = Config::get_config();
+	config_                      = Config::get_config();
 	workspace_support_           = static_cast<int>(WmInfo::probe_support());
 	is_focused_window_supported_ = WmInfo::probe_focused_window();
+
+	save_timer_.setSingleShot(true);
+	save_timer_.setInterval(k_save_interval_ms);
+	connect(&save_timer_, &QTimer::timeout, this, [this] {
+		if(has_unsaved_)
+			save();
+	});
+
+	reload_timer_.setSingleShot(true);
+	reload_timer_.setInterval(k_reload_delay_ms);
+	connect(&reload_timer_, &QTimer::timeout, this, &ConfigStore::reload);
+	const auto on_disk_change{[this] { reload_timer_.start(); }};
+	connect(&watcher_, &QFileSystemWatcher::fileChanged, this, on_disk_change);
+	connect(&watcher_, &QFileSystemWatcher::directoryChanged, this, on_disk_change);
+
+	reload();
+}
+
+ConfigStore::~ConfigStore() {
+	if(has_unsaved_)
+		save();
 }
 
 template<typename T, typename U>
@@ -18,33 +71,137 @@ void ConfigStore::update(T& field, U value) {
 	if(field == converted)
 		return;
 	field = converted;
-	static_cast<void>(Config::write(config_));
+	request_save();
 	emit changed();
 }
 
-QString ConfigStore::get_color() const {
-	return QString::fromStdString(config_.color.to_string());
+void ConfigStore::request_save() {
+	has_unsaved_ = true;
+	if(!save_timer_.isActive())
+		save();
+}
+
+void ConfigStore::save() {
+	has_unsaved_ = !Config::write(config_);
+	set_file_state(has_unsaved_ ? FileState::Unsaved : FileState::Ok);
+	// A failed write waits for the next change or retry(), not for the timer.
+	if(!has_unsaved_)
+		save_timer_.start();
+}
+
+void ConfigStore::watch() {
+	const QString   path{get_path()};
+	const QFileInfo info{path};
+	// The folder shows a file that was deleted or replaced, which ends the watch on the file itself.
+	for(const QString& target : {info.absolutePath(), path})
+		if(QFileInfo::exists(target) && !watcher_.files().contains(target) && !watcher_.directories().contains(target))
+			watcher_.addPath(target);
+}
+
+void ConfigStore::reload() {
+	watch();
+	if(has_unsaved_) {
+		// A change made here wins over the file. If its write failed, the file may accept it now.
+		if(file_state_ == FileState::Unsaved)
+			save();
+		return;
+	}
+	if(!Config::has_config()) {
+		// Deleting a broken file is how to get a good one.
+		if(file_state_ == FileState::Unreadable)
+			save();
+		return;
+	}
+
+	Config::AnglandConfig next{};
+	if(!Config::read(next)) {
+		set_file_state(FileState::Unreadable);
+		return;
+	}
+	config_ = std::move(next);
+	set_file_state(FileState::Ok);
+	emit changed();
+}
+
+void ConfigStore::retry() {
+	if(has_unsaved_)
+		save();
+	else
+		reload();
+}
+
+void ConfigStore::set_file_state(FileState value) {
+	if(file_state_ == value)
+		return;
+	file_state_ = value;
+	emit file_state_changed();
+}
+
+QString ConfigStore::get_path() const {
+	return QString::fromStdString(Config::get_path().string());
+}
+
+QString ConfigStore::get_short_path() const {
+	const QString path{get_path()};
+	const QString home{QDir::homePath() + QLatin1Char{'/'}};
+	return path.startsWith(home) ? QStringLiteral("~/") + path.sliced(home.size()) : path;
+}
+
+bool ConfigStore::open_file() {
+	return QDesktopServices::openUrl(QUrl::fromLocalFile(get_path()));
+}
+
+QString ConfigStore::get_tint() const {
+	return QString::fromStdString(config_.color.to_string()).first(7).toUpper();
+}
+
+int ConfigStore::get_transparency() const {
+	return static_cast<int>(std::lround((1.f - config_.color[3]) * 100.f));
+}
+
+void ConfigStore::set_color(const Color& value) {
+	if(value.to_string() == config_.color.to_string())
+		return;
+	config_.color = value;
+	request_save();
+	emit changed();
+}
+
+void ConfigStore::set_tint(const QString& value) {
+	if(const auto color{to_color(value, config_.color[3])})
+		set_color(*color);
+}
+
+void ConfigStore::set_transparency(int value) {
+	Color color{config_.color};
+	color[3] = to_alpha(value);
+	set_color(color);
+}
+
+void ConfigStore::set_look(const QString& tint, int transparency, bool blur) {
+	const auto color{to_color(tint, to_alpha(transparency))};
+	if(!color || (color->to_string() == config_.color.to_string() && blur == config_.blur))
+		return;
+	config_.color = *color;
+	config_.blur  = blur;
+	request_save();
+	emit changed();
 }
 
 void ConfigStore::set_zone(int value) {
-	update(config_.zone, value);
+	update(config_.zone, std::clamp(value, int{Config::k_zone_auto}, int{std::numeric_limits<int16_t>::max()}));
 }
 
 void ConfigStore::set_anchor_top(int value) {
-	update(config_.anchor_top, value);
+	update(config_.anchor_top, std::clamp(value, int{Config::k_anchor_top_min}, int{Config::k_anchor_top_max}));
 }
 
-void ConfigStore::set_color(const QString& value) {
-	const auto parsed{Color::parse(value.toStdString())};
-	if(!parsed || parsed->to_string() == config_.color.to_string())
-		return;
-	config_.color = *parsed;
-	static_cast<void>(Config::write(config_));
-	emit changed();
+void ConfigStore::set_all_monitors(bool value) {
+	update(config_.all_monitors, value);
 }
 
 void ConfigStore::set_fps(int value) {
-	update(config_.fps, value);
+	update(config_.fps, std::clamp(value, 0, int{std::numeric_limits<uint16_t>::max()}));
 }
 
 void ConfigStore::set_blur(bool value) {
@@ -77,8 +234,7 @@ void ConfigStore::set_custom_interval(int value) {
 
 void ConfigStore::set_custom_workspaces(int value) {
 	update(config_.custom_workspaces,
-		static_cast<uint8_t>(
-			std::clamp(value, int{Config::k_custom_workspaces_min}, int{Config::k_custom_workspaces_max})));
+		std::clamp(value, int{Config::k_custom_workspaces_min}, int{Config::k_custom_workspaces_max}));
 }
 
 void ConfigStore::set_custom_gap(int value) {

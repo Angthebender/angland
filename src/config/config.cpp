@@ -13,7 +13,9 @@
 #include <utility>
 #include <vector>
 
+#include <fcntl.h>
 #include <sys/inotify.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <glaze/json/read.hpp>
@@ -32,6 +34,7 @@ constexpr glz::opts k_read_opts{.error_on_unknown_keys = false};
 
 Config::AnglandConfig config{};
 int                   watch_fd{-1};
+string                target_name{};
 
 void report(const char* what, const string& path, const string& error, source_location location) {
 	Log::logger(Log::LogLevel::Error,
@@ -41,6 +44,42 @@ void report(const char* what, const string& path, const string& error, source_lo
 		what,
 		path,
 		error);
+}
+
+/// @brief Swaps `text` in for the file in one step, so nobody ever reads half of it; returns 0 or an errno value.
+int replace_file(const filesystem::path& path, string_view text) {
+	// A config kept in a dotfiles folder is a link: replace what it points to, not the link.
+	error_code             ec{};
+	const bool             has_file{filesystem::exists(path, ec)};
+	const filesystem::path target{has_file ? filesystem::canonical(path, ec) : path};
+	if(ec)
+		return ec.value();
+	struct stat info{};
+	info.st_mode = 0644;
+	// Renaming would get around a read-only file, which the user may have made read-only on purpose.
+	if(has_file && (access(target.c_str(), W_OK) == -1 || stat(target.c_str(), &info) == -1))
+		return errno;
+
+	string    temp{target.string() + ".XXXXXX"};
+	const int fd{mkostemp(temp.data(), O_CLOEXEC)};
+	if(fd == -1)
+		return errno;
+	int error{};
+	while(!text.empty() && error == 0) {
+		if(const ssize_t n{::write(fd, text.data(), text.size())}; n >= 0)
+			text.remove_prefix(static_cast<size_t>(n));
+		else if(errno != EINTR)
+			error = errno;
+	}
+	if(error == 0 && (fchmod(fd, info.st_mode & 07777) == -1 || fsync(fd) == -1))
+		error = errno;
+	if(close(fd) == -1 && error == 0)
+		error = errno;
+	if(error == 0 && rename(temp.c_str(), target.c_str()) == -1)
+		error = errno;
+	if(error != 0)
+		unlink(temp.c_str());
+	return error;
 }
 
 }
@@ -96,8 +135,11 @@ void init() {
 		return;
 	}
 
-	if(const auto error{glz::write_file_json<glz::opts{.prettify = true}>(config, config_path.string(), string{})})
-		report("save", config_path.string(), glz::format_error(error), source_location::current());
+	string text{};
+	if(const auto error{glz::write<glz::opts{.prettify = true}>(config, text)})
+		report("serialize", config_path.string(), glz::format_error(error), source_location::current());
+	else if(const int code{replace_file(config_path, text)}; code != 0)
+		report("save", config_path.string(), strerror(code), source_location::current());
 }
 
 int watch() {
@@ -109,6 +151,12 @@ int watch() {
 		inotify_add_watch(watch_fd, get_path().parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO) == -1) {
 		close(watch_fd);
 		watch_fd = -1;
+	}
+	// A linked file changes in its own folder. Adding the same folder twice is harmless.
+	error_code ec{};
+	if(const auto target{filesystem::canonical(get_path(), ec)}; watch_fd != -1 && !ec) {
+		target_name = target.filename().string();
+		static_cast<void>(inotify_add_watch(watch_fd, target.parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO));
 	}
 	if(watch_fd == -1)
 		Log::logger(Log::LogLevel::Warning, "Config: cannot watch for changes: {}", strerror(errno));
@@ -122,7 +170,7 @@ bool reload() {
 	for(ssize_t n; (n = ::read(watch_fd, buffer.data(), buffer.size())) > 0;) {
 		for(ssize_t at{}; at < n;) {
 			const auto* const event{reinterpret_cast<const inotify_event*>(buffer.data() + at)};
-			is_ours |= event->len > 0 && name == event->name;
+			is_ours |= event->len > 0 && (name == event->name || target_name == event->name);
 			at      += static_cast<ssize_t>(sizeof(inotify_event) + event->len);
 		}
 	}
@@ -192,8 +240,13 @@ bool write(const T& t, source_location location) {
 		return false;
 	}
 
-	if(const auto error{glz::write_file_json<glz::opts{.prettify = true}>(entries, path_str, string{})}) {
-		report("save", path_str, glz::format_error(error), location);
+	string text{};
+	if(const auto error{glz::write<glz::opts{.prettify = true}>(entries, text)}) {
+		report("serialize", path_str, glz::format_error(error), location);
+		return false;
+	}
+	if(const int error{replace_file(config_path, text)}; error != 0) {
+		report("save", path_str, strerror(error), location);
 		return false;
 	}
 	return true;

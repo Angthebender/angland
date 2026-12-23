@@ -120,6 +120,9 @@ void set_keyboard_callbacks(const KeyboardCallbacks& callbacks);
 /// @brief Takes keyboard focus now and lets the user move it away, or gives it up; applied with the next frame.
 void set_keyboard_focusable(bool is_focusable);
 
+/// @brief Returns true if prepare_events() already took in something to act on, so waiting for the fd would miss it.
+[[nodiscard]] bool has_pending_work(bool is_animating);
+
 /// @brief Returns and clears the pending redraw flag.
 bool get_wayland_redraw();
 
