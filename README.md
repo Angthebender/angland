@@ -30,13 +30,16 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Music.** Artwork, title, time and controls. The bars move with the sound: white when it is quiet, green when it plays,
   red when it gets loud.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
-- **Control Center.** Wi-Fi, Bluetooth, Silent, Night Mode and sound.
+- **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
+- **Calendar.** Click the date in Control Center.
+- **Camera and microphone signs.** Green while an app uses the camera, orange while it listens, red while you are muted.
+  `angland mic` mutes the microphone.
 - **Lyrics.** Drag the pill sideways while a song plays.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
 - **Every monitor.** Each one draws at its own refresh rate and scale.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** timer and stopwatch, calendar, camera and microphone signs, notifications, Liquid Glass.
+**On the way:** timer and stopwatch, keybinds from Settings, notifications, Liquid Glass.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
