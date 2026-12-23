@@ -32,6 +32,14 @@ Evidence:
 
 ## Open
 
+### M-094 · P3 · gap · the running clock inside the pill has no caller any more
+Found: 2026-12-23, ui-engineer (liquid). `StatusItems::set_clock`, its ring, digits and stopwatch glyph are never used since the
+ball shows the time. Kept on purpose until the lead decides; deleting them takes about 90 lines out of `status_items.*`.
+
+### M-093 · P2 · untested · the drop on a real screen and on other compositors
+Found: 2026-12-23, ui-engineer (liquid). All checks ran in the nested Hyprland with captures. Not seen: the motion by eye on a real
+display, and the blur strips of `Liquid::get_boxes` on a compositor whose blur ignores alpha (only unit tests cover them).
+
 ### M-092 · P3 · bug · a 640 px lyrics page with both dots is wider than the surface under the pointer
 Found: 2026-12-23, ui-engineer (liquid), while fitting the ball. Calculated, not seen: 640 + 31 px for two dots, times 1.03 for
 the hover, is 691 px; the surface has 680. With one dot it is 679 and fits. The ends would be cut off by 5 px each.
