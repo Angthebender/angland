@@ -16,8 +16,9 @@ namespace {
 		return true;
 
 	radius = min(radius, std::min(fw, fh) * .5f);
-	const float dx{px - clamp(px, fx + radius, fx + fw - radius)};
-	const float dy{py - clamp(py, fy + radius, fy + fh - radius)};
+	// On a fully round side both bounds are the center, and rounding may swap them.
+	const float dx{px - clamp(px, fx + radius, max(fx + radius, fx + fw - radius))};
+	const float dy{py - clamp(py, fy + radius, max(fy + radius, fy + fh - radius))};
 	return dx * dx + dy * dy <= radius * radius;
 }
 

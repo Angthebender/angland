@@ -668,7 +668,7 @@ TextView Context::text(Handle h) {
 }
 
 bool Context::animate(SAnimDesc desc) {
-	return anim_.start(*this, desc.h_, desc.p_, desc.to_, desc.s_, desc.delay_, std::move(desc.on_done_));
+	return anim_.start(*this, desc.h_, desc.p_, desc.to_, desc.s_, desc.delay_, std::move(desc.on_done_), desc.velocity_);
 }
 
 bool Context::animate(TAnimDesc desc) {

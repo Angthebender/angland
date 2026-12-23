@@ -12,8 +12,6 @@
 #include "widgets.hpp"
 #include "app/island.hpp"
 #include "backend/wifi/wifi.hpp"
-#include "graphics/image.hpp"
-#include "graphics/renderer.hpp"
 #include "utils/memory.hpp"
 
 using namespace std;
@@ -21,28 +19,17 @@ using Object::Handle;
 
 namespace {
 
-constexpr float k_width{440.f};
-constexpr float k_padding{16.f};
-constexpr Color k_card{1.f, 1.f, 1.f, .1f};
-constexpr Color k_dim{1.f, 1.f, 1.f, .6f};
-constexpr Color k_faint{1.f, 1.f, 1.f, .35f};
-constexpr Color k_accent{.04f, .5f, 1.f, 1.f};
-constexpr Color k_track_off{1.f, 1.f, 1.f, .16f};
-
-constexpr float k_back{36.f};
-constexpr float k_track_w{44.f};
-constexpr float k_track_h{26.f};
-constexpr float k_knob{22.f};
 constexpr float k_slot{36.f};
 constexpr float k_icon{20.f};
 constexpr float k_mark{16.f};
 constexpr float k_row_h{40.f};
+constexpr float k_row_radius{12.f};
+constexpr float k_row_end{10.f};
 constexpr float k_scan{24.f};
 
 constexpr size_t k_rows{24};
 constexpr size_t k_max_password{64};
-constexpr float  k_content{k_width - 2.f * k_padding};
-constexpr float  k_text_max{k_content - k_slot - k_mark - 28.f};
+constexpr float  k_text_max{Panel::k_content - k_slot - k_mark - k_row_end - 28.f};
 
 struct Row {
 	Handle box{}, icon{}, name{}, lock{};
@@ -77,36 +64,8 @@ void (*on_back)(){};
 
 using Utils::release;
 
-bool upload(Handle image, string_view file, float size) {
-	const float scale{Renderer::get_text_scale()};
-	const int   side{max(1, static_cast<int>(lround(size * scale)))};
-	const auto  path{format("{}/glyph-icons/{}.png", ANGLAND_RESOURCE_DIR, file)};
-	const auto  px{Image::load_strip(path.c_str(), 1, side)};
-	if(!px)
-		return false;
-	context->image(image).set_pixels(px->width_, px->height_, px->format_, px->data_, scale);
-	return true;
-}
-
-Handle make_icon(Handle parent, string_view file, float size, const Color& tint) {
-	const Handle h{context->create_image(parent, Object::ImageDesc{.frame_ = {.width_ = size, .height_ = size}})};
-	context->set_size_mode(h, Object::Axis::Horizontal, Object::SizeMode::Fixed);
-	context->set_size_mode(h, Object::Axis::Vertical, Object::SizeMode::Fixed);
-	context->image(h).set_tint(tint);
-	upload(h, file, size);
-	return h;
-}
-
-Handle make_box(Handle parent, const Object::LayoutData& layout) {
-	const Handle h{context->create_group(parent)};
-	context->set_layout(h, layout);
-	context->set_size_mode(h, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	context->set_size_mode(h, Object::Axis::Vertical, Object::SizeMode::Fit);
-	return h;
-}
-
 Handle make_label(Handle parent, string_view text) {
-	const Handle h{Widgets::make_text(*context, parent, fonts.caption_font, k_dim)};
+	const Handle h{Widgets::make_text(*context, parent, fonts.caption_font, Panel::k_secondary)};
 	context->text(h).set_text(text);
 	return h;
 }
@@ -135,12 +94,8 @@ bool is_usable(Wifi::Status s) {
 void set_track(bool is_on) {
 	if(shown_on == is_on)
 		return;
+	Panel::set_switch(*context, n.track_, is_on, shown_on.has_value());
 	shown_on = is_on;
-	context->rect(n.track_).set_color(is_on ? k_accent : k_track_off);
-	context->set_layout(n.track_,
-		{.padding_ = Object::Insets::all((k_track_h - k_knob) / 2.f),
-		 .align_   = Object::Alignment::Center,
-		 .justify_ = is_on ? Object::Justify::End : Object::Justify::Start,});
 }
 
 void update_current(const Wifi::State& st) {
@@ -181,7 +136,7 @@ void show_message(string_view text) {
 void apply_scroll() {
 	// The viewport takes whatever height the page leaves, which only layout knows.
 	context->layout();
-	const float list{static_cast<float>(used_rows) * k_row_h + k_padding};
+	const float list{static_cast<float>(used_rows) * k_row_h + Panel::k_padding};
 	scroll_y = clamp(scroll_y, 0.f, max(0.f, list - context->get_frame(n.viewport_).height_));
 	context->set_pos(n.list_, 0.f, -scroll_y);
 }
@@ -208,7 +163,7 @@ void update_rows(bool is_on) {
 			const int level{level_of(net.strength)};
 			if(r.level != level) {
 				r.level = level;
-				upload(r.icon, level_icon(level), k_icon);
+				Panel::upload(*context, r.icon, format("glyph-icons/{}", level_icon(level)), k_icon);
 			}
 			// Other secured networks need a saved profile; joining them reports that.
 			r.needs_password = net.security == Wifi::Security::Personal && !net.is_saved;
@@ -257,14 +212,14 @@ void on_password(string_view pass) {
 void open_prompt(string_view ssid) {
 	prompt_ssid = ssid;
 	context->text(n.prompt_label_)
-		.set_text(Widgets::elide(format("Password for {}", ssid), fonts.caption_font, k_width - 2.f * k_padding));
+		.set_text(Widgets::elide(format("Password for {}", ssid), fonts.caption_font, Panel::k_content));
 	context->set_visible(n.prompt_, true);
 	password.start(*context,
 		n.prompt_,
 		{
 			.font_        = fonts.label_font,
 			.placeholder_ = "Password",
-			.width_       = k_width - 2.f * k_padding,
+			.width_       = Panel::k_content,
 			.is_password_ = true,
 			.max_length_  = k_max_password,
 			.on_submit_   = on_password,
@@ -345,45 +300,36 @@ void on_row_click(const Object::Event& e) {
 }
 
 void build_header() {
-	const Handle header{make_box(n.content_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween})};
+	const Handle header{Panel::make_box(*context, n.content_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween})};
 	context->set_size_mode(header, Object::Axis::Horizontal, Object::SizeMode::Grow);
 
-	const Handle left{make_box(header, {.spacing_ = 12.f, .align_ = Object::Alignment::Center})};
-	const Handle back{context->create_rect(left,
-		Object::RectDesc{.frame_ = {.width_ = k_back, .height_ = k_back}, .color_ = k_card, .radius_ = k_back / 2.f})};
-	context->set_layout(back, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-	context->on_click(back, on_back_click);
-	const Handle chevron{make_icon(back, "chevron", 14.f, Color::k_white)};
-	context->image(chevron).set_uv({.u0_ = 1.f, .v0_ = 0.f, .u1_ = 0.f, .v1_ = 1.f});
+	const Handle left{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center})};
+	Panel::make_back(*context, left, on_back_click);
 	context->text(Widgets::make_text(*context, left, fonts.major_font, Color::k_white)).set_text("Wi-Fi");
 
-	n.track_ = context->create_rect(header,
-		Object::RectDesc{.frame_ = {.width_ = k_track_w, .height_ = k_track_h}, .color_ = k_track_off, .radius_ = k_track_h / 2.f});
-	context->on_click(n.track_, on_toggle_click);
-	context->create_rect(n.track_,
-		Object::RectDesc{.frame_ = {.width_ = k_knob, .height_ = k_knob}, .color_ = Color::k_white, .radius_ = k_knob / 2.f});
+	n.track_ = Panel::make_switch(*context, header, on_toggle_click);
 }
 
 void build_current() {
 	n.current_label_ = make_label(n.content_, "Current Network");
-	n.current_row_  = make_box(n.content_,
-		{.padding_ = Object::Insets::xy(0.f, 4.f), .spacing_ = 12.f, .align_ = Object::Alignment::Center});
+	n.current_row_  = Panel::make_box(*context, n.content_,
+		{.padding_ = {.top_ = 4.f, .right_ = k_row_end, .bottom_ = 4.f}, .spacing_ = 12.f, .align_ = Object::Alignment::Center});
 	context->set_size_mode(n.current_row_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 
 	const Handle slot{context->create_group(n.current_row_, {.width_ = k_slot, .height_ = k_slot})};
 	context->set_layout(slot, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-	make_icon(slot, "wifi_3", k_icon, Color::k_white);
+	Panel::make_icon(*context, slot, "wifi_3", k_icon, Color::k_white);
 
-	const Handle text{make_box(n.current_row_, {.spacing_ = 2.f, .dir_ = Object::Direction::Column})};
+	const Handle text{Panel::make_box(*context, n.current_row_, {.spacing_ = 2.f, .dir_ = Object::Direction::Column})};
 	context->set_size_mode(text, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	n.current_name_   = Widgets::make_text(*context, text, fonts.label_font, Color::k_white);
-	n.current_status_ = Widgets::make_text(*context, text, fonts.caption_font, k_dim);
+	n.current_status_ = Widgets::make_text(*context, text, fonts.caption_font, Panel::k_secondary);
 
-	make_icon(n.current_row_, "check", k_mark, k_accent);
+	Panel::make_icon(*context, n.current_row_, "check", k_mark, Panel::k_accent);
 }
 
 void build_prompt() {
-	n.prompt_ = make_box(n.content_, {.spacing_ = 8.f, .dir_ = Object::Direction::Column});
+	n.prompt_ = Panel::make_box(*context, n.content_, {.spacing_ = 8.f, .dir_ = Object::Direction::Column});
 	n.prompt_label_ = make_label(n.prompt_, {});
 	context->set_visible(n.prompt_, false);
 	n.message_ = make_label(n.content_, {});
@@ -393,7 +339,7 @@ void build_prompt() {
 
 void build_others() {
 	n.others_header_ =
-		make_box(n.content_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween});
+		Panel::make_box(*context, n.content_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween});
 	context->set_size_mode(n.others_header_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	make_label(n.others_header_, "Other Networks");
 
@@ -401,7 +347,7 @@ void build_others() {
 	context->set_layout(scan, {.padding_ = {.left_ = 12.f}, .align_ = Object::Alignment::Center});
 	context->set_size_mode(scan, Object::Axis::Horizontal, Object::SizeMode::Fit);
 	context->on_click(scan, on_scan_click);
-	n.scan_icon_ = make_icon(scan, "refresh", k_mark, k_dim);
+	n.scan_icon_ = Panel::make_icon(*context, scan, "refresh", k_mark, Panel::k_secondary);
 	n.scan_text_ = make_label(scan, "Scanning…");
 
 	build_prompt();
@@ -413,27 +359,26 @@ void build_others() {
 	context->set_clip(n.viewport_, true);
 	context->on(n.viewport_, Object::EventType::Scroll, on_scroll);
 
-	n.list_ = context->create_group(n.viewport_, {.width_ = k_content});
-	context->set_layout(n.list_, {.padding_ = {.bottom_ = k_padding}, .dir_ = Object::Direction::Column});
+	n.list_ = context->create_group(n.viewport_, {.width_ = Panel::k_content});
+	context->set_layout(n.list_, {.padding_ = {.bottom_ = Panel::k_padding}, .dir_ = Object::Direction::Column});
 	context->set_size_mode(n.list_, Object::Axis::Vertical, Object::SizeMode::Fit);
 
 	for(size_t i{}; i < k_rows; ++i) {
 		Row& r{n.rows_[i]};
-		r.box = context->create_group(n.list_, {.height_ = k_row_h});
-		context->set_layout(r.box, {.spacing_ = 12.f, .align_ = Object::Alignment::Center});
+		r.box = Panel::make_button(
+			*context, n.list_, {.height_ = k_row_h}, k_row_radius, Panel::Style::Plain, on_row_click, static_cast<uint32_t>(i));
+		context->set_layout(r.box, {.padding_ = {.right_ = k_row_end}, .spacing_ = 12.f, .align_ = Object::Alignment::Center});
 		context->set_size_mode(r.box, Object::Axis::Horizontal, Object::SizeMode::Grow);
 		context->set_size_mode(r.box, Object::Axis::Vertical, Object::SizeMode::Fixed);
-		context->set_tag(r.box, static_cast<uint32_t>(i));
-		context->on_click(r.box, on_row_click);
 
 		const Handle slot{context->create_group(r.box, {.width_ = k_slot, .height_ = k_slot})};
 		context->set_layout(slot, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-		r.icon = make_icon(slot, "wifi_1", k_icon, Color::k_white);
+		r.icon = Panel::make_icon(*context, slot, "wifi_1", k_icon, Color::k_white);
 
-		const Handle name_box{make_box(r.box, {})};
+		const Handle name_box{Panel::make_box(*context, r.box, {})};
 		context->set_size_mode(name_box, Object::Axis::Horizontal, Object::SizeMode::Grow);
 		r.name = Widgets::make_text(*context, name_box, fonts.label_font, Color::k_white);
-		r.lock = make_icon(r.box, "lock", k_mark, k_faint);
+		r.lock = Panel::make_icon(*context, r.box, "lock", k_mark, Panel::k_tertiary);
 	}
 }
 
@@ -451,7 +396,7 @@ void CcWifi::start(Object::Context& ctx, Handle page, ControlCenter::Fonts arg_f
 	n.content_ = ctx.create_group(page);
 	ctx.set_layout(page, {});
 	ctx.set_layout(n.content_,
-		{.padding_ = {.left_ = k_padding, .top_ = k_padding, .right_ = k_padding, .bottom_ = 0.f}, .spacing_ = 8.f, .dir_ = Object::Direction::Column});
+		{.padding_ = {.left_ = Panel::k_padding, .top_ = Panel::k_padding, .right_ = Panel::k_padding, .bottom_ = 0.f}, .spacing_ = 8.f, .dir_ = Object::Direction::Column});
 	ctx.set_size_mode(n.content_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	ctx.set_size_mode(n.content_, Object::Axis::Vertical, Object::SizeMode::Grow);
 

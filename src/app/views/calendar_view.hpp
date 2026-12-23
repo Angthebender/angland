@@ -1,13 +1,14 @@
 #pragma once
 
+#include "app/views/panel.hpp"
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
 // A month at a glance, opened from the date in Control Center.
 namespace CalendarView {
 
-inline constexpr float k_width{372.f};
-inline constexpr float k_radius{36.f};
+inline constexpr float k_width{Panel::k_width};
+inline constexpr float k_radius{Panel::k_radius};
 
 struct Fonts {
 	FontHandle title_{};

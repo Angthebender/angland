@@ -1,16 +1,17 @@
 #pragma once
 
-#include <scene/context.hpp>
+#include "app/views/panel.hpp"
+#include "scene/context.hpp"
 
 namespace ControlCenter {
 
-/// @brief Width of the control center page.
-inline constexpr float k_width{420.f};
+inline constexpr float k_width{Panel::k_width};
+inline constexpr float k_radius{Panel::k_radius};
 
 /// @brief Returns the page height, which is smaller on machines without a backlight.
 [[nodiscard]] float get_height();
 
-/// @brief Fonts of the control center: header line, then switch titles and their status.
+/// @brief Fonts of the panels: titles, notes, names and captions.
 struct Fonts {
 	FontHandle major_font{};
 	FontHandle minor_font{};
@@ -21,6 +22,8 @@ struct Fonts {
 struct Callbacks {
 	void (*on_wifi_clicked)();
 	void (*on_bt_clicked)();
+	void (*on_date_clicked)();
+	void (*on_settings_clicked)();
 };
 
 void start(Object::Context& ctx, Object::Handle page, Fonts fonts, Callbacks callbacks);

@@ -66,6 +66,47 @@ Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s)
 159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, it sent 158.279 s. The track
 measured in the screenshot (left 824, width 265) gives (1020 - 824) / 265 * 214 s = 158.279 s. To close: the test-engineer repeats the drag.
 
+### M-057 · P3 · untested · password prompt at the new panel width
+Found: 2026-12-23, ui-engineer (controls)
+What happens: the Wi-Fi password field takes its width from the panel now (340 instead of 408 px). It was not opened, because
+that means clicking a real network. The same goes for the slide of the Wi-Fi and Bluetooth switches.
+
+### M-056 · P3 · design · long names are cut early in the Wi-Fi and Bluetooth capsules
+Found: 2026-12-23, ui-engineer (controls), looking at the new Control Center
+Where: `src/app/views/control_center.cpp`, `k_link_text`: 80 px, about 11 letters; the pages behind them show the full name.
+
+### M-055 · P2 · design · secondary text is hard to read over a white window
+Found: 2026-12-23, ui-engineer (controls), panels over a white background with the default 55 % tint
+What happens: white at 64 % on that grey is about 2.9:1 (computed), so dates, weekends and notes miss 4.5:1. The readability
+floor in DESIGN section 6 only counts full white. Affects every page.
+
+### M-054 · P3 · untested · brightness bar and battery ring on real hardware
+Found: 2026-12-23, ui-engineer (controls): this machine has no backlight and no system battery
+What happens: both were only seen in a throwaway build whose `SysInfo` returned made-up values (60 %; 82, 47 charging, 9 %).
+
+### M-053 · P3 · gap · timers do not count the time the computer sleeps
+Found: 2026-12-23, ui-engineer (controls), reading `src/backend/timer.cpp` (`CLOCK_MONOTONIC`) for the calendar's midnight
+What happens: a calendar left open over a suspend marks the old day until the sleep-free time to midnight has passed; closing
+and opening it corrects it. The clock has the same gap, for up to a minute. A boottime or realtime timerfd would fix both.
+
+### M-052 · P2 · bug · hit testing a round node could break the rule of std::clamp
+Found: 2026-12-23, ui-engineer (controls), ASan build with the pointer over a round button while it shrinks under a press
+Where: `src/scene/input.cpp`, `is_inside()`: with a radius of half the width, `x + r` can round to more than `x + w - r`.
+libstdc++ aborts in the debug build; the release build has undefined behavior that happens to be harmless.
+Fixed in the same commit: the upper bound is never below the lower one. Waiting for the test-engineer.
+
+### M-051 · P1 · bug · the island exits when a page holds more than about 120 textures
+Found: 2026-12-23, ui-engineer (controls), turning a calendar page whose days were 31 text nodes each
+Where: `src/graphics/texture.cpp`, `create()`: `Log::fatal` when sokol's image pool is full. The pool has its default size of
+128, and every text node owns one image. The Bluetooth and Wi-Fi pages create 24 rows with 3 to 4 images each.
+What should happen: a missing texture, not a dead island; or a larger `image_pool_size` in `renderer.cpp`.
+The calendar now draws a month into one texture. The fatal exit itself is still there.
+
+### M-050 · P3 · bug · the test rig can start with an empty WAYLAND_DISPLAY
+Found: 2026-12-23, ui-engineer (controls), starting the rig
+Where: `build/rig/up.sh` (not in git): it reads `hyprland.lock` as soon as the socket exists; Hyprland writes the display name
+a moment later, so `env.sh` got `WAYLAND_DISPLAY=`. Wait for the second line of the lock file. Only this rig's `env.sh` was fixed.
+
 ### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
 Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app
 Cause: eglSwapBuffers reads the Wayland socket. Events it queued were dispatched by prepare_events(), then poll slept.

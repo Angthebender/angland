@@ -7,6 +7,7 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #include "app/API.hpp"
+#include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
 #include "app/views/calendar_view.hpp"
@@ -47,13 +48,13 @@ StateSize size_of(StateType t) {
 		case StateType::MusicPlayer:
 			return {.width_ = to_px(MusicPlayerView::k_width), .height_ = to_px(MusicPlayerView::k_height), .radius_ = MusicPlayerView::k_radius};
 		case StateType::ControlCenter:
-			return {.width_ = to_px(ControlCenter::k_width), .height_ = to_px(ControlCenter::get_height()), .radius_ = 28};
+			return {.width_ = to_px(ControlCenter::k_width), .height_ = to_px(ControlCenter::get_height()), .radius_ = ControlCenter::k_radius};
 		case StateType::Osd:
 			return {.width_ = SysInfoView::get_width(), .height_ = 38, .radius_ = 19};
 		case StateType::Wifi:
-			return {.width_ = 440, .height_ = 452, .radius_ = 20};
+			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
-			return {.width_ = 440, .height_ = 392, .radius_ = 20};
+			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
 		case StateType::Timer:
 			return {.width_ = to_px(TimerView::k_width), .height_ = to_px(TimerView::k_height), .radius_ = TimerView::k_radius};
 		case StateType::Calendar:
@@ -231,6 +232,10 @@ void on_hovered([[maybe_unused]] const Object::Event& event) {
 void on_wifi_clicked();
 
 void on_bt_clicked();
+
+void on_date_clicked();
+
+void on_settings_clicked();
 
 void on_control_center_back();
 
@@ -464,6 +469,8 @@ void start_view(const StateType state, const float delay) {
 				{
 					.on_wifi_clicked = on_wifi_clicked,
 					.on_bt_clicked   = on_bt_clicked,
+					.on_date_clicked = on_date_clicked,
+					.on_settings_clicked = on_settings_clicked,
 				}
 				);
 			break;
@@ -583,6 +590,15 @@ void on_wifi_clicked() {
 
 void on_bt_clicked() {
 	StateManager::switch_state(StateType::Bluetooth);
+}
+
+void on_date_clicked() {
+	StateManager::switch_state(StateType::Calendar);
+}
+
+void on_settings_clicked() {
+	Control::open_settings();
+	StateManager::switch_state(resting_state);
 }
 
 void on_control_center_back() {

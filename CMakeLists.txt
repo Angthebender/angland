@@ -100,6 +100,8 @@ set(SRC
         src/app/views/sysinfo.cpp
         src/music/media.cpp
         src/app/views/custom_view.cpp
+        src/app/views/panel.cpp
+        src/app/views/slider.cpp
         src/app/views/control_center.cpp
         src/app/views/control_center.hpp
         src/app/views/cc_wifi.cpp
@@ -156,6 +158,11 @@ angland_add_executable(${ANGLAND_EXE_GLES} angland_gpu_gles)
 if(ANGLAND_BUILD_VULKAN)
     angland_add_executable(${ANGLAND_EXE_VULKAN} angland_gpu_vulkan)
 endif()
+
+enable_testing()
+add_executable(month_test tests/month_test.cpp)
+target_include_directories(month_test PRIVATE src/)
+add_test(NAME month COMMAND month_test)
 
 install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(ANGLAND_BUILD_VULKAN)
