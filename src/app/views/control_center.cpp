@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "slider.hpp"
 #include "widgets.hpp"
 #include "app/API.hpp"
 #include "app/island.hpp"
@@ -17,9 +18,6 @@
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/wifi/wifi.hpp"
-#include "graphics/image.hpp"
-#include "graphics/renderer.hpp"
-#include "scene/animation.hpp"
 #include "utils/memory.hpp"
 
 using namespace std;
@@ -28,40 +26,24 @@ using Object::Handle;
 
 namespace {
 
-constexpr float k_padding{16.f};
-constexpr float k_gap{10.f};
-constexpr float k_icon{28.f};
-constexpr Color k_dim{1.f, 1.f, 1.f, .6f};
+// Everything is a circle or a capsule on one line of buttons, one of links and one per slider.
+constexpr float k_glyph{22.f};
+constexpr float k_gear{18.f};
+constexpr float k_date_padding{16.f};
 
-constexpr float k_card_radius{22.f};
-constexpr Color k_card{1.f, 1.f, 1.f, .1f};
+constexpr float k_link_padding{Panel::k_gap_small};
+constexpr float k_link_end{16.f};
+constexpr float k_link_height{Panel::k_button + 2.f * k_link_padding};
+constexpr float k_link_width{(Panel::k_content - Panel::k_gap) / 2.f};
+constexpr float k_link_text{
+	k_link_width - k_link_padding - Panel::k_button - 2.f * Panel::k_gap_small - Panel::k_chevron - k_link_end};
 
-constexpr float k_switch_padding{12.f};
-constexpr float k_switch_size{36.f};
-constexpr float k_switch_icon{22.f};
-constexpr float k_chevron{14.f};
-
-constexpr float k_grid_width{ControlCenter::k_width - 2.f * k_padding - k_gap};
-constexpr float k_cell_weight{3.f};
-constexpr float k_toggle_weight{2.f};
-constexpr float k_switch_text_inset{2.f * k_switch_padding + k_switch_size + 10.f};
-constexpr float k_cell_text_max{
-	k_grid_width * k_cell_weight / (k_cell_weight + k_toggle_weight) - k_switch_text_inset - k_chevron - 8.f,};
-constexpr float k_toggle_text_max{
-	k_grid_width * k_toggle_weight / (k_cell_weight + k_toggle_weight) - k_switch_text_inset,};
-constexpr Color k_switch_on{.04f, .5f, 1.f, 1.f};
-constexpr Color k_switch_off{1.f, 1.f, 1.f, .16f};
-
-constexpr float k_full_height{338.f};
-constexpr float k_slider_card_height{66.f};
-constexpr float k_slider_height{22.f};
-constexpr float k_slider_width{ControlCenter::k_width - 2.f * k_padding - 2.f * k_switch_padding};
-constexpr float k_slider_travel{k_slider_width - k_slider_height};
-constexpr float k_slider_icon{20.f};
-constexpr float k_scroll_range{300.f}; // scroll distance that covers the whole slider
+constexpr float k_slider_height{Panel::k_button};
 constexpr float k_min_brightness{.01f};
-constexpr Color k_slider_fill{.82f, .82f, .82f, 1.f};
-constexpr Color k_slider_glyph{.3f, .3f, .3f, 1.f};
+
+constexpr float k_battery_ring{3.f};
+constexpr float k_bolt{10.f};
+constexpr int   k_battery_low{20};
 
 constexpr int  k_frames{30};
 constexpr auto k_frame_time{16667us};
@@ -77,7 +59,7 @@ enum class Id : uint8_t {
 constexpr size_t k_switch_count{4};
 
 struct Switch {
-	Handle      bg{}, icon{}, minor{};
+	Handle      bg{}, icon{}, label{};
 	string_view glyph;
 	bool        is_on{};
 	bool        is_glyph_on{}; // what the glyph shows; a muted bell is the slashed one
@@ -99,45 +81,33 @@ enum class Glyph : uint8_t {
 	Muted,
 };
 
-struct Slider {
-	Handle          track{}, fill{}, knob{}, icon{}, value{};
-	float           level{};
-	float           grab{}; // pointer offset from the knob's center
-	optional<int>   percent{};
-	optional<Glyph> glyph{};
-	bool            is_dragging{};
-};
-
 struct Nodes {
 	Handle content_{};
 	Handle header_{};
 	Handle time_{},         date_{};
-	Handle battery_icon_{}, battery_num_{};
+	Handle battery_ring_{}, battery_bolt_{}, battery_num_{};
 
 	array<Switch, k_switch_count> switches_{};
-	array<Slider, k_slider_count> sliders_{};
 };
 
-ControlCenter::Fonts        fonts{};
-Object::Context*            context{};
-Handle                      root{};
-Nodes                       n{};
-string                      last_time{}, last_date{}, last_battery{}, last_ssid{}, last_bt{};
-optional<bool>              shown_plugged{};
-optional<Wifi::Status>      shown_wifi{};
-optional<Bluetooth::Status> shown_bt{};
-Timer::EventHandle          next_tick{}, frame_timer{}, settle_timer{};
-
-void (*on_wifi_clicked)(){};
-
-void (*on_bt_clicked)(){};
+ControlCenter::Fonts                   fonts{};
+ControlCenter::Callbacks               callbacks{};
+Object::Context*                       context{};
+Handle                                 root{};
+Nodes                                  n{};
+array<Slider, k_slider_count>          sliders{};
+array<optional<Glyph>, k_slider_count> shown_glyphs{};
+string                                 last_time{}, last_date{}, last_battery{}, last_ssid{}, last_bt{};
+optional<Wifi::Status>                 shown_wifi{};
+optional<Bluetooth::Status>            shown_bt{};
+Timer::EventHandle                     next_tick{}, frame_timer{}, settle_timer{};
 
 Switch& get(Id id) {
 	return n.switches_[to_underlying(id)];
 }
 
 Slider& get(SliderId id) {
-	return n.sliders_[to_underlying(id)];
+	return sliders[to_underlying(id)];
 }
 
 string format_date() {
@@ -154,44 +124,8 @@ void set_cached(Handle h, string& cache, string s) {
 
 using Utils::release;
 
-Handle make_box(Handle parent, const Object::LayoutData& layout) {
-	const Handle h{context->create_group(parent)};
-	context->set_layout(h, layout);
-	context->set_size_mode(h, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	context->set_size_mode(h, Object::Axis::Vertical, Object::SizeMode::Fit);
-	return h;
-}
-
-Handle make_card(Handle parent, const Object::LayoutData& layout) {
-	const Handle h{context->create_rect(parent, Object::RectDesc{.color_ = k_card, .radius_ = k_card_radius})};
-	context->set_layout(h, layout);
-	context->set_size_mode(h, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	context->set_size_mode(h, Object::Axis::Vertical, Object::SizeMode::Grow);
-	// The page grows open around its content, so text would spill past the card meanwhile.
-	context->set_clip(h, true);
-	return h;
-}
-
-bool upload(Handle image, string_view file, int frames, float size) {
-	const float scale{Renderer::get_text_scale()};
-	const int   side{max(1, static_cast<int>(lround(size * scale)))};
-	const auto  path{format("{}/{}.png", ANGLAND_RESOURCE_DIR, file)};
-	const auto  px{Image::load_strip(path.c_str(), frames, side)};
-	if(!px)
-		return false;
-	context->image(image).set_pixels(px->width_, px->height_, px->format_, px->data_, scale);
-	return true;
-}
-
 bool load_glyph(const Switch& s, string_view state, int frames) {
-	return upload(s.icon, format("glyph-icons/{}_{}", s.glyph, state), frames, k_switch_icon);
-}
-
-Handle make_icon(Handle parent, float size) {
-	const Handle h{context->create_image(parent, Object::ImageDesc{.frame_ = {.width_ = size, .height_ = size}})};
-	context->set_size_mode(h, Object::Axis::Horizontal, Object::SizeMode::Fixed);
-	context->set_size_mode(h, Object::Axis::Vertical, Object::SizeMode::Fixed);
-	return h;
+	return Panel::upload(*context, s.icon, format("glyph-icons/{}_{}", s.glyph, state), k_glyph, frames);
 }
 
 void rest_glyph(Switch& s) {
@@ -243,7 +177,7 @@ void play_glyph(Switch& s, bool is_glyph_on) {
 void set_switch(Id id, bool is_on, bool should_animate) {
 	Switch& s{get(id)};
 	s.is_on = is_on;
-	context->rect(s.bg).set_color(is_on ? k_switch_on : k_switch_off);
+	Panel::set_on(*context, s.bg, is_on, should_animate);
 	const bool is_glyph_on{id == Id::Mute ? !is_on : is_on};
 	if(should_animate) {
 		play_glyph(s, is_glyph_on);
@@ -253,9 +187,13 @@ void set_switch(Id id, bool is_on, bool should_animate) {
 	}
 }
 
-void set_toggle(Id id, bool is_on, bool should_animate) {
-	set_switch(id, is_on, should_animate);
-	context->text(get(id).minor).set_text(is_on ? "On" : "Off");
+void set_label(Id id, string& cache, string_view text, bool is_connected) {
+	const Handle label{get(id).label};
+	context->text(label).set_color(is_connected ? Color::k_white : Panel::k_secondary);
+	if(text == cache)
+		return;
+	cache = text;
+	context->text(label).set_text(Widgets::elide(text, fonts.label_font, k_link_text));
 }
 
 void update_wifi(bool should_animate) {
@@ -273,17 +211,14 @@ void update_wifi(bool should_animate) {
 			text = "Off";
 			break;
 		case Wifi::Status::Disconnected:
-			text = "Not Connected";
+			text = "On";
 			break;
 		case Wifi::Status::Connecting:
 		case Wifi::Status::Connected:
 			text = st.ssid;
 			break;
 	}
-	if(text != last_ssid) {
-		last_ssid = text;
-		context->text(get(Id::Wifi).minor).set_text(Widgets::elide(text, fonts.caption_font, k_cell_text_max));
-	}
+	set_label(Id::Wifi, last_ssid, text, st.status == Wifi::Status::Connected);
 }
 
 void on_wifi(Wifi::Update u) {
@@ -300,6 +235,7 @@ void update_bt(bool should_animate) {
 		set_switch(Id::Bluetooth, st.status == Bluetooth::Status::On, should_animate);
 	}
 	string_view text{};
+	bool        is_connected{};
 	switch(st.status) {
 		case Bluetooth::Status::Unavailable:
 			text = "Unavailable";
@@ -309,14 +245,12 @@ void update_bt(bool should_animate) {
 			break;
 		case Bluetooth::Status::On: {
 			const span<const Bluetooth::Device> devices{Bluetooth::get_devices()};
-			text = !devices.empty() && devices.front().is_connected ? devices.front().name : "Not Connected";
+			is_connected = !devices.empty() && devices.front().is_connected;
+			text         = is_connected ? string_view{devices.front().name} : "On";
 			break;
 		}
 	}
-	if(text != last_bt) {
-		last_bt = text;
-		context->text(get(Id::Bluetooth).minor).set_text(Widgets::elide(text, fonts.caption_font, k_cell_text_max));
-	}
+	set_label(Id::Bluetooth, last_bt, text, is_connected);
 }
 
 void on_bt(Bluetooth::Update u) {
@@ -341,118 +275,86 @@ void on_switch_click(const Object::Event& e) {
 			return;
 		case Id::Mute:
 		case Id::Night:
-			set_toggle(id, !s.is_on, true);
+			set_switch(id, !s.is_on, true);
 			break;
 	}
 	Island::request_redraw(true);
 }
 
-void on_row_click(const Object::Event& e) {
-	const auto cb{static_cast<Id>(e.tag_) == Id::Wifi ? on_wifi_clicked : on_bt_clicked};
+void on_link_click(const Object::Event& e) {
+	const auto cb{static_cast<Id>(e.tag_) == Id::Wifi ? callbacks.on_wifi_clicked : callbacks.on_bt_clicked};
 	if(cb)
 		cb();
 }
 
-void make_switch(Handle parent, Id id, string_view glyph, string_view title, float text_max) {
+void make_switch(Handle parent, Id id, string_view glyph) {
 	Switch& s{get(id)};
 	s.glyph = glyph;
-
-	const Handle row{make_box(parent, {.spacing_ = 10.f, .align_ = Object::Alignment::Center})};
-
-	s.bg = context->create_rect(row,
-		Object::RectDesc{
-			.frame_  = {.width_ = k_switch_size, .height_ = k_switch_size},
-			.color_  = k_switch_off,
-			.radius_ = k_switch_size / 2.f,
-		});
-	context->set_layout(s.bg, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-	context->set_tag(s.bg, to_underlying(id));
-	context->on_click(s.bg, on_switch_click);
-
-	s.icon = make_icon(s.bg, k_switch_icon);
-
-	const Handle text{make_box(row, {.spacing_ = 2.f, .dir_ = Object::Direction::Column})};
-	context->text(Widgets::make_text(*context, text, fonts.label_font, Color::k_white))
-		.set_text(Widgets::elide(title, fonts.label_font, text_max));
-	s.minor = Widgets::make_text(*context, text, fonts.caption_font, k_dim);
+	s.bg    = Panel::make_button(*context,
+		parent,
+		{.width_ = Panel::k_button, .height_ = Panel::k_button},
+		Panel::k_button / 2.f,
+		Panel::Style::Filled,
+		on_switch_click,
+		to_underlying(id));
+	s.icon = Panel::make_image(*context, s.bg, k_glyph);
 }
 
-void make_cell(Handle card, Id id, string_view glyph, string_view title) {
-	const Handle row{make_box(card, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween})};
-	context->set_size_mode(row, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	context->set_tag(row, to_underlying(id));
-	context->on_click(row, on_row_click);
-	make_switch(row, id, glyph, title, k_cell_text_max);
-	const Handle chevron{make_icon(row, k_chevron)};
-	context->image(chevron).set_tint(k_dim);
-	upload(chevron, "glyph-icons/chevron", 1, k_chevron);
-}
+// The circle switches the radio; the rest of the capsule names the connection and opens its page.
+void make_link(Handle parent, Id id, string_view glyph) {
+	const Handle link{Panel::make_button(*context,
+		parent,
+		{.width_ = k_link_width, .height_ = k_link_height},
+		k_link_height / 2.f,
+		Panel::Style::Filled,
+		on_link_click,
+		to_underlying(id))};
+	context->set_layout(link,
+		{.padding_ = {.left_ = k_link_padding, .right_ = k_link_end},
+		 .spacing_ = Panel::k_gap_small,
+		 .align_   = Object::Alignment::Center});
+	make_switch(link, id, glyph);
 
-void make_toggle(Handle parent, Id id, string_view glyph, string_view title) {
-	const Handle card{make_card(parent,
-		{.padding_ = Object::Insets::xy(k_switch_padding, 0.f), .align_ = Object::Alignment::Center}),};
-	make_switch(card, id, glyph, title, k_toggle_text_max);
-	set_toggle(id, false, false);
-}
-
-int to_percent(float level) {
-	return static_cast<int>(lround(level * 100.f));
+	const Handle text{Panel::make_box(*context, link, {})};
+	context->set_size_mode(text, Object::Axis::Horizontal, Object::SizeMode::Grow);
+	get(id).label = Widgets::make_text(*context, text, fonts.label_font, Panel::k_secondary);
+	Panel::make_icon(*context, link, "chevron", Panel::k_chevron, Panel::k_tertiary);
 }
 
 Glyph glyph_of(SliderId id, float level, bool is_muted) {
-	if(id == SliderId::Sound && (is_muted || to_percent(level) == 0))
+	if(id == SliderId::Sound && (is_muted || lround(level * 100.f) == 0))
 		return Glyph::Muted;
 	return static_cast<Glyph>(clamp(static_cast<int>(ceil(level * 4.f - 1e-3f)), 1, 4) - 1);
 }
 
 void show_glyph(SliderId id, Glyph glyph) {
-	Slider& s{get(id)};
-	if(s.glyph == glyph)
+	// The drawings sit below the middle of their 64px cells.
+	constexpr float k_volume_center{35.5f / 64.f};
+	constexpr float k_brightness_center{38.f / 64.f};
+	if(auto& shown{shown_glyphs[to_underlying(id)]}; exchange(shown, glyph) == glyph)
 		return;
-	s.glyph = glyph;
-	if(glyph == Glyph::Muted) {
-		constexpr float k_last{static_cast<float>(k_frames - 1) / k_frames};
-		if(upload(s.icon, "volume-icons/mute/volume-mute", k_frames, k_slider_icon))
-			context->image(s.icon).set_uv({.u0_ = k_last, .v0_ = 0.f, .u1_ = 1.f, .v1_ = 1.f});
-		return;
-	}
-	const string_view name{id == SliderId::Sound ? "volume" : "brightness"};
-	const int         step{(to_underlying(glyph) + 1) * 25};
-	if(upload(s.icon, format("{0}-icons/static/{0}-{1}", name, step), 1, k_slider_icon))
-		context->image(s.icon).set_uv({});
-}
-
-void slide_to(Handle h, Prop p, float value, bool should_animate) {
-	if(should_animate) {
-		context->animate(
-			Object::TAnimDesc{.h_ = h, .to_ = value, .t_ = Timings::k_quick, .delay_ = 0.f, .p_ = p, .on_done_ = {}});
-		return;
-	}
-	context->cancel_animation(h, p);
-	context->set_prop(h, p, value);
-}
-
-void show_level(SliderId id, float level, bool is_muted, bool should_animate) {
-	Slider& s{get(id)};
-	s.level = clamp(level, 0.f, 1.f);
-	const float x{s.level * k_slider_travel};
-	slide_to(s.knob, Prop::X, x, should_animate);
-	slide_to(s.fill, Prop::W, x + k_slider_height, should_animate);
-	show_glyph(id, glyph_of(id, level, is_muted));
-	if(const int percent{to_percent(level)}; s.percent != percent) {
-		s.percent = percent;
-		context->text(s.value).set_text(format("{}%", percent));
-	}
+	const int step{(to_underlying(glyph) + 1) * 25};
+	if(glyph == Glyph::Muted)
+		get(id).set_glyph("volume-icons/mute/volume-mute", k_frames, k_volume_center);
+	else if(id == SliderId::Sound)
+		get(id).set_glyph(format("volume-icons/static/volume-{}", step), 1, k_volume_center);
+	else
+		get(id).set_glyph(format("brightness-icons/static/brightness-{}", step), 1, k_brightness_center);
 }
 
 void sync_slider(SliderId id, bool should_animate) {
-	if(!get(id).knob || get(id).is_dragging || Timer::is_pending(settle_timer))
+	Slider& s{get(id)};
+	if(!s.is_started() || s.is_held() || Timer::is_pending(settle_timer))
 		return;
 	if(id == SliderId::Sound) {
-		if(const auto v{SysInfo::get_volume()})
-			show_level(id, v->level_, v->is_muted_, should_animate);
+		const auto v{SysInfo::get_volume()};
+		s.set_enabled(v.has_value());
+		s.set_level(v ? v->level_ : 0.f, should_animate);
+		s.set_dimmed(v && v->is_muted_);
+		show_glyph(id, glyph_of(id, v ? v->level_ : 0.f, v && v->is_muted_));
 	} else if(const auto b{SysInfo::get_brightness()}) {
-		show_level(id, *b, false, should_animate);
+		s.set_level(*b, should_animate);
+		show_glyph(id, glyph_of(id, *b, false));
 	}
 }
 
@@ -463,66 +365,24 @@ void on_settled() {
 	Island::request_redraw(true);
 }
 
+// The system answers a moment later, with values the user has already moved on from.
 void restart_settle() {
 	Api::cancel_event(settle_timer);
 	settle_timer = Api::push_event(k_settle_time, on_settled, 0.f);
 }
 
-void change_level(SliderId id, float level, bool should_animate) {
-	const bool is_sound{id == SliderId::Sound};
-	if(is_sound ? !SysInfo::get_volume() : !SysInfo::get_brightness())
-		return;
-	const auto before{get(id).percent};
-	level = clamp(level, is_sound ? 0.f : k_min_brightness, 1.f);
-	show_level(id, level, false, should_animate);
-	Island::request_redraw(true);
-	const int percent{to_percent(level)};
-	if(before == percent)
-		return;
-	const float rounded{static_cast<float>(percent) / 100.f};
-	if(is_sound)
-		SysInfo::set_volume(rounded);
-	else
-		SysInfo::set_brightness(rounded);
-}
-
-void on_slider(const Object::Event& e) {
-	const auto  id{static_cast<SliderId>(e.tag_)};
-	Slider&     s{get(id)};
-	const float at{e.x_ - context->get_absolute_frame(s.track).x_ - k_slider_height * .5f};
-	switch(e.type_) {
-		case Object::EventType::Press:
-			if(e.button_ != Object::Button::Left)
-				return;
-			s.is_dragging = true;
-			s.grab        = at - s.level * k_slider_travel;
-			if(abs(s.grab) <= k_slider_height * .5f)
-				return;
-			s.grab = 0.f;
-			change_level(id, at / k_slider_travel, true);
-			return;
-		case Object::EventType::DragStart:
-		case Object::EventType::Drag:
-			if(s.is_dragging)
-				change_level(id, (at - s.grab) / k_slider_travel, false);
-			return;
-		case Object::EventType::Release:
-		case Object::EventType::DragEnd:
-		case Object::EventType::HoverLeave: // all a cancelled press leaves behind
-			if(exchange(s.is_dragging, false))
-				restart_settle();
-			return;
-		default:
-			return;
-	}
-}
-
-void on_slider_scroll(const Object::Event& e) {
-	const auto id{static_cast<SliderId>(e.tag_)};
-	if(get(id).is_dragging)
-		return;
+void on_volume(float level) {
+	SysInfo::set_volume(level); // above zero it also unmutes
+	if(level > 0.f)
+		get(SliderId::Sound).set_dimmed(false);
+	show_glyph(SliderId::Sound, glyph_of(SliderId::Sound, level, false));
 	restart_settle();
-	change_level(id, get(id).level - e.dy_ / k_scroll_range, false);
+}
+
+void on_brightness(float level) {
+	SysInfo::set_brightness(level);
+	show_glyph(SliderId::Display, glyph_of(SliderId::Display, level, false));
+	restart_settle();
 }
 
 void on_sysinfo(SysInfo::Update u) {
@@ -535,60 +395,20 @@ void on_sysinfo(SysInfo::Update u) {
 	Island::request_redraw(true);
 }
 
-void make_slider(Handle parent, SliderId id, string_view title) {
-	Slider&      s{get(id)};
-	const Handle card{make_card(parent,
-		{.padding_ = Object::Insets::xy(k_switch_padding, 10.f),
-		 .dir_     = Object::Direction::Column,
-		 .justify_ = Object::Justify::SpaceBetween,}),};
-	context->set_size_mode(card, Object::Axis::Vertical, Object::SizeMode::Fixed);
-	context->set_size(card, 0.f, k_slider_card_height);
-	// Clickable so that a near miss does not reach the island and close the page.
-	context->set_clickable(card, true);
-	context->set_tag(card, to_underlying(id));
-	context->on(card, Object::EventType::Scroll, on_slider_scroll);
-
-	const Handle header{
-		make_box(card, {.align_ = Object::Alignment::Baseline, .justify_ = Object::Justify::SpaceBetween}),};
-	context->set_size_mode(header, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	context->text(Widgets::make_text(*context, header, fonts.label_font, Color::k_white)).set_text(title);
-	s.value = Widgets::make_text(*context, header, fonts.minor_font, k_dim);
-
-	constexpr float k_radius{k_slider_height * .5f};
-	const Frame     frame{.x_ = 0.f, .y_ = 0.f, .width_ = k_slider_width, .height_ = k_slider_height};
-	const Frame     square{.x_ = 0.f, .y_ = 0.f, .width_ = k_slider_height, .height_ = k_slider_height};
-	s.track = context->create_rect(card, Object::RectDesc{.frame_ = frame, .color_ = k_switch_off, .radius_ = k_radius});
-	context->set_tag(s.track, to_underlying(id));
-	context->on(s.track,
-		Object::EventType::Press | Object::EventType::Release | Object::EventType::DragStart | Object::EventType::Drag |
-			Object::EventType::DragEnd | Object::EventType::HoverLeave,
-		on_slider);
-	s.fill = context->create_rect(s.track,
-		Object::RectDesc{.frame_ = square, .color_ = k_slider_fill, .radius_ = k_radius});
-	s.knob = context->create_rect(s.track,
-		Object::RectDesc{.frame_ = square, .color_ = Color::k_white, .radius_ = k_radius});
-	s.icon = make_icon(s.track, k_slider_icon);
-	// The drawings sit below the middle of their 64px cells.
-	const float art_center{id == SliderId::Sound ? 35.5f / 64.f : 38.f / 64.f};
-	context->set_pos(s.icon, 3.f, k_slider_height * .5f - k_slider_icon * art_center);
-	context->image(s.icon).set_tint(k_slider_glyph);
-	sync_slider(id, false);
-}
-
 void update_header() {
 	set_cached(n.time_, last_time, Widgets::format_time());
 	set_cached(n.date_, last_date, format_date());
 	const auto p{SysInfo::get_power()};
-	if(!p || !p->battery_)
+	const bool has_battery{p && p->battery_};
+	context->set_visible(n.battery_ring_, has_battery);
+	if(!has_battery)
 		return;
-	set_cached(n.battery_num_, last_battery, format("{}%", *p->battery_));
-	if(shown_plugged == p->is_plugged_)
-		return;
-	shown_plugged = p->is_plugged_;
-	context->image(n.battery_icon_)
-		.set_image(p->is_plugged_
-			? ANGLAND_RESOURCE_DIR "/charging-icons/static/battery-charging.png"
-			: ANGLAND_RESOURCE_DIR "/charging-icons/static/battery.png");
+	const int percent{*p->battery_};
+	set_cached(n.battery_num_, last_battery, format("{}", percent));
+	context->set_visible(n.battery_bolt_, p->is_plugged_);
+	context->ring(n.battery_ring_)
+		.set_progress(static_cast<float>(percent) / 100.f)
+		.set_color(p->is_plugged_ ? Panel::k_green : percent <= k_battery_low ? Panel::k_red : Color::k_white);
 }
 
 void on_tick() {
@@ -601,65 +421,82 @@ void on_tick() {
 }
 
 void build_header() {
-	n.header_ = make_box(n.content_,
-	{.dir_     = Object::Direction::Row, .align_ = Object::Alignment::Center,
-	 .justify_ = Object::Justify::SpaceBetween,});
+	n.header_ = Panel::make_box(*context, n.content_, {.justify_ = Object::Justify::SpaceBetween});
 	context->set_size_mode(n.header_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 
-	const Handle left{make_box(n.header_, {.spacing_ = 6.f, .align_ = Object::Alignment::Baseline})};
-	n.time_ = Widgets::make_text(*context, left, fonts.major_font, Color::k_white);
-	n.date_ = Widgets::make_text(*context, left, fonts.minor_font, k_dim);
+	const Handle date{Panel::make_button(*context,
+		n.header_,
+		{.height_ = Panel::k_button},
+		Panel::k_button / 2.f,
+		Panel::Style::Filled,
+		[](const Object::Event&) { callbacks.on_date_clicked(); })};
+	context->set_layout(date,
+		{.padding_ = Object::Insets::xy(k_date_padding, 0.f),
+		 .dir_     = Object::Direction::Column,
+		 .justify_ = Object::Justify::Center});
+	context->set_size_mode(date, Object::Axis::Horizontal, Object::SizeMode::Fit);
+	n.time_ = Widgets::make_text(*context, date, fonts.major_font, Color::k_white);
+	n.date_ = Widgets::make_text(*context, date, fonts.caption_font, Panel::k_secondary);
 
-	const Handle right{
-		make_box(n.header_, {.spacing_ = 2.f, .align_ = Object::Alignment::Center, .justify_ = Object::Justify::End}),};
-	n.battery_num_  = Widgets::make_text(*context, right, fonts.major_font, Color::k_white);
-	n.battery_icon_ = context->create_image(right,
-		Object::ImageDesc{.frame_ = {.x_ = 0.f, .y_ = 0.f, .width_ = k_icon, .height_ = k_icon}});
-	context->set_size_mode(n.battery_icon_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
-	context->set_size_mode(n.battery_icon_, Object::Axis::Vertical, Object::SizeMode::Fixed);
+	const Handle right{Panel::make_box(*context, n.header_, {.spacing_ = Panel::k_gap_small})};
+	n.battery_ring_ = context->create_ring(right,
+		{.frame_     = {.width_ = Panel::k_button, .height_ = Panel::k_button},
+		 .track_     = Panel::k_fill_hover,
+		 .thickness_ = k_battery_ring});
+	context->set_layout(n.battery_ring_,
+		{.dir_     = Object::Direction::Column,
+		 .align_   = Object::Alignment::Center,
+		 .justify_ = Object::Justify::Center});
+	n.battery_bolt_ = Panel::make_icon(*context, n.battery_ring_, "bolt", k_bolt, Panel::k_green);
+	n.battery_num_  = Widgets::make_text(*context, n.battery_ring_, fonts.caption_font, Color::k_white);
+
+	make_switch(right, Id::Mute, "bell");
+	make_switch(right, Id::Night, "moon");
+	set_switch(Id::Mute, false, false);
+	set_switch(Id::Night, false, false);
+	Panel::make_round_button(*context, right, "gear", k_gear, [](const Object::Event&) { callbacks.on_settings_clicked(); });
 }
 
-void build_switches() {
-	const Handle grid{make_box(n.content_, {.spacing_ = k_gap})};
-	context->set_size_mode(grid, Object::Axis::Horizontal, Object::SizeMode::Grow);
-
-	const Handle card{make_card(grid,
-		{.padding_ = Object::Insets::all(k_switch_padding), .spacing_ = 16.f, .dir_ = Object::Direction::Column}),};
-	context->set_size_mode(card, Object::Axis::Vertical, Object::SizeMode::Fit);
-	context->set_grow(card, Object::Axis::Horizontal, {.weight_ = k_cell_weight});
-	make_cell(card, Id::Wifi, "wifi", "Wi-Fi");
-	make_cell(card, Id::Bluetooth, "bt", "Bluetooth");
+void build_links() {
+	const Handle row{Panel::make_box(*context, n.content_, {.spacing_ = Panel::k_gap})};
+	make_link(row, Id::Wifi, "wifi");
+	make_link(row, Id::Bluetooth, "bt");
 	update_wifi(false);
 	update_bt(false);
-
-	const Handle toggles{make_box(grid, {.spacing_ = k_gap, .dir_ = Object::Direction::Column})};
-	context->set_size_mode(toggles, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	context->set_size_mode(toggles, Object::Axis::Vertical, Object::SizeMode::Grow);
-	context->set_grow(toggles, Object::Axis::Horizontal, {.weight_ = k_toggle_weight});
-	make_toggle(toggles, Id::Mute, "bell", "Silent");
-	make_toggle(toggles, Id::Night, "moon", "Night Mode");
 }
 
 void build_sliders() {
-	const Handle column{make_box(n.content_, {.spacing_ = k_gap, .dir_ = Object::Direction::Column})};
-	context->set_size_mode(column, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	if(SysInfo::get_brightness())
-		make_slider(column, SliderId::Display, "Display");
-	make_slider(column, SliderId::Sound, "Sound");
+	const Handle column{
+		Panel::make_box(*context, n.content_, {.spacing_ = Panel::k_gap, .dir_ = Object::Direction::Column})};
+	// Clickable so that a near miss between the bars does not reach the island and close the page.
+	context->set_clickable(column, true);
+	const Slider::Desc desc{.width_ = Panel::k_content, .height_ = k_slider_height, .on_release_ = restart_settle};
+	if(SysInfo::get_brightness()) {
+		Slider::Desc display{desc};
+		display.min_       = k_min_brightness;
+		display.on_change_ = on_brightness;
+		get(SliderId::Display).start(*context, column, display);
+		sync_slider(SliderId::Display, false);
+	}
+	Slider::Desc sound{desc};
+	sound.on_change_ = on_volume;
+	get(SliderId::Sound).start(*context, column, sound);
+	sync_slider(SliderId::Sound, false);
 }
 
 }
 
 float ControlCenter::get_height() {
-	return SysInfo::get_brightness() ? k_full_height : k_full_height - k_slider_card_height - k_gap;
+	const float sliders{SysInfo::get_brightness() ? 2.f : 1.f};
+	return 2.f * Panel::k_padding + Panel::k_button + Panel::k_gap + k_link_height +
+		sliders * (Panel::k_gap + k_slider_height);
 }
 
-void ControlCenter::start(Object::Context& ctx, Handle page, Fonts arg_fonts, Callbacks callbacks) {
-	context         = &ctx;
-	root            = page;
-	fonts           = arg_fonts;
-	on_wifi_clicked = callbacks.on_wifi_clicked;
-	on_bt_clicked   = callbacks.on_bt_clicked;
+void ControlCenter::start(Object::Context& ctx, Handle page, Fonts arg_fonts, Callbacks arg_callbacks) {
+	context   = &ctx;
+	root      = page;
+	fonts     = arg_fonts;
+	callbacks = arg_callbacks;
 
 	Wifi::start();
 	Wifi::set_listener(on_wifi);
@@ -669,14 +506,16 @@ void ControlCenter::start(Object::Context& ctx, Handle page, Fonts arg_fonts, Ca
 
 	n.content_ = ctx.create_group(page);
 	ctx.set_layout(page, {});
-	ctx.set_clip(page, true);
 	ctx.set_layout(n.content_,
-		{.padding_ = Object::Insets::all(k_padding), .spacing_ = 12.f, .dir_ = Object::Direction::Column});
+		{.padding_ = Object::Insets::all(Panel::k_padding),
+		 .spacing_ = Panel::k_gap,
+		 .dir_     = Object::Direction::Column,
+		 .align_   = Object::Alignment::Center});
 	ctx.set_size_mode(n.content_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	ctx.set_size_mode(n.content_, Object::Axis::Vertical, Object::SizeMode::Grow);
 
 	build_header();
-	build_switches();
+	build_links();
 	build_sliders();
 
 	on_tick();
@@ -699,14 +538,15 @@ void ControlCenter::stop() {
 	settle_timer = {};
 	context->destroy(n.content_);
 	context->clear_layout(root);
-	context->set_clip(root, false);
-	n = {};
+	for(Slider& s : sliders)
+		s.stop();
+	shown_glyphs = {};
+	n            = {};
 	release(last_time);
 	release(last_date);
 	release(last_battery);
 	release(last_ssid);
 	release(last_bt);
-	shown_plugged.reset();
 	shown_wifi.reset();
 	shown_bt.reset();
 }

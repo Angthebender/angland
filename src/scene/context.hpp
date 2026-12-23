@@ -55,6 +55,7 @@ struct SAnimDesc {
 	float         delay_{};
 	Prop          p_{};
 	AnimCallback  on_done_{};
+	float         velocity_{}; // added to the current velocity, per second
 };
 
 /// @brief Description of a timed animation.

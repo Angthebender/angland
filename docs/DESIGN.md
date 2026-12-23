@@ -27,7 +27,7 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
 | HUD | 248 x 38 | 19 | Volume, brightness, power |
 | Expanded | 372 x 84-160 | 36 | Player, notification, timer |
-| Panel | 372 x up to 420 | 36 | Control Center, Wi-Fi, Bluetooth, settings-like lists |
+| Panel | 372 x up to 420 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
 
 Apple lists 36.67 pt compact height and expanded sizes of 371-408 x 84-160 pt **[HIG]**. The Panel size is our addition:
 a desktop has a pointer and no separate Control Center.
@@ -44,6 +44,14 @@ inside it. When it leaves, the island returns to what it was showing.
 - Height follows content **[HIG]**. No empty space to keep a fixed size.
 - Click targets are at least 28 x 28, 36 preferred, even when the icon is smaller.
 - Primary actions in an expanded view: 3 at most.
+
+**Panels** are built from circles and capsules only; tokens and parts are in `src/app/views/panel.hpp`.
+- Round buttons are 40 px: with padding 16 their curve runs parallel to the panel's corner. 12 px between rows, 8 inside them.
+- **Control Center**, top to bottom: time and date in one capsule (opens the calendar), battery ring, Silent, Night Mode and
+  settings; Wi-Fi and Bluetooth capsules, whose circle switches the radio and whose rest opens its page; one bar per slider.
+- **Sliders** are 40 px capsules that fill from the left, with the glyph inside. No knob, title or number.
+- **Calendar:** 40 px rows, weekends in secondary white, today in a red circle. Months lie under each other, so the buttons
+  point up and down and scrolling moves the same way. The title goes back to today. The locale decides the first weekday.
 
 **Status signs** sit at the right end of the collapsed pill, 20 px round, 6 px apart: running timer (orange ring and time),
 microphone (orange in use, red and crossed out when muted), camera (green). They leave with what they show.
@@ -68,9 +76,10 @@ microphone (orange in use, red and crossed out when muted), camera (green). They
 | `green` | `#30D158` | Charging, connected, call |
 | `yellow` | `#FFD60A` | Caution, louder audio |
 | `orange` | `#FF9F0A` | Timer, mic in use, loud audio |
-| `red` | `#FF453A` | Destructive, recording, low battery, loudest audio |
+| `red` | `#FF453A` | Destructive, recording, low battery, loudest audio, today in the calendar |
 | `fill` | white 10 % | Cards and off switches |
-| `fill_hover` | white 16 % | Hover |
+| `fill_hover` | white 16 % | Hover, empty part of a slider |
+| `slider` | white 92 % | Filled part of a slider; 40 % while muted |
 
 Color carries meaning, so never use it alone: pair it with an icon, length or text.
 
@@ -141,12 +150,15 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
 | `swipe` | 0.38 s / 0.86 | 273, 28 | Page change after release |
 | `drop` | 0.55 s / 0.79 | 130, 18 | A hidden island coming back down |
 | `press` | 0.22 s / 0.86 | 816, 49 | Press to 0.97, hover to 1.03 |
+| `rubber` | 0.35 s / 0.61 | 322, 22 | A slider stretched past its end, let go |
 
 - Width, height and radius move together from the same spring, anchored at the top center.
 - **Content timing:** old content fades out in the first 90 ms (blur-free, scale to 0.96). New content fades in from 70 ms
   over 200 ms, scale 0.96 to 1. Shared elements travel instead of fading.
 - **Interruptible:** clicking mid-animation reverses it from the current position and speed.
 - Drags follow the pointer 1:1. On release use its velocity. Past the end, resist with a rubber band.
+- **Rubber band of a slider:** it gets longer by `d * 14 / (d + 14)`, with `d` = 0.55 x the distance past the end, and up to
+  3 px thinner. The other end stays put, the glyph keeps its shape, the value stays at its limit.
 - **First start:** a dot grows into the pill in place. **Hidden** (swipe up, or `angland hide`): it slides up behind the edge
   and the windows get its space. **Back:** it drops down as a dot and opens on the way.
 - Nothing lasts over 2 s **[HIG]**. HUD stays 1.25 s after the last change, notifications 5 s, paused while hovered.
