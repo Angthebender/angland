@@ -101,7 +101,7 @@ Column {
         save()
     }
 
-    function move(from, to) {
+    function moveItem(from, to) {
         if (to === from || to < 0 || to >= selected.count)
             return
         selected.move(from, to, 1)
@@ -159,7 +159,8 @@ Column {
     // `point` is in the overlay's coordinates.
     function updateDrag(point) {
         ghost.x = point.x - ghost.width / 2
-        ghost.y = point.y - ghost.height / 2
+        // Below the pointer, so it does not cover the insertion marker.
+        ghost.y = point.y + 12
         overIsland = contains(stage.pill, point)
         dropIndex = overIsland ? indexAt(point) : -1
     }
@@ -172,7 +173,7 @@ Column {
         const isRemoved = from >= 0 && contains(shelf, point)
         cancelDrag()
         if (isOver && from >= 0)
-            move(from, to)
+            moveItem(from, to)
         else if (isOver && !isSelected(itemId))
             insert(to, itemId)
         else if (isRemoved)
@@ -245,8 +246,8 @@ Column {
                         focusPolicy: Qt.TabFocus
                         Accessible.role: Accessible.ListItem
                         Accessible.name: editor.definition(slot.itemId)?.name ?? ""
-                        Keys.onLeftPressed: editor.move(slot.index, slot.index - 1)
-                        Keys.onRightPressed: editor.move(slot.index, slot.index + 1)
+                        Keys.onLeftPressed: editor.moveItem(slot.index, slot.index - 1)
+                        Keys.onRightPressed: editor.moveItem(slot.index, slot.index + 1)
                         Keys.onDeletePressed: removeAndFocusShelf()
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Backspace) {
@@ -430,7 +431,6 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             visible: reading.def?.bars !== undefined
             limit: ConfigStore.custom_workspaces
-            color: "#FFFFFF"
         }
     }
 
@@ -440,7 +440,6 @@ Column {
         id: workspaces
 
         property int limit: 5
-        property color color
         readonly property var def: editor.allDefinitions[editor.workspacesId]
         // The ones the island would show under the limit, centered on the active one.
         readonly property var shown: {
@@ -467,7 +466,7 @@ Column {
                     visible: !editor.hasWindowCounts
                     anchors.fill: parent
                     radius: 3
-                    color: workspaces.color
+                    color: "#FFFFFF"
                 }
 
                 Column {
@@ -482,7 +481,7 @@ Column {
                             width: 5
                             height: 4
                             radius: 1.5
-                            color: workspaces.color
+                            color: "#FFFFFF"
                         }
                     }
                 }
@@ -538,11 +537,13 @@ Column {
                 }
             }
 
-            Workspaces {
+            Glyph {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: token.def?.bars !== undefined
-                limit: 5
-                color: Theme.text
+                width: 18
+                height: 18
+                strokeWidth: 2.8
+                name: "workspaces"
             }
 
             TextLabel {

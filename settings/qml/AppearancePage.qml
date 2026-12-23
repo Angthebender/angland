@@ -7,8 +7,8 @@ SettingsPage {
     // `tint` is only part of a style where the style is about the color.
     readonly property var styles: [
         {label: "Black", value: "black", transparency: 0, blur: false, tint: "#000000", about: "Solid black"},
-        {label: "Regular", value: "regular", transparency: 45, blur: true, about: "Blurred and easy to read"},
-        {label: "Clear", value: "clear", transparency: 65, blur: true, about: "Shows more of what is behind"}
+        {label: "Regular", value: "regular", transparency: 45, blur: true, about: "Blur and a strong tint"},
+        {label: "Clear", value: "clear", transparency: 65, blur: true, about: "Blur and a light tint"}
     ]
     readonly property var style: styles.find(style => style.transparency === ConfigStore.transparency
         && style.blur === ConfigStore.blur && (style.tint ?? ConfigStore.tint) === ConfigStore.tint)
