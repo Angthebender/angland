@@ -290,6 +290,8 @@ void reload() {
 		plan({});
 	} else if(is_new) {
 		load(false);
+	} else if(!is_busy()) {
+		plan_next(); // the one that was loading may have gone, and the timer waits for its answer
 	}
 	tell();
 }
