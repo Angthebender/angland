@@ -50,6 +50,14 @@ void set_hidden(bool is_hidden) {
 	island.is_hidden_ = is_hidden;
 }
 
+void set_silent(bool is_silent) {
+	island.is_silent_ = is_silent;
+}
+
+bool is_silent() {
+	return island.is_silent_;
+}
+
 StateType get_state() {
 	return island.state_;
 }

@@ -1,5 +1,6 @@
 add_library(angland_sysinfo STATIC
         backlight.cpp
+        chime.cpp
         pipewire.cpp
         power.cpp
         spectrum.cpp
