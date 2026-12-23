@@ -40,12 +40,13 @@ Found: 2026-12-23, ui-engineer
 Where: `README.md`: it says Qt 6.5+ (now 6.7, for per-corner radii) and that the app bundles fonts under the OFL (Lora and its
 license are removed; the app uses the installed Inter). Not edited here because the file belongs to the lead.
 
-### M-041 · P2 · untested · dark and light with the real desktop portal
+### M-041 · P3 · untested · dark and light with qt6ct or another Qt theme set
 Found: 2026-12-23, ui-engineer, screenshots stayed light with a dark preference
 Cause: outside GNOME and KDE Qt reads the preference only through its `xdgdesktopportal` platform theme, which Hyprland does
-not select. `settings/main.cpp` now selects it unless `QT_QPA_PLATFORMTHEME` is set.
-Evidence so far: a mock portal in the rig, start in dark and live switches both ways. Not tried with the user's real portal,
-nor with qt6ct or a similar theme set.
+not select. `settings/main.cpp` now selects it unless `QT_QPA_PLATFORMTHEME` is set; then that theme decides.
+Evidence so far: in the rig with the real xdg-desktop-portal and its gtk backend, `gsettings set
+org.gnome.desktop.interface color-scheme` switched the open window both ways. Without a portal that has Settings it stays light.
+Qt logs a harmless "Could not register app ID" warning at start.
 
 ### M-040 · P2 · bug · config file is not written atomically
 Found: 2026-12-23, ui-engineer, reading `src/config/config.cpp`, `write()` and `init()`
