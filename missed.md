@@ -24,6 +24,40 @@ Evidence:
 
 ## Open
 
+### M-036 · P3 · design · normal music may sit at orange and red
+Found: 2026-12-23, ui-engineer, visualizer levels
+What happens: the ramp ends at -8 dBFS RMS. A -10.8 dBFS noise shows `#FF5237`. Modern masters are often about -14 to -9 dBFS, so
+most songs may never show blue or green. Not checked with real songs. Tune the range in DESIGN section 8 by ear.
+
+### M-035 · P3 · perf · lyrics page redraws at 30 fps in silence
+Found: 2026-12-23, ui-engineer, reading the code
+Where: `src/app/views/swipe_view.cpp`, `on_tick()`. `Widgets::set_bars` now returns false when the bars rest and
+`Spectrum::set_sound_listener` wakes a sleeping view; the player uses both, this page does not yet.
+
+### M-034 · P3 · gap · artwork, title and bars fade in when the player opens
+Found: 2026-12-23, ui-engineer
+What should happen: DESIGN sections 1 and 7, they travel from the lyrics page. Needs shared nodes across views in the state manager.
+Also skipped: the title scrolling once on open (it is elided).
+
+### M-033 · P3 · gap · `fill`, `fill_hover` and `press` have no shared token file
+Found: 2026-12-23, ui-engineer
+Where: `music_player.cpp`, `cc_wifi.cpp`, `cc_bt.cpp`, `sysinfo.cpp` each define their own copy.
+
+### M-032 · P3 · design · Spotify heart is dim for good without the extension
+Found: 2026-12-23, ui-engineer
+What happens: kept from the base: it shows for any Spotify track and works only after `angland-spotify-setup`. Hide it instead?
+
+### M-031 · P3 · gap · empty player is as tall as a full one
+Found: 2026-12-23, ui-engineer
+Where: `StateManager` reads the constant `MusicPlayerView::k_height`. "Not Playing" is centered in 148 px; DESIGN section 3 says
+height follows content.
+
+### M-030 · P1 · bug · dragging the progress bar ends at the first move
+Found: 2026-12-23, ui-engineer; the base at b270299 does it too
+Where: `src/app/API.cpp`, `sync_drag_padding()`: the surface grows, the compositor sends a leave, the drag is cancelled.
+Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s). With both paddings set to 0 in a test copy it got
+159.467 s, exactly the expected value. A fixed surface size should fix it; retest after that lands.
+
 ### M-022 · P3 · gap · 30 s battery poll when UPower is missing
 Found: 2026-12-23, performance judge
 Where: `src/backend/sysinfo/power.cpp:27`, `start_poll()`. Breaks the "no polling" rule. Inactive here because UPower runs.
