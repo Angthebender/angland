@@ -84,7 +84,11 @@ void on_pointer_button(Wayland::PointerButton button, bool is_pressed) {
 		case Wayland::PointerButton::Other:
 			return;
 	}
-	StateManager::get_context().pointer_button(b, is_pressed);
+	Object::Context& ctx{StateManager::get_context()};
+	ctx.pointer_button(b, is_pressed);
+	if(is_pressed && ctx.is_pressed())
+		Wayland::grab_input();
+	Island::request_redraw(true); // sets the input area for what is pressed now
 }
 
 void on_pointer_scroll(float dy) {
