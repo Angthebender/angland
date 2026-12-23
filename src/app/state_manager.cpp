@@ -9,12 +9,15 @@
 #include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
+#include "app/views/calendar_view.hpp"
 #include "app/views/cc_bt.hpp"
 #include "app/views/cc_wifi.hpp"
 #include "app/views/control_center.hpp"
 #include "app/views/music_player.hpp"
+#include "app/views/status_items.hpp"
 #include "app/views/swipe_view.hpp"
 #include "app/views/sysinfo.hpp"
+#include "app/views/timer_view.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/wayland.hpp"
 #include "config/config.hpp"
@@ -51,6 +54,10 @@ StateSize size_of(StateType t) {
 			return {.width_ = 440, .height_ = 452, .radius_ = 20};
 		case StateType::Bluetooth:
 			return {.width_ = 440, .height_ = 392, .radius_ = 20};
+		case StateType::Timer:
+			return {.width_ = to_px(TimerView::k_width), .height_ = to_px(TimerView::k_height), .radius_ = TimerView::k_radius};
+		case StateType::Calendar:
+			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
 	}
 	return {.width_ = Island::k_rest_width, .height_ = Island::k_rest_height, .radius_ = Island::k_rest_radius};
 }
@@ -94,6 +101,8 @@ bool is_expended(StateType type) {
 		case StateType::ControlCenter:
 		case StateType::Wifi:
 		case StateType::Bluetooth:
+		case StateType::Timer:
+		case StateType::Calendar:
 			return true;
 	}
 
@@ -235,6 +244,11 @@ void on_swipe_page(const StateType page) {
 	Island::request_redraw(true);
 }
 
+void on_status_resize() {
+	if(const StateType state{Island::get_state()}; !ctx.is_dragging() && !is_expended(state) && state != StateType::Osd)
+		resize(size_of(state), false);
+}
+
 // Dragging the pill up pushes it out of the screen; letting go early drops it back.
 void on_lift(const float dy, const bool is_released) {
 	if(!is_released) {
@@ -271,6 +285,7 @@ void init(const Resources& arg_resources) {
 
 			.color_  = config.color,
 			.radius_ = Island::k_rest_radius,
+			.light_  = Island::k_edge_light,
 		});
 
 	place_root();
@@ -286,6 +301,7 @@ void init(const Resources& arg_resources) {
 
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
 	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page, on_lift);
+	StatusItems::init(ctx, resources.label_, on_status_resize, [] { StateManager::switch_state(StateType::Timer); });
 	apply_zone();
 }
 
@@ -398,6 +414,12 @@ void refresh_zone() {
 void switch_state(const StateType state) {
 	start_view(state, 0.f);
 }
+
+void refresh_size() {
+	const StateType state{Island::get_state()};
+	resize(size_of(state), is_expended(state));
+	Island::request_redraw(true);
+}
 }
 
 namespace {
@@ -473,6 +495,19 @@ void start_view(const StateType state, const float delay) {
 				},
 				on_control_center_back);
 			break;
+
+		case StateType::Timer:
+			TimerView::start(ctx,
+				bg,
+				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
+			break;
+
+		case StateType::Calendar:
+			CalendarView::start(ctx,
+				bg,
+				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_},
+				on_control_center_back);
+			break;
 	}
 
 	ctx.set_clip(bg, true);
@@ -525,6 +560,12 @@ void stop() {
 			break;
 		case StateType::Bluetooth:
 			CcBT::stop();
+			break;
+		case StateType::Timer:
+			TimerView::stop();
+			break;
+		case StateType::Calendar:
+			CalendarView::stop();
 			break;
 
 		default:

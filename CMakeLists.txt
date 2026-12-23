@@ -86,6 +86,9 @@ set(SRC
         src/app/settings.cpp
         src/app/views/clock_view.cpp
         src/app/views/swipe_view.cpp
+        src/app/views/status_items.cpp
+        src/app/views/timer_view.cpp
+        src/app/views/calendar_view.cpp
         src/app/views/lyrics_view.cpp
         src/app/views/widgets.cpp
         src/app/views/text_field.cpp
@@ -162,4 +165,5 @@ endif()
 install(DIRECTORY resource/ DESTINATION ${CMAKE_INSTALL_DATADIR}/angland)
 install(FILES integrations/spicetify/angland.js DESTINATION ${CMAKE_INSTALL_DATADIR}/angland/spicetify)
 install(PROGRAMS scripts/spotify-setup.py DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME angland-spotify-setup)
-install(FILES angland.service DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)
+configure_file(angland.service.in angland.service @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/angland.service DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)

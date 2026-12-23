@@ -3,7 +3,7 @@
 One phase at a time. A phase ends only when its gate passes and the full judge panel approves (`docs/JUDGES.md`).
 Then stop, show the user what changed and wait for their go-ahead.
 
-**Current phase: 0**
+**Current phase: 1**, plus the timer, calendar, privacy and lighting items the director pulled forward on 2026-12-23
 
 | # | Phase | Gate |
 | --- | --- | --- |

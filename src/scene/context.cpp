@@ -134,7 +134,7 @@ Handle Context::create_group(Handle parent, const Frame& frame) {
 }
 
 Handle Context::create_rect(Handle parent, const RectDesc& d) {
-	const uint16_t data{rects_.acquire(RectData{d.color_, d.radius_})};
+	const uint16_t data{rects_.acquire(RectData{d.color_, d.radius_, d.light_})};
 	if(data == k_none)
 		return {};
 	return spawn(Kind::Rect, data, d.frame_, parent);

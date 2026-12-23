@@ -20,6 +20,7 @@ struct RectDesc {
 	Frame frame_{};
 	Color color_{};
 	float radius_{};
+	float light_{};
 };
 
 /// @brief Description of an image to create.

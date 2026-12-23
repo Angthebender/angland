@@ -16,7 +16,8 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 3. **Only speak when it matters.** Expand by itself only for things that need attention **[HIG]**.
 4. **Things stay in place.** Artwork, icon and bars move to their expanded position. They do not fade out and reappear **[HIG]**.
 5. **Leave immediately.** When an activity ends, it goes away **[HIG]**.
-6. **If in doubt, remove it.** No decorative borders, glows, gradients or labels that repeat an icon.
+6. **If in doubt, remove it.** No decoration except the edge light (section 6), and no labels that repeat an icon.
+7. **Ours.** No other island is a reference. When unsure, ask what Apple would ship on a MacBook.
 
 ## 2. Presentations
 | Name | Size (w x h) | Radius | Use |
@@ -43,6 +44,9 @@ inside it. When it leaves, the island returns to what it was showing.
 - Height follows content **[HIG]**. No empty space to keep a fixed size.
 - Click targets are at least 28 x 28, 36 preferred, even when the icon is smaller.
 - Primary actions in an expanded view: 3 at most.
+
+**Status signs** sit at the right end of the collapsed pill, 20 px round, 6 px apart: running timer (orange ring and time),
+microphone (orange in use, red and crossed out when muted), camera (green). They leave with what they show.
 
 ## 4. Type and icons
 | Role | Size | Weight |
@@ -120,9 +124,10 @@ With `L` = liquid / 100 and `B` = blur / 100:
 | `specular_strength` | `0.8 * L` |
 | `fresnel_strength` | `0.6 * L` |
 
-### Rim light (tiers B and C)
-Draw inside the existing rounded-rectangle shader; no extra pass. 1 px inner edge, white 28 % at the top fading to 6 % at
-the sides and 12 % at the bottom, multiplied by `L`. Plus a soft sheen in the top 40 %, 5 % at most.
+### Edge light
+The island is lit from the top left, like an app icon: a 1 px line and a soft 7 px glow, brightest in the top left corner,
+55 % of that in the bottom right one, nothing in the other two. Drawn in the rounded-rectangle shader; no extra pass.
+Strength is `Island::k_edge_light`.
 
 ### Readability floor
 White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure white window. Below that, show a small

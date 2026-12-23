@@ -182,6 +182,10 @@ rect_proj_uniform_t projection() {
 	return result;
 }
 
+// Logical pixels.
+constexpr float k_light_edge{1.f};
+constexpr float k_light_glow{7.f};
+
 template<typename T>
 T radius_uniform(const Frame frame, float radius) {
 	T result{};
@@ -481,7 +485,7 @@ Texture prepare_text(string_view text, FontHandle font, float scale, float sub_x
 	return texture;
 }
 
-void GpuRenderer::draw_rect(const Frame& frame, const Color& color, float radius, float opacity) {
+void GpuRenderer::draw_rect(const Frame& frame, const Color& color, float radius, float light, float opacity) {
 	auto rgba{color.get_rgba()};
 	rgba[3] *= opacity;
 
@@ -497,7 +501,10 @@ void GpuRenderer::draw_rect(const Frame& frame, const Color& color, float radius
 	sg_apply_pipeline(rectangle_pipeline);
 	sg_apply_bindings(&bindings);
 	const auto project{projection()};
-	const auto radius_data{radius_uniform<rect_radius_uniform_t>(frame, clamp_radius(radius, frame))};
+	auto       radius_data{radius_uniform<rect_radius_uniform_t>(frame, clamp_radius(radius, frame))};
+	radius_data.light      = light;
+	radius_data.light_edge = k_light_edge;
+	radius_data.light_glow = k_light_glow;
 	sg_apply_uniforms(UB_rect_proj_uniform, SG_RANGE(project));
 	sg_apply_uniforms(UB_rect_radius_uniform, SG_RANGE(radius_data));
 	apply_clip_uniform();

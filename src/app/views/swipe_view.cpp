@@ -11,6 +11,7 @@
 #include "app/views/clock_view.hpp"
 #include "app/views/custom_view.hpp"
 #include "app/views/lyrics_view.hpp"
+#include "app/views/status_items.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/timer.hpp"
 #include "music/media.hpp"
@@ -26,6 +27,7 @@ constexpr float k_height{Widgets::k_page_height};
 constexpr float k_radius{19.f};
 constexpr float k_clock_w{140.f};
 constexpr float k_hidden_gap{4.f};
+constexpr float k_clock_trim{28.f}; // margin the clock gives up once signs follow it
 
 constexpr float k_vertical_tolerance{24.f};
 constexpr float k_enter_threshold{0.56f};
@@ -59,6 +61,7 @@ struct Drag {
 
 struct Session {
 	Handle    bg_{};
+	Handle    room_{};
 	Nodes     n_{};
 	StateType page_{StateType::Clock};
 	float     progress_{}; // -1 custom, 0 clock, 1 lyrics
@@ -139,9 +142,15 @@ void place_pages(float p) {
 	context->set_opacity(n.custom_, pose.custom_alpha_);
 }
 
+// What the signs add to a page; the clock alone has wide margins that would leave a hole next to them.
+float signs_width(float clock_share) {
+	const float width{StatusItems::get_width()};
+	return width > 0.f ? width - k_clock_trim * clock_share : 0.f;
+}
+
 void follow_pointer() {
 	place_pages(s->progress_);
-	context->set_size(s->bg_, pose_of(s->progress_).width_, k_height);
+	context->set_size(s->bg_, pose_of(s->progress_).width_ + signs_width(1.f - abs(s->progress_)), k_height);
 }
 
 void animate_pages(float p) {
@@ -372,12 +381,18 @@ void build() {
 	Object::LayoutData centered{};
 	// Pinned to the top, so the page stays put while a panel collapses around it.
 	centered.align_   = Object::Alignment::Start;
-	centered.justify_ = Object::Justify::Center;
 	context->set_layout(bg, centered);
 	context->set_clip(bg, true);
 
-	// A zero-width anchor at the island's center. It has no layout, so page positions stick.
-	n.content_ = context->create_group(bg, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
+	// The page takes what the status signs leave.
+	s->room_ = context->create_group(bg, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
+	context->set_size_mode(s->room_, Object::Axis::Horizontal, Object::SizeMode::Grow);
+	centered.justify_ = Object::Justify::Center;
+	context->set_layout(s->room_, centered);
+	StatusItems::start(bg);
+
+	// A zero-width anchor at the page's center. It has no layout, so page positions stick.
+	n.content_ = context->create_group(s->room_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.clock_   = context->create_group(n.content_,
 		Frame{.x_ = -k_clock_w * .5f, .y_ = 0.f, .width_ = k_clock_w, .height_ = k_height});
 	n.lyrics_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
@@ -432,7 +447,8 @@ void stop() {
 	const Handle bg{s->bg_};
 	context->off(bg, Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd);
 	context->set_draggable(bg, false);
-	context->destroy(s->n_.content_);
+	context->destroy(s->room_);
+	StatusItems::stop();
 	context->clear_layout(bg);
 	context->set_clip(bg, false);
 
@@ -440,14 +456,12 @@ void stop() {
 }
 
 uint32_t get_width(StateType state) {
-	switch(state) {
-		case StateType::Lyrics:
-			return static_cast<uint32_t>(ceil(LyricsView::get_width()));
-		case StateType::Custom:
-			return static_cast<uint32_t>(ceil(CustomView::get_width()));
-		default:
-			return static_cast<uint32_t>(ceil(k_clock_w));
-	}
+	float width{k_clock_w};
+	if(state == StateType::Lyrics)
+		width = LyricsView::get_width();
+	else if(state == StateType::Custom)
+		width = CustomView::get_width();
+	return static_cast<uint32_t>(ceil(width + signs_width(state == StateType::Clock ? 1.f : 0.f)));
 }
 
 }

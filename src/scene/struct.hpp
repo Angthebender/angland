@@ -385,6 +385,7 @@ inline Frame without_scale(Frame f, float s) {
 struct RectData {
 	Color color_{};
 	float radius_{};
+	float light_{}; // strength of the light along the edge, 0 for none
 };
 
 // Arc starts at 12 o'clock and runs clockwise with round caps; `track` fills the rest.

@@ -47,8 +47,8 @@ prepare_text(std::string_view text, FontHandle font, float scale, float sub_x = 
 // internal to the renderer translation unit, so a single instance is enough.
 /// @brief Stateless draw sink satisfying Object::Renderer; all GL state is internal to the renderer.
 struct GpuRenderer {
-	/// @brief Draws a solid rectangle with corner `radius` and `opacity`.
-	void draw_rect(const Frame& frame, const Color& color, float radius, float opacity);
+	/// @brief Draws a solid rectangle with corner `radius` and `opacity`; `light` in [0, 1] shines on its edge.
+	void draw_rect(const Frame& frame, const Color& color, float radius, float light, float opacity);
 
 	/// @brief Draws `texture` over `frame` sampling `uv`, multiplied by `tint`, with corner `radius` and `opacity`.
 	/// A mask texture is drawn as coverage of the tint alone.

@@ -1,10 +1,10 @@
 [Unit]
-Description=Angland New
+Description=Angland, a Dynamic Island for Hyprland
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=/usr/bin/angland
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/angland run
 Restart=on-failure
 RestartSec=2
 

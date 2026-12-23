@@ -28,6 +28,9 @@ void sync_surface();
 /// @brief Stops the active view and switches to the given state.
 void switch_state(StateType state);
 
+/// @brief Springs to the size of the active page again after its content changed.
+void refresh_size();
+
 /// @brief Slides the island out of the screen and frees its space until show().
 void hide();
 

@@ -9,6 +9,15 @@ namespace Control {
 /// @brief Sends `command` to the running island; returns the process exit code.
 [[nodiscard]] int send(std::string_view command);
 
+/// @brief Returned by start_in_background() in the process that goes on to be the island.
+inline constexpr int k_go_on{-1};
+
+/// @brief Starts the island detached from the terminal; the caller exits with the result unless it is k_go_on.
+[[nodiscard]] int start_in_background();
+
+/// @brief Opens the settings window.
+void open_settings();
+
 /// @brief Opens the socket; returns false if another island already answers on this display.
 [[nodiscard]] bool init();
 

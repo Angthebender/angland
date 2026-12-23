@@ -48,6 +48,9 @@ layout(binding = 1) uniform rect_radius_uniform {
     vec2 center;
     vec2 half_size;
     float radius;
+    float light;      // strength of the edge light, 0 for a flat fill
+    float light_edge; // thickness of the bright line
+    float light_glow; // how far it bleeds inwards
 };
 
 @include_block clip
@@ -58,7 +61,19 @@ void main() {
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     float px = fwidth(dist) * 0.5;
     float alpha = (1.0 - smoothstep(-px, px, dist)) * clip_coverage(Position);
-    out_color = vec4(frag_color.rgb, frag_color.a * alpha);
+    vec4 color = frag_color;
+    if (light > 0.0) {
+        // Lit from the top left: brightest in that corner, an echo in the opposite one, nothing in the other two.
+        float diagonal = -0.5 * (local_pos.x / half_size.x + local_pos.y / half_size.y);
+        float lit = smoothstep(0.05, 1.0, diagonal) + 0.55 * smoothstep(0.05, 1.0, -diagonal);
+        float depth = max(-dist, 0.0);
+        float line = 1.0 - smoothstep(light_edge - px, light_edge + px, depth);
+        float shine = light * lit * max(line, 0.22 * exp(-depth / light_glow));
+        // White laid over the fill.
+        float a = shine + color.a * (1.0 - shine);
+        color = vec4((vec3(shine) + color.rgb * color.a * (1.0 - shine)) / max(a, 1e-4), a);
+    }
+    out_color = vec4(color.rgb, color.a * alpha);
 }
 @end
 

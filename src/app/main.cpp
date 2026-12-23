@@ -1,4 +1,8 @@
 #include <print>
+#include <string>
+#include <string_view>
+
+#include <unistd.h>
 
 #include "app/API.hpp"
 #include "app/control.hpp"
@@ -10,8 +14,22 @@
 using namespace std;
 
 int main(int argc, char** argv) {
-	if(argc > 1)
-		return Control::send(argv[1]);
+	const string_view command{argc > 1 ? argv[1] : ""};
+	if(command == "settings") {
+		Control::open_settings();
+		return 0;
+	}
+	if(command.empty() || command == "start") {
+		// From a terminal it goes to the background; a service or a script keeps it as its child.
+		if(isatty(STDIN_FILENO) && isatty(STDOUT_FILENO))
+			if(const int result{Control::start_in_background()}; result != Control::k_go_on)
+				return result;
+	} else if(command != "run") {
+		string line{command};
+		for(int i{2}; i < argc; ++i)
+			line.append(" ").append(argv[i]);
+		return Control::send(line);
+	}
 
 	Api::select_backend(argv);
 

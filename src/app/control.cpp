@@ -3,20 +3,28 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <format>
 #include <print>
 #include <string>
+#include <thread>
 #include <utility>
 
+#include <fcntl.h>
+#include <spawn.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/timer_view.hpp"
 #include "utils/log.hpp"
 
 using namespace std;
@@ -29,8 +37,17 @@ string path{};
 struct Command {
 	string_view name_{};
 	string_view help_{};
-	void (*run_)(){};
+	void (*run_)(string_view argument){};
 };
+
+void open_timer(TimerView::Tab tab) {
+	const bool is_open{!StateManager::is_hidden() && Island::get_state() == StateType::Timer && TimerView::get_tab() == tab};
+	TimerView::select(tab);
+	if(is_open)
+		StateManager::show(StateManager::get_resting_state());
+	else if(StateManager::is_hidden() || Island::get_state() != StateType::Timer)
+		StateManager::show(StateType::Timer);
+}
 
 void toggle_page(StateType state) {
 	const bool is_open{!StateManager::is_hidden() && Island::get_state() == state};
@@ -38,16 +55,19 @@ void toggle_page(StateType state) {
 }
 
 constexpr array k_commands{
-	Command{"show", "bring the island back", [] { StateManager::show(StateManager::get_resting_state()); }},
-	Command{"hide", "slide it out of the screen", [] { StateManager::hide(); }},
-	Command{"toggle", "hide or show it", [] {
+	Command{"show", "bring the island back", [](string_view) { StateManager::show(StateManager::get_resting_state()); }},
+	Command{"hide", "slide it out of the screen", [](string_view) { StateManager::hide(); }},
+	Command{"toggle", "hide or show it", [](string_view) {
 		StateManager::is_hidden() ? StateManager::show(StateManager::get_resting_state()) : StateManager::hide();
 	}},
-	Command{"music", "open or close the player", [] { toggle_page(StateType::MusicPlayer); }},
-	Command{"controls", "open or close Control Center", [] { toggle_page(StateType::ControlCenter); }},
-	Command{"wifi", "open or close the Wi-Fi page", [] { toggle_page(StateType::Wifi); }},
-	Command{"bluetooth", "open or close the Bluetooth page", [] { toggle_page(StateType::Bluetooth); }},
-	Command{"quit", "stop the island", [] { Island::quit(); }},
+	Command{"music", "open or close the player", [](string_view) { toggle_page(StateType::MusicPlayer); }},
+	Command{"controls", "open or close Control Center", [](string_view) { toggle_page(StateType::ControlCenter); }},
+	Command{"wifi", "open or close the Wi-Fi page", [](string_view) { toggle_page(StateType::Wifi); }},
+	Command{"bluetooth", "open or close the Bluetooth page", [](string_view) { toggle_page(StateType::Bluetooth); }},
+	Command{"timer", "open or close the timer", [](string_view) { open_timer(TimerView::Tab::Timer); }},
+	Command{"stopwatch", "open or close the stopwatch", [](string_view) { open_timer(TimerView::Tab::Stopwatch); }},
+	Command{"calendar", "open or close the calendar", [](string_view) { toggle_page(StateType::Calendar); }},
+	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };
 
 const Command* find_command(string_view name) {
@@ -86,12 +106,15 @@ int connect_running() {
 
 namespace Control {
 
-int send(string_view command) {
-	if(!find_command(command)) {
-		println("Usage: angland [command]\nWithout a command it starts the island.\n");
+int send(const string_view command) {
+	const string_view name{command.substr(0, command.find(' '))};
+	if(!find_command(name)) {
+		println("Usage: angland [command]\nWithout a command it starts the island in the background.\n");
+		println("  {:<10} {}", "settings", "open the settings window");
+		println("  {:<10} {}", "run", "start in this terminal and show its messages");
 		for(const Command& c : k_commands)
 			println("  {:<10} {}", c.name_, c.help_);
-		return command == "help" || command == "--help" || command == "-h" ? EXIT_SUCCESS : EXIT_FAILURE;
+		return name == "help" || name == "--help" || name == "-h" ? EXIT_SUCCESS : EXIT_FAILURE;
 	}
 	const int client{connect_running()};
 	if(client == -1) {
@@ -101,6 +124,73 @@ int send(string_view command) {
 	const bool is_sent{::send(client, command.data(), command.size(), 0) == static_cast<ssize_t>(command.size())};
 	close(client);
 	return is_sent ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+bool is_running() {
+	const int running{connect_running()};
+	if(running == -1)
+		return false;
+	close(running);
+	return true;
+}
+
+int start_in_background() {
+	if(is_running()) {
+		println("Angland is already running. `angland help` lists what you can do.");
+		return EXIT_SUCCESS;
+	}
+	const char* const runtime{getenv("XDG_RUNTIME_DIR")};
+	const string      log{format("{}/angland.log", runtime && *runtime ? runtime : "/tmp")};
+	const pid_t       child{fork()};
+	if(child == -1) {
+		println(stderr, "Cannot start: {}", strerror(errno));
+		return EXIT_FAILURE;
+	}
+	if(child == 0) {
+		setsid();
+		const int in{open("/dev/null", O_RDONLY)};
+		const int out{open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600)};
+		dup2(in, STDIN_FILENO);
+		dup2(out == -1 ? in : out, STDOUT_FILENO);
+		dup2(out == -1 ? in : out, STDERR_FILENO);
+		return k_go_on;
+	}
+	// It is up once it has answered for a moment; a missing display or GPU ends it sooner.
+	for(int i{}, answered{}; i < 100 && answered < 15; ++i) {
+		int status{};
+		if(waitpid(child, &status, WNOHANG) == child) {
+			println(stderr, "Angland could not start. Details: {}", log);
+			return EXIT_FAILURE;
+		}
+		answered += is_running();
+		this_thread::sleep_for(chrono::milliseconds{20});
+	}
+	println("Angland is running. `angland settings` opens its settings, `angland quit` stops it.");
+	return EXIT_SUCCESS;
+}
+
+void open_settings() {
+	// Next to this program, so a build that is not installed opens its own.
+	error_code ec{};
+	const auto here{filesystem::read_symlink("/proc/self/exe", ec).parent_path() / "angland-settings"};
+	const string program{!ec && filesystem::exists(here, ec) ? here.string() : string{"angland-settings"}};
+	string       name{program};
+	array        arguments{name.data(), static_cast<char*>(nullptr)};
+
+	posix_spawnattr_t attributes{};
+	posix_spawnattr_init(&attributes);
+	// The island blocks the signals it reads through its signalfd; a child would keep them blocked.
+	sigset_t none{};
+	sigemptyset(&none);
+	posix_spawnattr_setsigmask(&attributes, &none);
+	posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSID);
+	// The last window was our child too; collect it once it is closed.
+	static pid_t child{};
+	if(child > 0)
+		waitpid(child, nullptr, WNOHANG);
+	if(const int error{posix_spawnp(&child, program.c_str(), nullptr, &attributes, arguments.data(), environ)}; error != 0)
+		Log::logger(Log::LogLevel::Error, "Control: cannot open the settings: {}", strerror(error));
+	posix_spawnattr_destroy(&attributes);
 }
 
 bool init() {
@@ -131,7 +221,7 @@ int get_fd() {
 }
 
 void process() {
-	array<char, 32> buffer{};
+	array<char, 64> buffer{};
 	// Bounded per wakeup, so a flood cannot hold up the frame loop; the rest stays queued.
 	for(int i{}; i < 8; ++i) {
 		const ssize_t n{recv(fd, buffer.data(), buffer.size(), MSG_TRUNC)};
@@ -139,8 +229,10 @@ void process() {
 			return;
 		if(static_cast<size_t>(n) > buffer.size())
 			continue;
-		if(const Command* const command{find_command({buffer.data(), static_cast<size_t>(n)})})
-			command->run_();
+		const string_view text{buffer.data(), static_cast<size_t>(n)};
+		const auto        space{text.find(' ')};
+		if(const Command* const command{find_command(text.substr(0, space))})
+			command->run_(space == string_view::npos ? string_view{} : text.substr(space + 1));
 	}
 }
 
