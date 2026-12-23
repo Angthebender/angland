@@ -200,6 +200,8 @@ public:
 	/// @brief Returns the normalized RGBA components.
 	[[nodiscard]] constexpr std::array<float, 4> get_rgba() const { return color_; }
 
+	constexpr bool operator==(const Color&) const = default;
+
 	/// @brief Returns a reference to the component at index.
 	[[nodiscard]] constexpr float& operator[](size_t index) { return color_[index]; }
 

@@ -44,6 +44,9 @@ void select_backend(char** argv);
 /// @brief Pins the graphics driver (EGL vendor or Vulkan ICD) used for Wayland.
 void select_for_wayland();
 
+/// @brief Applies a config that changed while running.
+void apply_config();
+
 /// @brief Shuts down all backends and views.
 void shutdown();
 

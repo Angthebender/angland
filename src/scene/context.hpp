@@ -282,6 +282,13 @@ public:
 
 	/// @brief Attaches a child on top of parent; returns true on success.
 	bool attach(Handle child, Handle parent); // appended on top; re-parents if needed
+	/// @brief Turns a node into a ghost of itself behind its siblings: still drawn, but without input or a place in
+	/// the layout (it stays centered), and unreachable through the old handles. Returns the new handle.
+	/// Lets a view tear itself down as usual while its last look fades out.
+	Handle make_ghost(Handle h);
+	/// @brief Returns true if the node was turned into a ghost.
+	[[nodiscard]] bool is_ghost(Handle h) const { return node(h) && (node(h)->flags_ & Flag::k_ghost) != 0; }
+
 	/// @brief Detaches a node from its parent; returns true on success.
 	bool detach(Handle h);
 

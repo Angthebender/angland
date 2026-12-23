@@ -6,6 +6,10 @@
 
 struct wl_display;
 
+namespace GpuSurface {
+struct Window;
+}
+
 // The Wayland backend owns the layer-shell surface; GpuSurface owns the graphics-API side.
 
 namespace Wayland {
@@ -13,41 +17,47 @@ namespace Wayland {
 /// @brief Layer-shell namespace of the island surface, which compositor rules match on.
 inline constexpr std::string_view k_layer_namespace{"angland"};
 
-/// @brief Connects Wayland, creates the layer-shell surface and GPU surface, and configures blur.
-void init(uint16_t width, uint16_t height, int32_t exclusive_zone, int32_t margin_top);
+/// @brief Connects Wayland and puts one transparent `width` x `height` surface at the top center of every monitor,
+/// or of the one the compositor picks. The size is fixed: the island moves inside it.
+/// @param zone Space reserved for the island, from the screen edge.
+void init(uint16_t width, uint16_t height, int32_t zone, bool is_on_all_monitors);
 
-/// @brief Requests a new logical surface size.
-void request_resize(uint16_t width, uint16_t height);
-
-// The island stays centered at the top; the padding is transparent but still takes pointer input.
-/// @brief Grows the surface beyond the requested size by `side` on each side and `below` underneath.
-void set_surface_padding(uint16_t side, uint16_t below);
-
-// Call once per frame right before drawing. Applies a staged resize once the GPU
-// driver hands out buffers of the new size.
-/// @brief Applies a staged resize for this frame; returns true if the surface size changed.
-bool sync_surface();
-
-/// @brief Returns true while a resize is staged but not yet applied.
-bool is_resize_pending();
-
-/// @brief Returns the current logical surface size in pixels.
+/// @brief Returns the logical surface size in pixels, the same on every monitor.
 std::array<uint32_t, 2> get_surface_size();
 
-/// @brief Returns the current GPU buffer size in pixels.
+/// @brief Returns the GPU buffer size in pixels, the same on every monitor.
 std::array<uint32_t, 2> get_buffer_size();
 
-/// @brief Returns the effective output scale factor.
+/// @brief Returns the scale everything is drawn at: that of the sharpest monitor.
 float get_scale();
 
-/// @brief Presents the drawn frame, submitting it with any pending surface state.
+/// @brief Returns true if at least one monitor can take a new frame.
+bool has_ready_output();
+
+/// @brief Marks every monitor as out of date after the scene changed.
+void invalidate();
+
+// Monitors refresh at their own rates, so each is redrawn when it is ready, not when the scene steps.
+/// @brief Selects the next monitor that is out of date and ready; returns false when none is left.
+bool begin_output();
+
+/// @brief Returns the drawable of the monitor chosen by begin_output().
+GpuSurface::Window& get_window();
+
+/// @brief Presents the frame drawn for the chosen monitor, with any pending surface state.
 void swap_buffer();
 
-/// @brief Returns true if a frame may be drawn, or a frame callback timed out.
-bool is_frame_ready();
+/// @brief Changes the reserved space, applied with the next frame.
+void set_exclusive_zone(int32_t zone);
 
-/// @brief Applies size, exclusive zone and top margin to the layer surface.
-void apply_config(uint16_t width, uint16_t height, int32_t exclusive_zone, int32_t margin_top);
+/// @brief Shows the island on every monitor or only on the one in use.
+void set_all_monitors(bool is_on_all);
+
+/// @brief Sets the part of the surface that takes pointer input; the rest is click-through.
+void set_input_area(float x, float y, float width, float height);
+
+/// @brief Tells where the island is drawn, so the compositor repaints only that.
+void set_island_area(float x, float y, float width, float height);
 
 /// @brief Enables or disables background blur, warning once if unsupported.
 void set_blur(bool is_enabled);
@@ -75,6 +85,7 @@ struct PointerCallbacks {
 	void (*button_)(PointerButton button, bool is_pressed){};
 	void (*scroll_)(float dy){};
 	void (*leave_)(){};
+	void (*enter_)(){};
 };
 
 /// @brief Registers pointer input callbacks.
@@ -118,7 +129,7 @@ int get_wayland_fd();
 /// @brief Returns the Wayland connection, or nullptr before init.
 wl_display* get_display();
 
-/// @brief Tears down the GPU surface; Wayland objects are released at exit.
+/// @brief Destroys every surface and the graphics device.
 void shutdown();
 
 /// @brief Prepares event dispatch; returns poll events to wait for.

@@ -79,7 +79,8 @@ void handle_command(string_view cmd) {
 	}
 
 	if(result[0] == "quit") {
-		exit(EXIT_SUCCESS);
+		Island::quit();
+		return;
 	}
 
 	if(result[0] == "animation") {

@@ -26,31 +26,21 @@ struct DeleteEglWindow {
 	}
 };
 
-unique_ptr<wl_egl_window, DeleteEglWindow> egl_window{nullptr};
-
 EGLDisplay egl_display{EGL_NO_DISPLAY};
 EGLConfig  egl_config{};
 EGLContext egl_context{EGL_NO_CONTEXT};
-EGLSurface egl_surface{EGL_NO_SURFACE};
+EGLSurface current_surface{EGL_NO_SURFACE};
+PFNEGLSWAPBUFFERSWITHDAMAGEKHRPROC swap_with_damage{};
 
+void make_current(EGLSurface target) {
+	if(target == current_surface && target != EGL_NO_SURFACE)
+		return;
+	if(!eglMakeCurrent(egl_display, target, target, egl_context))
+		Log::fatal("eglMakeCurrent failed (0x{:x})", eglGetError());
+	current_surface = target;
 }
 
-namespace GpuSurface {
-
-Backend get_backend() {
-	return Backend::Gles;
-}
-
-void select_driver() {
-	EglVendor::select_for_wayland();
-}
-
-void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint32_t buffer_height) {
-	egl_window.reset(wl_egl_window_create(surface, static_cast<int>(buffer_width), static_cast<int>(buffer_height)));
-	if(!egl_window) {
-		Log::fatal("Failed to create wl_egl_window");
-	}
-
+void init_device(wl_display* display) {
 	// Name the platform explicitly: legacy eglGetDisplay makes libglvnd guess what
 	// the native pointer is, which some vendors (NVIDIA) refuse.
 	egl_display = eglGetPlatformDisplay(EGL_PLATFORM_WAYLAND_KHR, display, nullptr);
@@ -85,18 +75,66 @@ void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint3
 		Log::fatal("eglCreateContext failed");
 	}
 
-	egl_surface = eglCreateWindowSurface(egl_display,
+	const char* const extensions{eglQueryString(egl_display, EGL_EXTENSIONS)};
+	const string_view available{extensions ? extensions : ""};
+	if(available.contains("EGL_KHR_swap_buffers_with_damage"))
+		swap_with_damage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGEKHRPROC>(eglGetProcAddress("eglSwapBuffersWithDamageKHR"));
+	else if(available.contains("EGL_EXT_swap_buffers_with_damage"))
+		swap_with_damage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGEKHRPROC>(eglGetProcAddress("eglSwapBuffersWithDamageEXT"));
+	Log::logger(Log::LogLevel::Debug, "EGL partial damage: {}", swap_with_damage ? "on" : "off");
+}
+
+void report_renderer() {
+	const auto* renderer{reinterpret_cast<const char*>(glGetString(GL_RENDERER))};
+	Log::logger(Log::LogLevel::Debug,
+		"EGL vendor=\"{}\", GL renderer=\"{}\"",
+		eglQueryString(egl_display, EGL_VENDOR),
+		renderer ? renderer : "unknown");
+	if(renderer &&
+		(string_view(renderer).contains("llvmpipe") || string_view(renderer).contains("softpipe") ||
+			string_view(renderer).contains("Software Rasterizer"))) {
+		Log::logger(Log::LogLevel::Warning,
+			"Using software rendering; check the GPU driver if CPU or RAM usage is high");
+	}
+}
+
+}
+
+namespace GpuSurface {
+
+struct Window {
+	unique_ptr<wl_egl_window, DeleteEglWindow> native_{};
+	EGLSurface                                 surface_{EGL_NO_SURFACE};
+	int                                        height_{};
+};
+
+Backend get_backend() {
+	return Backend::Gles;
+}
+
+void select_driver() {
+	EglVendor::select_for_wayland();
+}
+
+WindowPtr create_window(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint32_t buffer_height) {
+	const bool is_first{egl_context == EGL_NO_CONTEXT};
+	if(is_first)
+		init_device(display);
+
+	WindowPtr window{new Window{}};
+	window->height_ = static_cast<int>(buffer_height);
+	window->native_.reset(
+		wl_egl_window_create(surface, static_cast<int>(buffer_width), static_cast<int>(buffer_height)));
+	if(!window->native_)
+		Log::fatal("Failed to create wl_egl_window");
+
+	window->surface_ = eglCreateWindowSurface(egl_display,
 		egl_config,
-		reinterpret_cast<EGLNativeWindowType>(egl_window.get()),
+		reinterpret_cast<EGLNativeWindowType>(window->native_.get()),
 		nullptr);
-
-	if(egl_surface == EGL_NO_SURFACE) {
-		Log::fatal("eglCreateWindowSurface failed");
-	}
-
-	if(!eglMakeCurrent(egl_display, egl_surface, egl_surface, egl_context)) {
-		Log::fatal("eglMakeCurrent failed");
-	}
+	if(window->surface_ == EGL_NO_SURFACE)
+		Log::fatal("eglCreateWindowSurface failed (0x{:x})", eglGetError());
+	make_current(window->surface_);
 
 	// Swap interval 0: the main loop paces frames itself (MainLoop::wait), so the
 	// driver must not. With interval >= 1 NVIDIA's egl-wayland2 attaches
@@ -112,28 +150,27 @@ void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint3
 		Log::logger(Log::LogLevel::Warning, "eglSwapInterval({}) failed (0x{:x})", swap_interval, eglGetError());
 	}
 
-	const auto* renderer{reinterpret_cast<const char*>(glGetString(GL_RENDERER))};
-	Log::logger(Log::LogLevel::Debug,
-		"EGL vendor=\"{}\", GL renderer=\"{}\"",
-		eglQueryString(egl_display, EGL_VENDOR),
-		renderer ? renderer : "unknown");
-	if(renderer &&
-		(string_view(renderer).contains("llvmpipe") || string_view(renderer).contains("softpipe") ||
-			string_view(renderer).contains("Software Rasterizer"))) {
-		Log::logger(Log::LogLevel::Warning,
-			"Using software rendering; check the GPU driver if CPU or RAM usage is high");
-	}
+	if(is_first)
+		report_renderer();
+	return window;
 }
 
-bool is_created() {
-	return egl_surface != EGL_NO_SURFACE;
+void DestroyWindow::operator()(Window* window) const {
+	if(!window)
+		return;
+	if(window->surface_ != EGL_NO_SURFACE) {
+		// The context stays current without a surface, so textures can still be uploaded with no monitor attached.
+		if(current_surface == window->surface_)
+			make_current(EGL_NO_SURFACE);
+		eglDestroySurface(egl_display, window->surface_);
+	}
+	delete window;
 }
 
-void resize(uint32_t buffer_width, uint32_t buffer_height) {
-	// Only tells the driver the size of the *next* buffer; see the staging notes in wayland.cpp.
-	if(egl_window) {
-		wl_egl_window_resize(egl_window.get(), static_cast<int>(buffer_width), static_cast<int>(buffer_height), 0, 0);
-	}
+void resize(Window& window, uint32_t buffer_width, uint32_t buffer_height) {
+	// Only tells the driver the size of the *next* buffer.
+	window.height_ = static_cast<int>(buffer_height);
+	wl_egl_window_resize(window.native_.get(), static_cast<int>(buffer_width), static_cast<int>(buffer_height), 0, 0);
 }
 
 sg_environment get_environment() {
@@ -144,7 +181,8 @@ sg_environment get_environment() {
 	return result;
 }
 
-sg_swapchain acquire(uint32_t buffer_width, uint32_t buffer_height) {
+sg_swapchain acquire(Window& window, uint32_t buffer_width, uint32_t buffer_height) {
+	make_current(window.surface_);
 	sg_swapchain result{};
 	result.width          = static_cast<int>(buffer_width);
 	result.height         = static_cast<int>(buffer_height);
@@ -155,9 +193,14 @@ sg_swapchain acquire(uint32_t buffer_width, uint32_t buffer_height) {
 	return result;
 }
 
-bool present() {
-	if(!eglSwapBuffers(egl_display, egl_surface)) {
-		Log::fatal("eglSwapBuffers failed");
+bool present(Window& window, const Damage& damage) {
+	if(swap_with_damage) {
+		// EGL counts rows from the bottom.
+		array<EGLint, 4> rect{damage[0], window.height_ - damage[1] - damage[3], damage[2], damage[3]};
+		if(!swap_with_damage(egl_display, window.surface_, rect.data(), 1))
+			Log::fatal("eglSwapBuffersWithDamage failed (0x{:x})", eglGetError());
+	} else if(!eglSwapBuffers(egl_display, window.surface_)) {
+		Log::fatal("eglSwapBuffers failed (0x{:x})", eglGetError());
 	}
 	return true;
 }
@@ -176,10 +219,7 @@ void shutdown() {
 	if(egl_display != EGL_NO_DISPLAY) {
 		eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 
-		if(egl_surface != EGL_NO_SURFACE) {
-			eglDestroySurface(egl_display, egl_surface);
-			egl_surface = EGL_NO_SURFACE;
-		}
+		current_surface = EGL_NO_SURFACE;
 
 		if(egl_context != EGL_NO_CONTEXT) {
 			eglDestroyContext(egl_display, egl_context);
@@ -190,7 +230,6 @@ void shutdown() {
 		egl_display = EGL_NO_DISPLAY;
 		egl_config  = nullptr;
 	}
-	egl_window.reset();
 }
 
 }

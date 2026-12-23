@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cstring>
 #include <limits>
 #include <optional>
@@ -9,8 +10,13 @@
 #include <vector>
 
 #include <poll.h>
+#include <sys/signalfd.h>
 #include <unistd.h>
 
+#include "app/API.hpp"
+#include "app/control.hpp"
+#include "app/island.hpp"
+#include "app/state_manager.hpp"
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
@@ -18,6 +24,7 @@
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/wifi/wifi.hpp"
 #include "backend/wminfo/wminfo.hpp"
+#include "config/config.hpp"
 #include "music/media.hpp"
 #include "music/spotify_bridge.hpp"
 #include "utils/log.hpp"
@@ -35,6 +42,7 @@ using namespace std::chrono;
 namespace {
 
 int            wayland_fd{-1};
+int            signal_fd{-1};
 vector<pollfd> fds;
 
 #if defined(_DEBUG) || !defined(NDEBUG)
@@ -47,6 +55,18 @@ constexpr bool is_stdin_open{false};
 }
 
 namespace MainLoop {
+
+void init() {
+	// Before any thread exists, so all of them inherit the mask and the signals only arrive here.
+	sigset_t signals{};
+	sigemptyset(&signals);
+	sigaddset(&signals, SIGTERM);
+	sigaddset(&signals, SIGINT);
+	sigaddset(&signals, SIGHUP);
+	if(sigprocmask(SIG_BLOCK, &signals, nullptr) == -1 ||
+		(signal_fd = signalfd(-1, &signals, SFD_NONBLOCK | SFD_CLOEXEC)) == -1)
+		Log::fatal("Failed to set up signal handling: {}", strerror(errno));
+}
 
 bool wait(bool is_animating, nanoseconds frame_delay) {
 	if(wayland_fd == -1) {
@@ -67,6 +87,10 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = Wifi::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = Bluetooth::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = CompositorEffects::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = Control::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = signal_fd, .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = Config::watch(), .events = POLLIN, .revents = 0});
+	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
 	SpotifyBridge::append_poll_fds(fds);
@@ -105,8 +129,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	}
 
 	{
-		constexpr size_t         k_fixed{8};
-		const span<const pollfd> media_fds{fds.begin() + k_fixed, fds.begin() + static_cast<ptrdiff_t>(media_end)};
+		const span<const pollfd> media_fds{fds.begin() + static_cast<ptrdiff_t>(media_begin), fds.begin() + static_cast<ptrdiff_t>(media_end)};
 		if(const bool is_ready{ranges::any_of(media_fds, [](const pollfd& p) { return p.revents != 0; })};
 			is_ready || (media_deadline && steady_clock::now() >= *media_deadline))
 			Media::process(media_fds);
@@ -130,8 +153,19 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	if(fds[6].revents != 0)
 		Bluetooth::process();
 
-	if(fds[7].revents != 0)
-		CompositorEffects::process();
+	if(fds[7].revents != 0 && CompositorEffects::process())
+		StateManager::refresh_zone();
+
+	if(fds[8].revents & POLLIN)
+		Control::process();
+
+	if(fds[9].revents & POLLIN) {
+		Island::quit();
+		return false;
+	}
+
+	if((fds[10].revents & POLLIN) && Config::reload())
+		Api::apply_config();
 
 	if(fds[1].revents & POLLIN) {
 		Timer::handle_events();

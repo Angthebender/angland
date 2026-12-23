@@ -42,6 +42,14 @@ void set_animation_scale(float scale) {
 #endif
 }
 
+void quit() {
+	island.is_running_ = false;
+}
+
+void set_hidden(bool is_hidden) {
+	island.is_hidden_ = is_hidden;
+}
+
 StateType get_state() {
 	return island.state_;
 }

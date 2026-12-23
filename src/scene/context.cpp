@@ -293,6 +293,30 @@ bool Context::detach(Handle h) {
 	return true;
 }
 
+Handle Context::make_ghost(Handle h) {
+	Node* n{node(h)};
+	if(!n || (n->flags_ & Flag::k_root))
+		return {};
+	// Animations and listeners below it belong to the view that is leaving.
+	vector<uint16_t> pending{h.id_};
+	while(!pending.empty()) {
+		const uint16_t i{pending.back()};
+		pending.pop_back();
+		Node& c{nodes_[i]};
+		anim_.cancel_all(handle_of(i));
+		unbind(c, EventMask::all());
+		key_callbacks_.erase(i);
+		++c.gen_;
+		for(uint16_t ch = c.first_; ch != k_none; ch = nodes_[ch].next_)
+			pending.push_back(ch);
+	}
+	n->flags_ |= Flag::k_ghost;
+	const Handle ghost{handle_of(h.id_)};
+	move_to_back(ghost);
+	mark_dirty(n->parent_);
+	return ghost;
+}
+
 void Context::move_to_front(Handle h) {
 	Node* n{node(h)};
 	if(!n)

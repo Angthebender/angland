@@ -6,6 +6,14 @@ using namespace std;
 
 namespace Object {
 
+namespace {
+
+[[nodiscard]] bool is_laid_out(const Node& n) {
+	return (n.flags_ & (Flag::k_visible | Flag::k_ghost)) == Flag::k_visible;
+}
+
+}
+
 GrowParams Context::grow_params(uint16_t id, Axis axis) const {
 	if(grow_.empty())
 		return {};
@@ -85,7 +93,7 @@ void Context::measure(uint16_t i) {
 	unsigned count{0};
 
 	for(uint16_t c = n.first_; c != k_none; c = nodes_[c].next_) {
-		if(!(nodes_[c].flags_ & Flag::k_visible))
+		if(!is_laid_out(nodes_[c]))
 			continue;
 		++count;
 		main += contribution(c, main_axis);
@@ -115,6 +123,9 @@ void Context::arrange(uint16_t i) {
 
 	if(n.layout_ != k_none)
 		arrange_children(n);
+	for(uint16_t c = n.first_; c != k_none; c = nodes_[c].next_)
+		if(nodes_[c].flags_ & Flag::k_ghost)
+			nodes_[c].frame_.x_ = (n.frame_.width_ - nodes_[c].frame_.width_) * .5f;
 
 	for(uint16_t c = n.first_; c != k_none; c = nodes_[c].next_)
 		if(nodes_[c].flags_ & Flag::k_dirty)
@@ -125,7 +136,7 @@ void Context::arrange(uint16_t i) {
 
 float Context::resolve_grow(Node& n, Axis axis, float space) {
 	const auto is_grow = [&](const Node& ch) {
-		return (ch.flags_ & Flag::k_visible) && size_mode(ch.flags_, axis) == SizeMode::Grow;
+		return is_laid_out(ch) && size_mode(ch.flags_, axis) == SizeMode::Grow;
 	};
 
 	unsigned remaining{0};
@@ -206,7 +217,7 @@ void Context::arrange_children(Node& n) {
 	unsigned grow{0};
 	for(uint16_t c = n.first_; c != k_none; c = nodes_[c].next_) {
 		const Node& ch{nodes_[c]};
-		if(!(ch.flags_ & Flag::k_visible))
+		if(!is_laid_out(ch))
 			continue;
 		++count;
 		if(size_mode(ch.flags_, main_axis) == SizeMode::Grow)
@@ -252,13 +263,13 @@ void Context::arrange_children(Node& n) {
 	float max_ascent{0.f};
 	if(is_baseline)
 		for(uint16_t c = n.first_; c != k_none; c = nodes_[c].next_)
-			if(nodes_[c].flags_ & Flag::k_visible)
+			if(is_laid_out(nodes_[c]))
 				max_ascent = max(max_ascent, ascent_of(c, cross_extent(c)));
 
 	float cursor{pad_main_start + lead};
 	for(uint16_t c = n.first_; c != k_none; c = nodes_[c].next_) {
 		Node& ch{nodes_[c]};
-		if(!(ch.flags_ & Flag::k_visible))
+		if(!is_laid_out(ch))
 			continue;
 
 		const float m{extent(ch.frame_, main_axis)};

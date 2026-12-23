@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <array>
 #include <cerrno>
+#include <charconv>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -144,7 +146,7 @@ Event process() {
 
 bool apply(float threshold) {
 	// Hyprland 0.54+ with a Lua config: a named rule, so sending it again updates it in place.
-	string reply{request(format(R"_(eval hl.layer_rule({{ name = "angland-blur", match = {{ namespace = "^{}$" }}, ignore_alpha = {:.3f} }}))_",
+	string reply{request(format(R"_(eval hl.layer_rule({{ name = "angland", match = {{ namespace = "^{}$" }}, ignore_alpha = {:.3f}, no_anim = true }}))_",
 		Wayland::k_layer_namespace,
 		threshold))};
 	if(is_ok(reply))
@@ -164,12 +166,28 @@ bool apply(float threshold) {
 	return false;
 }
 
+int get_window_gap() {
+	// "css gap data: 20 20 20 20", top first; older releases answer "int: 20" first.
+	const string reply{request("getoption general:gaps_out")};
+	for(const string_view label : {"css gap data: ", "custom type: ", "int: "}) {
+		const auto at{reply.find(label)};
+		if(at == string::npos)
+			continue;
+		int               value{};
+		const char* const begin{reply.data() + at + label.size()};
+		if(const auto result{from_chars(begin, reply.data() + reply.size(), value)}; result.ec == errc{})
+			return clamp(value, 0, 200);
+	}
+	return 0;
+}
+
 constexpr CompositorEffects::Detail::Backend k_backend{
 	.start_   = start,
 	.stop_    = stop,
 	.get_fd_  = get_fd,
 	.process_ = process,
 	.apply_   = apply,
+	.get_window_gap_ = get_window_gap,
 };
 
 }

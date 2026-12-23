@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <memory>
 
 #include <sokol_gfx.h>
 
@@ -23,24 +25,33 @@ enum class Backend : uint8_t {
 /// @brief Pins the graphics driver to one vendor where possible; call at startup before any threads exist.
 void select_driver();
 
-/// @brief Creates the device and window surface for `surface` with an initial buffer size.
-void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint32_t buffer_height);
+/// @brief One drawable per monitor; all of them share the device, its textures and its pipelines.
+struct Window;
 
-/// @brief Returns true once init has created the window surface.
-[[nodiscard]] bool is_created();
+struct DestroyWindow {
+	void operator()(Window* window) const;
+};
 
-/// @brief Announces the buffer size the next frames will be drawn at.
-void resize(uint32_t buffer_width, uint32_t buffer_height);
+using WindowPtr = std::unique_ptr<Window, DestroyWindow>;
+
+/// @brief Creates a drawable for `surface`; the first call also creates the device.
+[[nodiscard]] WindowPtr create_window(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint32_t buffer_height);
+
+/// @brief Announces the buffer size the window's next frames will be drawn at.
+void resize(Window& window, uint32_t buffer_width, uint32_t buffer_height);
 
 /// @brief Returns the environment to pass to sg_setup.
 [[nodiscard]] sg_environment get_environment();
 
-/// @brief Acquires the frame's render target at the given buffer size; may be invalid (frame is skipped).
-[[nodiscard]] sg_swapchain acquire(uint32_t buffer_width, uint32_t buffer_height);
+/// @brief Makes `window` current and acquires its render target; may be invalid (frame is skipped).
+[[nodiscard]] sg_swapchain acquire(Window& window, uint32_t buffer_width, uint32_t buffer_height);
 
-/// @brief Presents the frame drawn after acquire; returns false if nothing was committed, which only Vulkan
+/// @brief Part of a frame that changed, in buffer pixels from the top left: x, y, width, height.
+using Damage = std::array<int, 4>;
+
+/// @brief Presents the frame drawn after acquire, telling the compositor only `damage` changed; returns false if nothing was committed, which only Vulkan
 /// does (no acquired image, or an out-of-date swapchain).
-bool present();
+bool present(Window& window, const Damage& damage);
 
 /// @brief Blocks until queued GPU work completes and lets the driver drop its shader compiler state.
 void finish();
@@ -48,7 +59,7 @@ void finish();
 /// @brief Returns true if rendering runs on the NVIDIA proprietary driver.
 [[nodiscard]] bool is_nvidia();
 
-/// @brief Destroys the window surface and device; call after sg_shutdown.
+/// @brief Destroys the device; call after sg_shutdown and once every window is gone.
 void shutdown();
 
 }

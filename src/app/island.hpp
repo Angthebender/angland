@@ -12,6 +12,7 @@ struct IslandState {
 	float     current_priority_{};
 	bool      should_redraw_{true};
 	bool      is_running_{true};
+	bool      is_hidden_{}; // out of sight behind the screen edge, at the user's wish
 	StateType state_{StateType::Clock};
 };
 
@@ -40,6 +41,12 @@ void set_priority(float priority);
 
 /// @brief Sets the multiplier applied to animation durations.
 void set_animation_scale(float scale);
+
+/// @brief Makes the frame loop return after the current pass.
+void quit();
+
+/// @brief Records whether the user hid the island.
+void set_hidden(bool is_hidden);
 
 /// @brief Returns the active island state.
 [[nodiscard]] StateType get_state();

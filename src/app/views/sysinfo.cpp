@@ -349,7 +349,7 @@ Object::Handle make_icon_box(Object::Handle parent, const Art& art, float shrink
 void build(Object::Handle bg) {
 
 	Object::LayoutData centered{};
-	centered.align_   = Object::Alignment::Center;
+	centered.align_   = Object::Alignment::Start;
 	centered.justify_ = Object::Justify::Center;
 	context->set_layout(bg, centered);
 	context->set_clip(bg, true);
@@ -448,7 +448,7 @@ void restart_hide(microseconds after = k_hide_after) {
 // Opens the OSD for `k`, or refreshes it if already showing. switch_state is synchronous,
 // so on true the nodes exist and the caller can start extra animations right away.
 bool show(Kind k) {
-	if(Island::get_island().current_priority_ > Island::k_priority_sys_info)
+	if(Island::get_island().is_hidden_ || Island::get_island().current_priority_ > Island::k_priority_sys_info)
 		return false;
 	const StateType s{Island::get_state()};
 	if(is_open() && kind == k) {
@@ -549,10 +549,6 @@ void start(Object::Handle arg_bg) {
 		osd.shown_ = get_target();
 	refresh(false);
 
-	context->set_opacity(osd.content_, 0.f);
-	// Power keeps the clock's size, so nothing to wait for: show it almost at once.
-	const Timing& fade{kind == Kind::Power ? Timings::k_instant : Timings::k_smooth};
-	context->animate(Object::TAnimDesc{.h_ = osd.content_, .to_ = 1.f, .t_ = fade, .delay_ = 0.f, .p_ = Prop::Opacity});
 	restart_hide();
 }
 

@@ -99,7 +99,7 @@ bool Context::dispatch_events() {
 
 uint16_t Context::hit_node(uint16_t i, float x, float y, const Placed& parent) const {
 	const Node& n{nodes_[i]};
-	if(!(n.flags_ & Flag::k_visible) || n.opacity_ == 0)
+	if(!(n.flags_ & Flag::k_visible) || (n.flags_ & Flag::k_ghost) || n.opacity_ == 0)
 		return k_none; // what you cannot see you cannot click
 
 	const Placed p{place(n, parent)};

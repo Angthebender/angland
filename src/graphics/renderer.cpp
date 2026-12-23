@@ -204,7 +204,7 @@ void enable_blending(sg_pipeline_desc& descriptor) {
 
 sg_swapchain swapchain() {
 	const auto buffer{Wayland::get_buffer_size()};
-	return GpuSurface::acquire(buffer[0], buffer[1]);
+	return GpuSurface::acquire(Wayland::get_window(), buffer[0], buffer[1]);
 }
 
 // Vulkan updates dynamic_update buffers through a synchronous staging copy that idles
