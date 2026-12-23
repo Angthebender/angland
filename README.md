@@ -32,7 +32,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
 - **Calendar.** Click the date in Control Center.
-- **Timer and stopwatch.** `angland timer` or `angland stopwatch`. The time left stays in the pill, and it rings when it is done.
+- **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
 - **Lyrics.** Drag the pill sideways while a song plays.
@@ -40,7 +40,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Every monitor.** Each one draws at its own refresh rate and scale.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** a liquid look for the timer, keybinds from Settings, notifications, Liquid Glass.
+**On the way:** your own calendar (Google, iCloud, Outlook), keybinds from Settings, notifications, Liquid Glass.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.

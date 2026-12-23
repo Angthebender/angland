@@ -7,6 +7,8 @@ using namespace std;
 
 namespace {
 
+constexpr float k_round_until{26.f};  // half the drop's shorter side, in pixels
+constexpr float k_corners_from{56.f};
 constexpr float k_core{24.f};       // diameter inside the pill
 constexpr float k_core_down{1.f};   // it starts low, so the lower edge bulges and the upper one does not
 constexpr float k_pill_half{19.f};
@@ -94,7 +96,11 @@ Liquid::Shape DropMotion::get_shape(const Liquid::Shape& pill) const {
 	const float y{pill.y_ + k_pill_half + down_.now_};
 	const float w{max(width_.now_, 1.f)};
 	const float h{max(height_.now_, 1.f)};
-	return {.x_ = x - w * .5f, .y_ = y - h * .5f, .width_ = w, .height_ = h, .radius_ = radius_.now_};
+	// A small drop is round like any liquid; it takes the corners of the panel only as it swells.
+	const float half{min(w, h) * .5f};
+	const float swell{clamp((half - k_round_until) / (k_corners_from - k_round_until), 0.f, 1.f)};
+	const float radius{lerp(half, min(radius_.now_, half), swell * swell * (3.f - 2.f * swell))};
+	return {.x_ = x - w * .5f, .y_ = y - h * .5f, .width_ = w, .height_ = h, .radius_ = radius};
 }
 
 Liquid::Pair DropMotion::get_pair(const Liquid::Shape& pill) const {

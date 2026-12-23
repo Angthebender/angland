@@ -1,23 +1,10 @@
 #pragma once
 
-#include <optional>
-#include <string>
-
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// The signs at the right end of the collapsed pill: a running timer, and a dot each for the microphone and the camera.
+// The signs at the right end of the collapsed pill: a dot each for the microphone and the camera.
 namespace StatusItems {
-
-/// @brief A running timer or stopwatch: a ring that empties, or a small stopwatch, next to the time.
-struct Clock {
-	std::string text_{};     // what is left or has passed, e.g. "4:05"
-	float       progress_{}; // ring, in [0, 1]
-	bool        is_paused_{};
-	bool        is_stopwatch_{};
-
-	bool operator==(const Clock&) const = default;
-};
 
 /// @brief What apps do with the camera and the microphone.
 struct Privacy {
@@ -28,17 +15,11 @@ struct Privacy {
 	bool operator==(const Privacy&) const = default;
 };
 
-/// @brief Registers the context, the font and what to run when the width changed or the clock was clicked.
-void init(Object::Context& ctx, FontHandle font, void (*on_resize)(), void (*on_clock_clicked)());
-
-/// @brief Shows, updates or with nullopt removes the running clock.
-void set_clock(std::optional<Clock> clock);
+/// @brief Registers the context and what to run when the width changed.
+void init(Object::Context& ctx, void (*on_resize)());
 
 /// @brief Shows what is in use.
 void set_privacy(const Privacy& privacy);
-
-/// @brief Returns true while a timer or stopwatch is shown.
-[[nodiscard]] bool has_clock();
 
 /// @brief Returns the width of all signs with their margin, 0 without any.
 [[nodiscard]] float get_width();

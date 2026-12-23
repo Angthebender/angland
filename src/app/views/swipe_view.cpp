@@ -27,7 +27,6 @@ constexpr float k_height{Widgets::k_page_height};
 constexpr float k_radius{19.f};
 constexpr float k_clock_w{140.f};
 constexpr float k_hidden_gap{4.f};
-constexpr float k_clock_trim{28.f}; // margin the clock gives up once signs follow it
 
 constexpr float k_vertical_tolerance{24.f};
 constexpr float k_enter_threshold{0.56f};
@@ -148,10 +147,9 @@ void place_pages(float p) {
 	context->set_opacity(n.custom_, pose.custom_alpha_);
 }
 
-// What the signs add to a page; the clock alone has wide margins that would leave a hole next to them.
+// What the signs add to a page; beside the time they fit into its margin.
 float signs_width(float clock_share) {
-	const float width{StatusItems::get_width()};
-	return StatusItems::has_clock() ? width - k_clock_trim * clock_share : width * (1.f - clock_share);
+	return StatusItems::get_width() * (1.f - clock_share);
 }
 
 void follow_pointer() {

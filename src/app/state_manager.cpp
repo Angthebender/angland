@@ -382,7 +382,7 @@ void init(const Resources& arg_resources) {
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
 	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page, on_lift);
 	TimerView::init();
-	StatusItems::init(ctx, resources.label_, on_status_resize, StateManager::open_timer);
+	StatusItems::init(ctx, on_status_resize);
 	Drop::init(ctx, root, bg, on_drop_click);
 	TimerBall::init(ctx, Drop::get_ball(), resources.time_);
 	apply_zone();

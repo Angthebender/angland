@@ -35,6 +35,7 @@ Evidence:
 ### M-094 · P3 · gap · the running clock inside the pill has no caller any more
 Found: 2026-12-23, ui-engineer (liquid). `StatusItems::set_clock`, its ring, digits and stopwatch glyph are never used since the
 ball shows the time. Kept on purpose until the lead decides; deleting them takes about 90 lines out of `status_items.*`.
+Done 2026-12-23: deleted by the lead.
 
 ### M-093 · P2 · untested · the drop on a real screen and on other compositors
 Found: 2026-12-23, ui-engineer (liquid). All checks ran in the nested Hyprland with captures. Not seen: the motion by eye on a real
