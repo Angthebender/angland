@@ -1,7 +1,6 @@
 #include "app/views/lyrics_view.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -21,10 +20,8 @@ constexpr float k_cover{24.f};
 constexpr float k_spacing{35.f};
 constexpr float k_text_left{k_pad + k_cover + k_spacing};
 
-constexpr size_t k_bar_count{5};
-constexpr float  k_bar_w{3.f};
-constexpr float  k_bars_w{Widgets::bars_width(k_bar_count, k_bar_w)};
-constexpr float  k_chrome{k_text_left + k_spacing + k_bars_w + k_pad}; // everything but the text
+constexpr float k_bars_w{Widgets::k_bars_width};
+constexpr float k_chrome{k_text_left + k_spacing + k_bars_w + k_pad}; // everything but the text
 
 constexpr float  k_slide_in{12.f};
 constexpr float  k_slide_out{14.f};
@@ -38,9 +35,9 @@ struct Line {
 };
 
 struct Nodes {
-	Handle                     cover_{}, art_{}, viewport_{}, cava_{};
-	Line                       line_{},  previous_{};
-	array<Handle, k_bar_count> bars_{};
+	Handle        cover_{}, art_{}, viewport_{};
+	Line          line_{},  previous_{};
+	Widgets::Bars bars_{};
 };
 
 Object::Context* context{};
@@ -101,7 +98,7 @@ void arrange(bool should_animate) {
 	const float half{width * .5f};
 	const float text_w{width - k_chrome};
 	Widgets::move_to(*context, n.cover_, Prop::X, -half + k_pad, should_animate);
-	Widgets::move_to(*context, n.cava_, Prop::X, half - k_pad - k_bars_w, should_animate);
+	Widgets::move_to(*context, n.bars_.group_, Prop::X, half - k_pad - k_bars_w, should_animate);
 	Widgets::move_to(*context, n.viewport_, Prop::X, -half + k_text_left, should_animate);
 	Widgets::move_to(*context, n.viewport_, Prop::W, text_w, should_animate);
 	for(const Line& line : {n.line_, n.previous_})
@@ -131,18 +128,17 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font) {
 	n.line_.h_     = Widgets::make_text(ctx, n.viewport_, font, Color::k_white);
 	n.previous_.h_ = Widgets::make_text(ctx, n.viewport_, font, Color::k_white);
 
-	n.cava_ = Widgets::make_bars(ctx,
+	n.bars_ = Widgets::make_bars(ctx,
 		page,
-		n.bars_,
-		k_bar_w,
-		Frame{.x_      = 0.f, .y_ = (Widgets::k_page_height - Widgets::k_bar_max_height) * .5f, .width_ = k_bars_w,
-		      .height_ = Widgets::k_bar_max_height,});
+		Widgets::k_bars_compact,
+		0.f,
+		(Widgets::k_page_height - Widgets::k_bars_compact.max_) * .5f);
 }
 
 void stop() {
 	if(!context)
 		return;
-	for(const Handle h : {n.cover_, n.viewport_, n.cava_})
+	for(const Handle h : {n.cover_, n.viewport_, n.bars_.group_})
 		if(h)
 			context->destroy(h);
 	n = {};
