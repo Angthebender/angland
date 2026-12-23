@@ -21,6 +21,7 @@
 #include "backend/wayland.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/effects/compositor_effects.hpp"
+#include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/wifi/wifi.hpp"
 #include "backend/wminfo/wminfo.hpp"
@@ -156,8 +157,10 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	if(fds[6].revents != 0)
 		Bluetooth::process();
 
-	if(fds[7].revents != 0 && CompositorEffects::process())
+	if(fds[7].revents != 0 && CompositorEffects::process()) {
 		StateManager::refresh_zone();
+		Shortcuts::refresh();
+	}
 
 	if(fds[8].revents & POLLIN)
 		Control::process();

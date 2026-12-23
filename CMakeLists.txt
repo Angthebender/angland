@@ -67,6 +67,7 @@ add_subdirectory(src/utils)
 add_subdirectory(src/config)
 add_subdirectory(src/backend)
 add_subdirectory(src/backend/wminfo)
+add_subdirectory(src/backend/shortcuts)
 add_subdirectory(src/gpu)
 add_subdirectory(src/graphics)
 add_subdirectory(src/scene)
@@ -134,6 +135,7 @@ target_link_libraries(angland_app PUBLIC
         angland_config
         angland_platform
         angland_wminfo
+        angland_shortcuts
         angland_gpu_common
         angland_gfx
         angland_scene
@@ -164,6 +166,10 @@ enable_testing()
 add_executable(month_test tests/month_test.cpp)
 target_include_directories(month_test PRIVATE src/)
 add_test(NAME month COMMAND month_test)
+add_executable(shortcuts_test tests/shortcuts_test.cpp)
+target_link_libraries(shortcuts_test PRIVATE angland_shortcuts)
+target_compile_options(shortcuts_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME shortcuts COMMAND shortcuts_test)
 
 install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(ANGLAND_BUILD_VULKAN)

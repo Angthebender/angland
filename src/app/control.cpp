@@ -25,6 +25,7 @@
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/timer_view.hpp"
+#include "backend/ipc.hpp"
 #include "utils/log.hpp"
 
 using namespace std;
@@ -76,33 +77,6 @@ const Command* find_command(string_view name) {
 	return it == k_commands.end() ? nullptr : it;
 }
 
-bool make_address(sockaddr_un& address) {
-	const char* const runtime{getenv("XDG_RUNTIME_DIR")};
-	const char* const display{getenv("WAYLAND_DISPLAY")};
-	if(!runtime || !*runtime)
-		return false;
-	string_view name{display && *display ? display : "wayland-0"};
-	name.remove_prefix(name.find_last_of('/') + 1); // it may be a full path
-	path               = format("{}/angland-{}.sock", runtime, name);
-	address.sun_family = AF_UNIX;
-	if(path.size() >= sizeof(address.sun_path))
-		return false;
-	ranges::copy(path, address.sun_path);
-	return true;
-}
-
-int connect_running() {
-	sockaddr_un address{};
-	if(!make_address(address))
-		return -1;
-	const int client{socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0)};
-	if(client != -1 && connect(client, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == -1) {
-		close(client);
-		return -1;
-	}
-	return client;
-}
-
 }
 
 namespace Control {
@@ -117,7 +91,7 @@ int send(const string_view command) {
 			println("  {:<10} {}", c.name_, c.help_);
 		return name == "help" || name == "--help" || name == "-h" ? EXIT_SUCCESS : EXIT_FAILURE;
 	}
-	const int client{connect_running()};
+	const int client{Ipc::Island::connect_running()};
 	if(client == -1) {
 		println(stderr, "angland is not running");
 		return EXIT_FAILURE;
@@ -128,7 +102,7 @@ int send(const string_view command) {
 }
 
 bool is_running() {
-	const int running{connect_running()};
+	const int running{Ipc::Island::connect_running()};
 	if(running == -1)
 		return false;
 	close(running);
@@ -195,19 +169,20 @@ void open_settings() {
 }
 
 bool init() {
-	if(const int running{connect_running()}; running != -1) {
+	if(const int running{Ipc::Island::connect_running()}; running != -1) {
 		close(running);
 		return false;
 	}
-	sockaddr_un address{};
-	if(!make_address(address)) {
+	const auto address{Ipc::Island::get_address()};
+	if(!address) {
 		Log::logger(Log::LogLevel::Warning, "Control: no usable XDG_RUNTIME_DIR, commands are off");
 		return true;
 	}
+	path = address->sun_path;
 	unlink(path.c_str()); // left by a crash: nothing answered on it
 	fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 	const mode_t old_mask{umask(0177)};
-	const bool   is_bound{fd != -1 && bind(fd, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0};
+	const bool   is_bound{fd != -1 && bind(fd, reinterpret_cast<const sockaddr*>(&*address), sizeof(*address)) == 0};
 	umask(old_mask);
 	if(!is_bound) {
 		Log::logger(Log::LogLevel::Warning, "Control: cannot open {}: {}", path, strerror(errno));
