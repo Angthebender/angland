@@ -24,6 +24,11 @@ Evidence:
 
 ## Open
 
+### M-078 · P3 · untested · one recording in 120 had no orange sign after 0.7 s
+Found: 2026-12-23, systems-engineer, starting and stopping `pw-record` in the rig while other builds ran
+What happens: 1 of 120 screenshots taken 0.7 s after the start showed no sign. The cause is not known. It did not come back in
+80 more starts; in 25 timed ones the sign came after 337-484 ms and left after 237-329 ms.
+
 ### M-077 · P3 · gap · two test traps: the install prefix and the pulse socket
 Found: 2026-12-23, systems-engineer
 What happens: `cmake --preset release-gcc -DSOMETHING=ON` without `-DCMAKE_INSTALL_PREFIX` sets the prefix back to `/usr`; the
