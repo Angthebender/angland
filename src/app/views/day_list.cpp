@@ -191,6 +191,10 @@ void show(Object::Context& ctx, Handle parent, const Desc& arg_desc, bool should
 				entries.push_back(&entry);
 	rows.resize(entries.size());
 
+	// A list that scrolls ends between the two lines of a row: no text is cut, and one sees that there is more.
+	if(get_content_height() > desc.max_height_)
+		desc.max_height_ = (floor((desc.max_height_ + desc.end_) / k_row - .5f) + .5f) * k_row - desc.end_;
+
 	group    = ctx.create_group(parent, {.y_ = desc.y_, .width_ = Panel::k_width, .height_ = 0.f});
 	viewport = ctx.create_group(group,
 		{.x_ = Panel::k_padding - k_inset, .width_ = k_row_width, .height_ = get_height() + desc.end_});
