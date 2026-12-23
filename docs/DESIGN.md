@@ -29,7 +29,7 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | HUD | 248 x 38 | 19 | Volume, brightness, power |
 | Expanded | 372 x 84-160 | 36 | Player, notification, timer alert |
 | Drop panel | 372 x 84-238 | 36 | Timer page and its alert, 10 px below the pill, which keeps showing the time |
-| Panel | 372 x up to 420 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
+| Panel | 372 x up to 420, calendar with events 480 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
 
 Apple lists 36.67 pt compact height and expanded sizes of 371-408 x 84-160 pt **[HIG]**. The Panel size is our addition:
 a desktop has a pointer and no separate Control Center.
@@ -54,6 +54,12 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Sliders** are 40 px capsules that fill from the left, with the glyph inside. No knob, title or number.
 - **Calendar:** 40 px rows, weekends in secondary white, today in a red circle. Months lie under each other, so the buttons
   point up and down and scrolling moves the same way. The title goes back to today. The locale decides the first weekday.
+- **Events:** up to three 4 px dots under a day, one per calendar in its color, white on today's circle. The chosen day has a
+  `fill_hover` circle that springs from day to day; its events are listed below the month in rows of 40 px: a 4 px bar in the
+  calendar's color, title and start, then place and end in secondary. A list that scrolls ends between the two lines of a row.
+  Today is chosen on opening if it has events. Only rows with a link light up under the pointer.
+- **Calendar colors:** `#0A84FF` `#30D158` `#FF9F0A` `#BF5AF2` `#FF453A` `#64D2FF` `#FFD60A` `#AC8E68`.
+- One quiet 11 px line at the bottom offers to connect a calendar, or says that one is offline or does not load. Never two.
 
 **Status signs** sit at the right end of the collapsed pill: plain 8 px dots 4 px apart, microphone (orange in use, red while
 muted), then camera (green in use). No dot when nothing is in use. Dots sit in the margin beside the time, so they neither
