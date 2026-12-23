@@ -13,6 +13,14 @@ Everything that was missed, broken, skipped or assumed. Add an entry the moment 
 
 ## Template
 ```text
+### M-079 · P1 · bug · a quick flick of the pill was lost
+Found: 2026-12-23, lead, checking how to reach Glance; the director had not found that page either
+Where: `state_manager.cpp`, `sync_surface()`; `swipe_view.cpp`, `end_drag()`
+What happened: Hyprland ends a press once the pointer leaves the input area, and the area grew only a frame after the drag
+began. Quick drags failed in about 4 of 5 tries. A short flick was also judged by distance alone.
+Changed: the press takes the whole surface at once, and a flick carries on for 0.15 s, one page at most. 12 of 12 quick and
+8 of 8 short flicks land (`build/rig/flick.sh`). Waiting for the test-engineer.
+
 ### M-000 · P2 · bug · short title
 Found: date, by whom, while doing what
 Where: file:line or state

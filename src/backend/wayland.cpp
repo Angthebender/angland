@@ -1015,6 +1015,15 @@ void set_input_area(float x, float y, float width, float height) {
 	input_rect = {left, top, static_cast<int>(ceil(x + width)) - left, static_cast<int>(ceil(y + height)) - top};
 }
 
+void grab_input() {
+	if(!pointer_on)
+		return;
+	// Hyprland ends a press when the pointer leaves the input area; a quick flick is out before the next frame.
+	wl_surface_set_input_region(pointer_on->surface.get(), nullptr);
+	wl_surface_commit(pointer_on->surface.get());
+	pointer_on->input_sent = {-1, -1, -1, -1};
+}
+
 void set_island_area(float x, float y, float width, float height) {
 	// One pixel more on each side for the antialiased edge.
 	const int left{static_cast<int>(floor(x)) - 1};
