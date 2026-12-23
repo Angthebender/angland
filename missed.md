@@ -24,6 +24,56 @@ Evidence:
 
 ## Open
 
+### M-080 · P1 · untested · nothing of branch `shortcuts` has run in a compositor
+Found: 2026-12-23, systems-engineer. Starting the test rig was not permitted, and Hyprland has no headless mode of its own.
+What is UNVERIFIED: that Hyprland accepts the exact requests and the keys fire; binds after `configreloaded`; the shortcut inhibitor
+while recording; `angland glance`; the resting page at start and live; dragging to Glance (left, by reading `swipe_view.cpp`);
+idle CPU. Checked instead: a fake Hyprland socket (`tests/shortcuts_test.cpp`), the settings window drawn offscreen.
+To close: run `build/shots/live_check.sh` in a rig named `shortcuts`; it does all of these in one go.
+
+### M-081 · P2 · untested · keybinds with a hyprland.conf
+Found: 2026-12-23, systems-engineer
+What happens: without a Lua config the island sends `keyword bindd` and `keyword unbind`. Only the fake socket has seen them. There a
+bind of ours that shares its keys with a later foreign one cannot be removed alone, so it stays until the next reload.
+
+### M-082 · P3 · gap · binds made with a key code are not seen as a conflict
+Found: 2026-12-23, systems-engineer, writing the conflict check
+What happens: a bind on `code:28` has no key name in `j/binds`, so ours on the same key is added and both fire.
+
+### M-083 · P3 · gap · keybinds stay away if Hyprland does not answer after a reload
+Found: 2026-12-23, systems-engineer
+What happens: no answer within 150 ms changes nothing and is not tried again before the next reload, config change or start.
+
+### M-084 · P2 · design · keybind requests run on the frame loop
+Found: 2026-12-23, systems-engineer. CLAUDE.md forbids blocking calls there; the lead allowed small ones with a timeout.
+Measured with the fake socket: 0.3 ms for five binds next to 150 others; 150-160 ms once if the compositor hangs. The real
+Hyprland is not measured. It runs only at start, on exit, after a reload and when the keybinds change.
+
+### M-085 · P3 · untested · settings screenshots without blur and masks
+Found: 2026-12-23, ui-engineer
+What happens: the offscreen shots use Qt's software renderer. The wallpaper preview and the shelf icons of Glance are missing in them,
+so those were not seen in dark and light. The rest of every page was.
+
+### M-086 · P3 · bug · reloads were ignored when Hyprland refused the blur rule
+Found: 2026-12-23, systems-engineer, reading `compositor_effects.cpp`: `start()` closed the event socket when `apply()` failed.
+Then a changed window gap was missed, and keybinds would have been lost on a reload. Also `connect_unix()` set its timeouts only after
+connecting, where a full backlog can block. Both changed in 9c67d9c, not seen failing. Waiting for the test-engineer.
+
+### M-087 · P3 · design · "Pill shows" can differ from the pill
+Found: 2026-12-23, ui-engineer
+What happens: the setting says what the pill shows at start and when it is changed. Dragging the pill or `angland glance` does not write it
+back, so the page can say Time while the pill shows Glance.
+
+### M-088 · P2 · gap · a test command could have reached the real session
+Found: 2026-12-23, systems-engineer. It started the rig, sourced `env.sh` and sent binds without checking that the first two had worked.
+It was blocked before anything ran. `live_check.sh` checks before every `hyprctl` that the process behind the signature runs the rig's
+config file, and refused the real session with a forged `env.sh`.
+
+### M-089 · P3 · gap · the README's own bind lines collide with the default keybinds
+Found: 2026-12-23, systems-engineer
+What happens: README tells people to bind SUPER+SHIFT+M, C and F by hand. Whoever did sees "Your Hyprland config uses these keys" for
+three defaults (their own binds keep working). README belongs to the lead: say that the lines can go.
+
 ### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
 Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
 What happens: 2.4-2.8 % on two monitors, the same as `look` (2.3-2.6 %) run in turns with it; 1.87 % on one (one run). While other
@@ -306,3 +356,4 @@ Closed 2026-12-23 by the performance judge: it re-measured idle, Control Center,
 - Set XDG_CACHE_HOME in private test sessions, or the driver recompiles shaders and memory reads 50 MB high.
 - Check the state on screen before trusting a measurement. Three samples in phase 0 measured the wrong state.
 - Measure growth over the full window the budget names. Short windows hide steps.
+- Chain a test command to the check that it talks to the test session, never to the hope that the step before it worked.
