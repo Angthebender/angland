@@ -1,8 +1,9 @@
 # Angland: project rules for Claude Code
 
-A Dynamic Island for Arch Linux + Hyprland that feels like Alcove on the Mac. It is a GPL-3.0 fork of
-`enhaoswen/Tide-Island-New` (C++23, Wayland layer-shell, sokol on Vulkan/GLES). No Qt or JavaScript in the island process.
-The project is **Angland**. Ang is the director. Nothing we ship may be called Tide Island; only the license and credits name upstream.
+A Dynamic Island for Arch Linux + Hyprland that feels as if Apple had made it for the MacBook. GPL-3.0, C++23, Wayland
+layer-shell, sokol on Vulkan/GLES. No Qt or JavaScript in the island process.
+The project is **Angland**. Norden Sherpa (Ang) is its author and the director. The code it started from is credited in
+`ACKNOWLEDGEMENTS.md`, as the license requires, and named nowhere else in what we ship.
 
 ## How you lead
 You are the lead engineer and own the result, not only the code.

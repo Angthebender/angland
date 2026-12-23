@@ -16,7 +16,7 @@ Angland is meant to stay small and efficient. Changes are reviewed with these pr
 
 ## Reporting bugs
 
-[Open an issue](https://github.com/enhaoswen/Tide-Island-New/issues) and include as much of the following as
+[Open an issue](https://github.com/Angthebender/angland/issues) and include as much of the following as
 you can:
 
 - GPU model and active backend (Vulkan or OpenGL ES)
@@ -38,8 +38,8 @@ Typos, broken links, and clear bug fixes can be submitted directly as a pull req
 ## Development setup
 
 ```bash
-git clone https://github.com/enhaoswen/Tide-Island-New.git
-cd Tide-Island-New
+git clone https://github.com/Angthebender/angland.git
+cd angland
 cmake --preset debug-clang
 cmake --build --preset debug-clang
 ./build/debug-clang/angland
