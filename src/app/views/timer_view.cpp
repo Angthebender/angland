@@ -7,7 +7,6 @@
 #include <format>
 #include <limits>
 #include <numbers>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,6 +20,7 @@
 #include "app/state_manager.hpp"
 #include "app/views/digits.hpp"
 #include "app/views/palette.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/sysinfo/chime.hpp"
@@ -263,7 +263,7 @@ void dress(Button& b, const string_view glyph, const Look look) {
 	b.look_ = look;
 	context->rect(b.box_).set_color(look == Look::Solid ? Palette::k_orange
 			: look == Look::Tinted                        ? Palette::k_orange_soft
-														  : Palette::k_fill_hover);
+														  : Panel::k_fill_hover);
 	context->image(b.icon_).set_tint(look == Look::Solid ? Palette::k_on_orange
 			: look == Look::Tinted                         ? Palette::k_orange
 														   : Color::k_white);
@@ -323,7 +323,7 @@ void refresh_start() {
 	fade(n.primary_.box_, chosen > 0s ? 1.f : k_disabled, Timings::k_quick);
 }
 
-void turn_to(Wheel& w, const int index, const Spring& s = Springs::k_snappy, const optional<float> speed = {}) {
+void turn_to(Wheel& w, const int index, const Spring& s = Springs::k_snappy, const float speed = 0.f) {
 	w.index_ = index;
 	context->animate(Object::SAnimDesc{
 		.h_ = w.driver_, .to_ = static_cast<float>(index) * k_row, .s_ = s, .p_ = Prop::Y, .velocity_ = speed});
@@ -446,14 +446,14 @@ void build_wheels() {
 	const float band_y{(k_wheel_height - k_row) * .5f};
 	context->create_rect(area,
 		Object::RectDesc{
-			.frame_ = {.y_ = band_y, .width_ = k_wheel_width, .height_ = k_row}, .color_ = Palette::k_fill, .radius_ = k_band_radius});
+			.frame_ = {.y_ = band_y, .width_ = k_wheel_width, .height_ = k_row}, .color_ = Panel::k_fill, .radius_ = k_band_radius});
 	n.selection_ = context->create_rect(area,
 		Object::RectDesc{
 			.frame_  = {.x_ = static_cast<float>(column) * k_column_width + k_band_inset,
 						.y_      = band_y + k_band_inset,
 						.width_  = k_column_width - 2.f * k_band_inset,
 						.height_ = k_row - 2.f * k_band_inset},
-			.color_  = Palette::k_fill_hover,
+			.color_  = Panel::k_fill_hover,
 			.radius_ = k_band_radius - k_band_inset,
 		});
 
@@ -477,7 +477,7 @@ void build_wheels() {
 			row.text_ = Widgets::make_text(*context, row.box_, large_font, Color::k_white);
 		}
 		make_label(w.view_, {.x_ = k_unit_x, .y_ = band_y + 1.f, .width_ = k_unit_width, .height_ = k_row}, fonts.body_,
-			Palette::k_secondary, k_units[i], Object::Justify::Start);
+			Panel::k_secondary, k_units[i], Object::Justify::Start);
 		context->set_tag(w.view_, static_cast<uint32_t>(i));
 		context->on(w.view_,
 			EventType::Click | EventType::DragStart | EventType::Drag | EventType::DragEnd | EventType::Scroll, on_wheel);
@@ -493,7 +493,7 @@ void build_presets() {
 							.y_      = k_presets_y,
 							.width_  = k_preset_width,
 							.height_ = k_preset_height},
-				.color_  = Palette::k_fill,
+				.color_  = Panel::k_fill,
 				.radius_ = k_preset_height * .5f,
 			})};
 		context->set_layout(chip, Widgets::row(0.f));
@@ -531,7 +531,7 @@ void build_countdown() {
 		});
 	n.caption_ = make_label(n.body_,
 		{.x_ = (k_width - k_ring_inside) * .5f, .y_ = k_caption_y, .width_ = k_ring_inside, .height_ = k_caption_height},
-		fonts.caption_, Palette::k_secondary, "");
+		fonts.caption_, Panel::k_secondary, "");
 }
 
 void build_laps(const bool should_animate) {
@@ -546,9 +546,9 @@ void build_laps(const bool should_animate) {
 	float        y{};
 	for(const ClockTools::Lap& lap : laps) {
 		context->create_rect(list,
-			Object::RectDesc{.frame_ = {.x_ = k_lap_inset, .y_ = y, .width_ = width, .height_ = k_line}, .color_ = Palette::k_fill});
+			Object::RectDesc{.frame_ = {.x_ = k_lap_inset, .y_ = y, .width_ = width, .height_ = k_line}, .color_ = Panel::k_fill});
 		const Frame row{.x_ = k_lap_inset, .y_ = y, .width_ = width, .height_ = k_lap_height};
-		make_label(list, row, fonts.body_, Palette::k_secondary, format("Lap {}", lap.number_), Object::Justify::Start);
+		make_label(list, row, fonts.body_, Panel::k_secondary, format("Lap {}", lap.number_), Object::Justify::Start);
 		make_label(list, row, fonts.body_, Color::k_white, ClockMath::format_hundredths(lap.time_), Object::Justify::End);
 		y += k_lap_height;
 	}
@@ -587,7 +587,7 @@ void build_header() {
 	n.header_ = context->create_rect(n.content_,
 		Object::RectDesc{
 			.frame_  = {.x_ = (k_width - k_switch_width) * .5f, .y_ = k_switch_y, .width_ = k_switch_width, .height_ = k_switch_height},
-			.color_  = Palette::k_fill,
+			.color_  = Panel::k_fill,
 			.radius_ = k_switch_height * .5f,
 		});
 	context->set_clickable(n.header_, true);
@@ -595,7 +595,7 @@ void build_header() {
 	n.thumb_ = context->create_rect(n.header_,
 		Object::RectDesc{
 			.frame_  = {.x_ = k_switch_inset, .y_ = k_switch_inset, .width_ = k_thumb_width, .height_ = thumb_height},
-			.color_  = Palette::k_fill_hover,
+			.color_  = Panel::k_fill_hover,
 			.radius_ = thumb_height * .5f,
 		});
 	constexpr array<string_view, 2> k_names{"Timer", "Stopwatch"};
@@ -615,7 +615,7 @@ void refresh_header(const bool should_animate) {
 	Widgets::move_to(*context, n.thumb_, Prop::X, k_switch_inset + static_cast<float>(selected) * k_thumb_width, should_animate);
 	const array is_busy{ClockTools::get_countdown_phase() != Phase::Idle, ClockTools::get_stopwatch_phase() == Phase::Running};
 	for(size_t i{}; i < n.tabs_.size(); ++i)
-		context->text(n.tabs_[i]).set_color(i == selected ? Color::k_white : is_busy[i] ? Palette::k_orange : Palette::k_secondary);
+		context->text(n.tabs_[i]).set_color(i == selected ? Color::k_white : is_busy[i] ? Palette::k_orange : Panel::k_secondary);
 }
 
 void refresh_time() {
@@ -650,7 +650,7 @@ void refresh_controls(const bool should_animate) {
 			place(n.secondary_, left, k_ring_center, true, should_animate);
 			const auto end{system_clock::now() + duration_cast<system_clock::duration>(ClockTools::get_countdown_left())};
 			context->text(n.caption_).set_text(is_running ? "Ends " + Widgets::format_time(end) : "Paused");
-			digits.set_color(is_running ? Color::k_white : Palette::k_secondary);
+			digits.set_color(is_running ? Color::k_white : Panel::k_secondary);
 			break;
 		}
 		case Scene::Stopwatch: {
@@ -884,6 +884,11 @@ void raise_alert() {
 		StateManager::raise_alert();
 }
 
+// The one place the chime asks. Silent is not connected yet (M-060): this becomes Modes::is_silent().
+bool should_be_quiet() {
+	return false;
+}
+
 void on_change(const ClockTools::Change change) {
 	refresh_sign();
 	if(change == ClockTools::Change::Tick) {
@@ -901,7 +906,7 @@ void on_change(const ClockTools::Change change) {
 		if(n.content_)
 			refresh();
 	} else if(is_ringing) {
-		if(!Island::is_silent())
+		if(!should_be_quiet())
 			SysInfo::Chime::start();
 		raise_alert();
 	} else {
@@ -1020,7 +1025,7 @@ void start_banner(Object::Context& ctx, const Handle panel, const float y, const
 	ctx.set_floating(banner, true);
 	make_guard(banner, {.width_ = width, .height_ = k_banner_height});
 	ctx.create_rect(banner,
-		Object::RectDesc{.frame_ = {.x_ = k_padding, .width_ = width - 2.f * k_padding, .height_ = k_line}, .color_ = Palette::k_fill});
+		Object::RectDesc{.frame_ = {.x_ = k_padding, .width_ = width - 2.f * k_padding, .height_ = k_line}, .color_ = Panel::k_fill});
 	const float button_y{(k_banner_height - k_banner_button) * .5f};
 	build_alert_text(banner, {.x_ = k_padding, .y_ = button_y, .width_ = k_banner_button, .height_ = k_banner_button}, 3.f,
 		k_banner_glyph, k_padding + k_banner_button + k_gap, true);

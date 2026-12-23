@@ -24,12 +24,8 @@ Evidence:
 
 ## Open
 
-### M-064 · P2 · bug · hit testing a round node could break a precondition of std::clamp
-Found: 2026-12-23, ui-engineer, first ASan run of the timer page: the debug build stopped at `Assertion '!(__hi < __lo)'`
-Where: `src/scene/input.cpp`, `is_inside()`. A circle has radius = width / 2; at most scales rounding puts the upper bound below
-the lower one. It was there before for every round button; the press spring makes it likely. Release builds were not affected
-visibly, the result is one of two nearly equal bounds.
-Fixed on `timer` with min and max. Waiting for the test-engineer.
+### M-064 · P3 · process · M-052 was found and fixed twice
+Found: 2026-12-23, ui-engineer (timer), merging `foundation`: both branches had fixed `is_inside()`. The version of `foundation` is kept.
 
 ### M-063 · P2 · bug · the clock can be wrong for up to a minute after the computer slept
 Found: 2026-12-23, ui-engineer, while choosing a clock for the timer
@@ -49,9 +45,91 @@ Where: `status_items.cpp`: the row was centered, so `k_end` was split between bo
 Fixed on `timer`: the row starts at the left; 9 px behind a badge, 14 px behind digits.
 
 ### M-060 · P2 · gap · Silent does not silence the timer yet
-Found: 2026-12-23, ui-engineer. Same root as M-004: the toggle in Control Center is only a drawing and forgets its state.
-On `timer`: `Island::set_silent()` / `is_silent()` exist and the chime obeys them. `control_center.cpp` belongs to the branch
-`controls`; it must call `Island::set_silent()` on a click and show `Island::is_silent()` when it opens.
+Found: 2026-12-23, ui-engineer (timer). Same root as M-004: Silent has no state yet.
+Where: `src/app/views/timer_view.cpp`, `should_be_quiet()` returns false. It becomes `Modes::is_silent()` when `modes.hpp` is merged.
+
+### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
+Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
+What happens: 2.4-2.8 % on two monitors, the same as `look` (2.3-2.6 %) run in turns with it; 1.87 % on one (one run). While other
+builds loaded the machine both read higher, up to 3.8 %. Paused 0.00-0.05 %. Measure again on a quiet machine.
+Cause: drawing every frame twice. Test builds: leaving out all bar and time work saves about 0.1 %; drawing only the bars still
+costs 1.9-2.0 %; 24 fps instead of 30 costs 2.2 %. Expanding only the monitor under the pointer (M-027) would fix it.
+
+### M-036 · P3 · untested · visualizer colors with real songs
+Found: 2026-12-23, ui-engineer
+What happens: the ramp was tuned with a synthetic pop loop: -32 LUFS white, -14 LUFS green, -7.6 LUFS red all the
+time. Streams at -14 LUFS should be green; a loud master played from a file stays red. Not checked with real songs.
+
+### M-035 · P3 · perf · lyrics page redraws at 30 fps in silence
+Found: 2026-12-23, ui-engineer, reading the code
+Where: `src/app/views/swipe_view.cpp`, `on_tick()`. `Widgets::set_bars` now returns false when the bars rest and
+`Spectrum::set_sound_listener` wakes a sleeping view; the player uses both, this page does not yet.
+
+### M-034 · P3 · gap · artwork, title and bars fade in when the player opens
+Found: 2026-12-23, ui-engineer
+What should happen: DESIGN sections 1 and 7, they travel from the lyrics page. Needs shared nodes across views in the state manager.
+Also skipped: the title scrolling once on open (it is elided).
+
+### M-033 · P3 · gap · `fill` and `fill_hover` have no shared token file
+Found: 2026-12-23, ui-engineer
+Where: `music_player.cpp`, `cc_wifi.cpp`, `cc_bt.cpp`, `sysinfo.cpp` each define their own copy.
+
+### M-032 · P3 · design · Spotify heart is dim for good without the extension
+Found: 2026-12-23, ui-engineer
+What happens: kept from the base: it shows for any Spotify track and works only after `angland-spotify-setup`. Hide it instead?
+
+### M-031 · P3 · gap · empty player is as tall as a full one
+Found: 2026-12-23, ui-engineer
+Where: `StateManager` reads the constant `MusicPlayerView::k_height`. "Not Playing" is centered in 148 px; DESIGN section 3 says
+height follows content.
+
+### M-030 · P1 · bug · dragging the progress bar ends at the first move
+Found: 2026-12-23, ui-engineer; the base at b270299 does it too
+Where: `src/app/API.cpp`, `sync_drag_padding()`: the surface grows, the compositor sends a leave, the drag is cancelled.
+Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s). With both paddings set to 0 in a test copy it got
+159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, it sent 158.279 s. The track
+measured in the screenshot (left 824, width 265) gives (1020 - 824) / 265 * 214 s = 158.279 s. To close: the test-engineer repeats the drag.
+
+### M-057 · P3 · untested · password prompt at the new panel width
+Found: 2026-12-23, ui-engineer (controls)
+What happens: the Wi-Fi password field takes its width from the panel now (340 instead of 408 px). It was not opened, because
+that means clicking a real network. The same goes for the slide of the Wi-Fi and Bluetooth switches.
+
+### M-056 · P3 · design · long names are cut early in the Wi-Fi and Bluetooth capsules
+Found: 2026-12-23, ui-engineer (controls), looking at the new Control Center
+Where: `src/app/views/control_center.cpp`, `k_link_text`: 80 px, about 11 letters; the pages behind them show the full name.
+
+### M-055 · P2 · design · secondary text is hard to read over a white window
+Found: 2026-12-23, ui-engineer (controls), panels over a white background with the default 55 % tint
+What happens: white at 64 % on that grey is about 2.9:1 (computed), so dates, weekends and notes miss 4.5:1. The readability
+floor in DESIGN section 6 only counts full white. Affects every page.
+
+### M-054 · P3 · untested · brightness bar and battery ring on real hardware
+Found: 2026-12-23, ui-engineer (controls): this machine has no backlight and no system battery
+What happens: both were only seen in a throwaway build whose `SysInfo` returned made-up values (60 %; 82, 47 charging, 9 %).
+
+### M-053 · P3 · gap · timers do not count the time the computer sleeps
+Found: 2026-12-23, ui-engineer (controls), reading `src/backend/timer.cpp` (`CLOCK_MONOTONIC`) for the calendar's midnight
+What happens: a calendar left open over a suspend marks the old day until the sleep-free time to midnight has passed; closing
+and opening it corrects it. The clock has the same gap, for up to a minute. A boottime or realtime timerfd would fix both.
+
+### M-052 · P2 · bug · hit testing a round node could break the rule of std::clamp
+Found: 2026-12-23, ui-engineer (controls), ASan build with the pointer over a round button while it shrinks under a press
+Where: `src/scene/input.cpp`, `is_inside()`: with a radius of half the width, `x + r` can round to more than `x + w - r`.
+libstdc++ aborts in the debug build; the release build has undefined behavior that happens to be harmless.
+Fixed in the same commit: the upper bound is never below the lower one. Waiting for the test-engineer.
+
+### M-051 · P1 · bug · the island exits when a page holds more than about 120 textures
+Found: 2026-12-23, ui-engineer (controls), turning a calendar page whose days were 31 text nodes each
+Where: `src/graphics/texture.cpp`, `create()`: `Log::fatal` when sokol's image pool is full. The pool has its default size of
+128, and every text node owns one image. The Bluetooth and Wi-Fi pages create 24 rows with 3 to 4 images each.
+What should happen: a missing texture, not a dead island; or a larger `image_pool_size` in `renderer.cpp`.
+The calendar now draws a month into one texture. The fatal exit itself is still there.
+
+### M-050 · P3 · bug · the test rig can start with an empty WAYLAND_DISPLAY
+Found: 2026-12-23, ui-engineer (controls), starting the rig
+Where: `build/rig/up.sh` (not in git): it reads `hyprland.lock` as soon as the socket exists; Hyprland writes the display name
+a moment later, so `env.sh` got `WAYLAND_DISPLAY=`. Wait for the second line of the lock file. Only this rig's `env.sh` was fixed.
 
 ### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
 Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app

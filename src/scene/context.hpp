@@ -55,8 +55,7 @@ struct SAnimDesc {
 	float         delay_{};
 	Prop          p_{};
 	AnimCallback  on_done_{};
-	// Per second. Without it the spring keeps the speed of the animation it replaces.
-	std::optional<float> velocity_{};
+	float         velocity_{}; // added to the current velocity, per second
 };
 
 /// @brief Description of a timed animation.

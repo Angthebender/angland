@@ -111,15 +111,14 @@ bool Animator::start(Object::Context& ctx,
 	const Spring&                     s,
 	float                             delay,
 	AnimCallback                      on_done,
-	const optional<float>             velocity) {
+	float                             velocity) {
 	Entry* e{acquire(ctx, h, p)};
 	if(!e)
 		return false;
 
 	if(e->mode_ == Mode::Timed)
 		e->velocity_ = 0.f;
-	if(velocity)
-		e->velocity_ = *velocity;
+	e->velocity_ += velocity;
 	e->mode_    = Mode::Spring;
 	e->target_  = to;
 	e->delay_   = std::max(delay, 0.f);

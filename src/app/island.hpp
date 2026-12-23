@@ -13,7 +13,6 @@ struct IslandState {
 	bool      should_redraw_{true};
 	bool      is_running_{true};
 	bool      is_hidden_{}; // out of sight behind the screen edge, at the user's wish
-	bool      is_silent_{}; // the island makes no sound of its own
 	StateType state_{StateType::Clock};
 };
 
@@ -51,12 +50,6 @@ void quit();
 
 /// @brief Records whether the user hid the island.
 void set_hidden(bool is_hidden);
-
-/// @brief Sets whether the island keeps quiet.
-void set_silent(bool is_silent);
-
-/// @brief Returns true while the island must not make a sound.
-[[nodiscard]] bool is_silent();
 
 /// @brief Returns the active island state.
 [[nodiscard]] StateType get_state();

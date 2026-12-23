@@ -55,6 +55,7 @@ inline constexpr Spring k_expand{224.f, 24.f, 1.f};
 inline constexpr Spring k_collapse{322.f, 36.f, 1.f};
 inline constexpr Spring k_drop{130.f, 18.f, 1.f}; // coming down from behind the screen edge
 inline constexpr Spring k_press{816.f, 49.f, 1.f};
+inline constexpr Spring k_rubber{322.f, 22.f, 1.f}; // something stretched past its end, let go
 
 inline constexpr Spring k_smooth{280.f, 28.f, 1.f};
 inline constexpr Spring k_snappy{400.f, 32.f, 1.f};
@@ -86,7 +87,8 @@ inline constexpr Timing k_gentle{400.f, Ease::InOutCubic};
 /// @brief Drives spring and timed animations of node properties.
 class Animator {
 public:
-	/// @brief Starts a spring animation; returns false for an invalid handle or property.
+	/// @brief Starts a spring animation, adding `velocity` (per second) to the property's current one; returns false
+	/// for an invalid handle or property.
 	bool start(Object::Context& ctx,
 		Object::Handle          h,
 		Prop                    p,
@@ -94,7 +96,7 @@ public:
 		const Spring&           s,
 		float                   delay,
 		AnimCallback            on_done  = {},
-		std::optional<float>    velocity = {});
+		float                   velocity = 0.f);
 
 	/// @brief Starts a timed animation; returns false for an invalid handle or property.
 	bool start(Object::Context& ctx,

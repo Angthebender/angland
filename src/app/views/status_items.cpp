@@ -11,6 +11,7 @@
 #include "app/island.hpp"
 #include "app/views/digits.hpp"
 #include "app/views/palette.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/timer_view.hpp"
 #include "app/views/widgets.hpp"
 #include "graphics/image.hpp"
@@ -134,9 +135,9 @@ void build() {
 	if(clock_now)
 		make_clock();
 	if(has_mic())
-		make_badge(privacy.is_mic_muted_ ? "mic_off" : "mic_on", privacy.is_mic_muted_ ? Palette::k_red : Palette::k_orange);
+		make_badge(privacy.is_mic_muted_ ? "mic_off" : "mic_on", privacy.is_mic_muted_ ? Panel::k_red : Palette::k_orange);
 	if(has_camera())
-		make_badge("camera", Palette::k_green);
+		make_badge("camera", Panel::k_green);
 }
 
 void rebuild() {

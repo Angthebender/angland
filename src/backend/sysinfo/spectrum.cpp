@@ -45,6 +45,15 @@ constexpr float                     k_decay{0.08f};
 constexpr float                     k_stale_decay{0.8f}; // per get_levels call without new audio
 constexpr auto                      k_stale_after{chrono::milliseconds{120}};
 
+// Loudness keeps the absolute level the bands throw away: the RMS of each hop, in dBFS.
+constexpr float k_quiet_db{-48.f}; // reads 0
+constexpr float k_loud_db{-8.f};   // reads 1
+constexpr float k_hop_ms{1000.f * static_cast<float>(k_hop) / k_rate};
+constexpr float k_loudness_rise_ms{80.f}; // time constants
+constexpr float k_loudness_fall_ms{400.f};
+constexpr float k_loudness_stale_decay{0.92f}; // per get_loudness call without new audio
+constexpr float k_silence{0.005f};             // below this a reading is zero: nobody can see it
+
 struct State : PageAllocated {
 	pw_stream*                        stream_{};
 	array<float, k_fft_size>          ring_{};
@@ -55,10 +64,38 @@ struct State : PageAllocated {
 	array<float, k_bands>             levels_{};
 	array<float, k_bands>             average_db_{};
 	array<unsigned, k_bands>          heard_frames_{};
+	float                             loudness_{};
 	chrono::steady_clock::time_point  last_frame_{};
 };
 
 unique_ptr<State> state;
+
+void (*sound_listener)(){};
+
+[[nodiscard]] bool has_sound(const State& s) {
+	return s.loudness_ > 0.f || ranges::any_of(s.levels_, [](float v) { return v > 0.f; });
+}
+
+[[nodiscard]] bool is_stale(const State& s) {
+	return chrono::steady_clock::now() - s.last_frame_ > k_stale_after;
+}
+
+[[nodiscard]] float snap_silence(float v) {
+	return v < k_silence ? 0.f : v;
+}
+
+void measure_loudness(State& s) {
+	float power{};
+	for(size_t i{}; i < k_hop; ++i) {
+		const float v{s.ring_[(s.write_pos_ + k_fft_size - 1 - i) % k_fft_size]}; // newest hop
+		power += v * v;
+	}
+	const float db{10.f * log10(power / static_cast<float>(k_hop) + 1e-18f)};
+	const float target{clamp((db - k_quiet_db) / (k_loud_db - k_quiet_db), 0.f, 1.f)};
+	static const float rise{1.f - exp(-k_hop_ms / k_loudness_rise_ms)};
+	static const float fall{1.f - exp(-k_hop_ms / k_loudness_fall_ms)};
+	s.loudness_ = snap_silence(s.loudness_ + (target - s.loudness_) * (target > s.loudness_ ? rise : fall));
+}
 
 void fft(array<complex<float>, k_fft_size>& a) {
 	for(size_t i{1}, j{}; i < k_fft_size; ++i) {
@@ -86,6 +123,9 @@ void fft(array<complex<float>, k_fft_size>& a) {
 }
 
 void analyze(State& s) {
+	const bool was_silent{!has_sound(s)};
+	measure_loudness(s);
+
 	auto& bins{s.bins_};
 	for(size_t i{}; i < k_fft_size; ++i)
 		bins[i] = s.ring_[(s.write_pos_ + i) % k_fft_size] * s.window_[i]; // oldest sample first
@@ -112,9 +152,11 @@ void analyze(State& s) {
 			v = clamp(k_rest + (db - average) / k_range_db, 0.f, 1.f);
 		}
 		float& level{s.levels_[b]};
-		level += (v - level) * (v > level ? k_attack : k_decay);
+		level = snap_silence(level + (v - level) * (v > level ? k_attack : k_decay));
 	}
 	s.last_frame_ = chrono::steady_clock::now();
+	if(was_silent && sound_listener && has_sound(s))
+		sound_listener();
 }
 
 // Runs on the loop that SysInfo::Pipewire::dispatch iterates, so no locking is needed.
@@ -172,6 +214,7 @@ void start() {
 			);
 
 	// The shared context only has the protocol modules; new_simple builds a full one for this stream.
+	// Two hops per wakeup are still more than the bars draw, and a shorter period would hold for the whole graph.
 	s->stream_ = pw_stream_new_simple(loop,
 		"angland-spectrum",
 		pw_properties_new(PW_KEY_MEDIA_TYPE,
@@ -183,7 +226,7 @@ void start() {
 			PW_KEY_STREAM_CAPTURE_SINK,
 			"true",
 			PW_KEY_NODE_LATENCY,
-			"512/48000",
+			"1024/48000",
 			nullptr),
 		&k_events,
 		s.get());
@@ -227,10 +270,26 @@ array<float, k_bands> get_levels() {
 	if(!state)
 		return {};
 	// A suspended sink delivers nothing, so fade out instead of freezing on the last frame.
-	if(chrono::steady_clock::now() - state->last_frame_ > k_stale_after)
+	if(is_stale(*state))
 		for(float& v : state->levels_)
-			v *= k_stale_decay;
+			v = snap_silence(v * k_stale_decay);
 	return state->levels_;
+}
+
+float get_loudness() {
+	if(!state)
+		return 0.f;
+	if(is_stale(*state))
+		state->loudness_ = snap_silence(state->loudness_ * k_loudness_stale_decay);
+	return state->loudness_;
+}
+
+bool is_silent() {
+	return !state || !has_sound(*state);
+}
+
+void set_sound_listener(void (*listener)()) {
+	sound_listener = listener;
 }
 
 }

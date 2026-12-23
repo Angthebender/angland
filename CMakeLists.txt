@@ -10,7 +10,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(ANGLAND_BUILD_TESTS "Build the unit tests; run them with ctest" OFF)
 option(ANGLAND_BUILD_SETTINGS "Build the Qt Quick settings app" ON)
 option(ANGLAND_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(ANGLAND_WITH_UPOWER "Read battery state from UPower, polling sysfs only when it is unavailable" ON)
@@ -104,6 +103,8 @@ set(SRC
         src/app/views/sysinfo.cpp
         src/music/media.cpp
         src/app/views/custom_view.cpp
+        src/app/views/panel.cpp
+        src/app/views/slider.cpp
         src/app/views/control_center.cpp
         src/app/views/control_center.hpp
         src/app/views/cc_wifi.cpp
@@ -161,10 +162,13 @@ if(ANGLAND_BUILD_VULKAN)
     angland_add_executable(${ANGLAND_EXE_VULKAN} angland_gpu_vulkan)
 endif()
 
-if(ANGLAND_BUILD_TESTS)
-    enable_testing()
-    add_subdirectory(tests)
-endif()
+enable_testing()
+add_executable(month_test tests/month_test.cpp)
+target_include_directories(month_test PRIVATE src/)
+add_test(NAME month COMMAND month_test)
+add_executable(clock_math_test tests/clock_math_test.cpp src/app/clock_math.cpp)
+target_include_directories(clock_math_test PRIVATE src/)
+add_test(NAME clock_math COMMAND clock_math_test)
 
 install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(ANGLAND_BUILD_VULKAN)
@@ -175,4 +179,4 @@ install(DIRECTORY resource/ DESTINATION ${CMAKE_INSTALL_DATADIR}/angland)
 install(FILES integrations/spicetify/angland.js DESTINATION ${CMAKE_INSTALL_DATADIR}/angland/spicetify)
 install(PROGRAMS scripts/spotify-setup.py DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME angland-spotify-setup)
 configure_file(angland.service.in angland.service @ONLY)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/angland.service DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/angland.service DESTINATION ${CMAKE_INSTALL_DATADIR}/systemd/user)

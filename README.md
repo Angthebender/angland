@@ -1,29 +1,139 @@
+<div align="center">
+
+<img src="settings/angland-settings.png" width="112" alt="">
+
 # Angland
 
-A Dynamic Island for Hyprland, directed by Ang. One black pill at the top of every monitor that grows into what you
-need and shrinks back when you are done. No browser engine, no script runtime, about 35 MB of memory.
+**An Apple-like island for the Linux desktop.**
 
-> Early work. Things change between commits.
+One small pill at the top of your screen. It opens when you need it and steps aside when you don't.
 
-## Build and run
+[Install](#install) · [Use it](#use-it) · [Keybinds](#keybinds) · [Settings](#settings) · [Help](#help)
+
+<img src="docs/images/hero.png" width="100%" alt="The music player open at the top of the desktop">
+
+</div>
+
+## Why
+
+The Dynamic Island on the iPhone turned a hole in the screen into the nicest part of the phone. I wanted that on my desk,
+the way Apple might do it on a MacBook: quiet, smooth, one shape that changes instead of windows that pop up.
+
+I also wanted to find out what Claude can do. This is what it got me.
+
+*Norden Sherpa*
+
+## What it does
+
+<img src="docs/images/states.png" width="100%" alt="The clock, the volume, and the player with quiet and loud music">
+
+- **Music.** Artwork, title, time and controls. The bars move with the sound: white when it is quiet, green when it plays,
+  red when it gets loud.
+- **Volume and brightness.** The pill shows the change, then goes back to the time.
+- **Control Center.** Wi-Fi, Bluetooth, Silent, Night Mode and sound.
+- **Lyrics.** Drag the pill sideways while a song plays.
+- **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
+- **Every monitor.** Each one draws at its own refresh rate and scale.
+- **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
+
+**On the way:** timer and stopwatch, calendar, camera and microphone signs, notifications, Liquid Glass.
+
+> [!NOTE]
+> Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
+
+## Install
+
+On Arch Linux, get what it needs:
+
 ```bash
-cmake --preset release-gcc -DCMAKE_INSTALL_PREFIX=$PWD/build/prefix
-cmake --build --preset release-gcc && cmake --install build/release-gcc
-./build/prefix/bin/angland
+sudo pacman -S --needed git base-devel cmake ninja wayland libglvnd vulkan-headers vulkan-icd-loader pipewire \
+  freetype2 harfbuzz fontconfig libxkbcommon systemd-libs dbus curl libutf8proc \
+  qt6-base qt6-declarative qt6-wayland inter-font
 ```
-Needs CMake, a C++23 compiler, PipeWire, FreeType, HarfBuzz, xkbcommon and systemd headers, `vulkan-headers`, and Qt 6.7+
-for the settings app only. The design font is Inter (`inter-font`).
+
+Then build it. This takes a few minutes, installs into `~/.local`, and never asks for your password:
+
+```bash
+git clone https://github.com/Angthebender/angland.git
+cd angland
+./install.sh
+```
+
+Start it:
+
+```bash
+angland
+```
+
+To start it every time you log in:
+
+```bash
+systemctl --user enable --now angland
+```
+
+<details>
+<summary>Update or remove</summary>
+
+```bash
+git pull && ./install.sh     # update, then: angland quit && angland
+./install.sh --uninstall     # remove; your settings stay
+```
+</details>
+
+## Use it
+
+| Do this | To |
+| --- | --- |
+| Click the pill | Open the music player |
+| Right-click the pill | Open Control Center |
+| Drag it left or right | Switch between the clock, lyrics and your own page |
+| Drag it up | Hide it |
+| Click again, or press <kbd>Esc</kbd> | Close what is open |
+
+## Keybinds
+
+Every page is also a command, so any key can open it. For Hyprland:
+
+<table><tr><th>hyprland.lua</th><th>hyprland.conf</th></tr><tr><td>
+
+```lua
+hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("angland music"))
+hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("angland controls"))
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("angland toggle"))
+```
+
+</td><td>
+
+```ini
+bind = SUPER SHIFT, M, exec, angland music
+bind = SUPER SHIFT, C, exec, angland controls
+bind = SUPER SHIFT, F, exec, angland toggle
+```
+
+</td></tr></table>
+
+`angland help` lists all commands.
 
 ## Settings
-Run `angland-settings`. Everything is stored in `~/.config/angland/config.json`, which you can also edit by hand.
 
-## Graphics backend
-OpenGL ES on NVIDIA, Vulkan on AMD and Intel. Override with `ANGLAND_GFX_BACKEND=gles` or `vulkan`.
+<img src="docs/images/settings.png" width="100%" alt="The settings window">
 
-## Spotify liked songs (optional)
-`angland-spotify-setup` installs a small Spicetify extension; `--remove` takes it out again.
+Open **Angland Settings** from your launcher, or run `angland settings`. Changes show right away. They are stored in
+`~/.config/angland/config.json`, which you can edit by hand too.
 
-## Credits
-Angland is a fork of [Tide Island](https://github.com/enhaoswen/Tide-Island-New) by enhaoswen and its contributors, and
-stays under the same license, [GPL-3.0](LICENSE). It also stands on [sokol](https://github.com/floooh/sokol),
-[Glaze](https://github.com/stephenberry/glaze) and [stb](https://github.com/nothings/stb).
+## Help
+
+- **It does not start.** Run `angland run` to see its messages.
+- **No blur behind the pill.** Turn on blur in Hyprland's `decoration` settings.
+- **Graphics trouble.** Angland picks OpenGL on NVIDIA and Vulkan elsewhere. Try the other one with
+  `ANGLAND_GFX_BACKEND=gles angland run` or `vulkan`.
+- **Liked songs from Spotify.** `angland-spotify-setup` adds the heart button through Spicetify; `--remove` takes it out.
+- **Something else?** [Open an issue](https://github.com/Angthebender/angland/issues). To help build it, read
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Made by [Norden Sherpa](https://github.com/Angthebender) with [Claude Code](https://claude.com/claude-code). Free software under
+the [GPL-3.0](LICENSE). See the [acknowledgements](ACKNOWLEDGEMENTS.md) for the open-source work inside it.
+
+<sub>Not made or endorsed by Apple. Dynamic Island, iPhone and MacBook are trademarks of Apple Inc.</sub>

@@ -16,9 +16,9 @@ namespace {
 		return true;
 
 	radius = min(radius, std::min(fw, fh) * .5f);
-	// Not clamp(): in a circle rounding can put the upper bound a hair below the lower one.
-	const float dx{px - max(fx + radius, min(px, fx + fw - radius))};
-	const float dy{py - max(fy + radius, min(py, fy + fh - radius))};
+	// On a fully round side both bounds are the center, and rounding may swap them.
+	const float dx{px - clamp(px, fx + radius, max(fx + radius, fx + fw - radius))};
+	const float dy{py - clamp(py, fy + radius, max(fy + radius, fy + fh - radius))};
 	return dx * dx + dy * dy <= radius * radius;
 }
 
