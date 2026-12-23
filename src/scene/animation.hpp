@@ -93,7 +93,8 @@ public:
 		float                   to,
 		const Spring&           s,
 		float                   delay,
-		AnimCallback            on_done = {});
+		AnimCallback            on_done  = {},
+		std::optional<float>    velocity = {});
 
 	/// @brief Starts a timed animation; returns false for an invalid handle or property.
 	bool start(Object::Context& ctx,

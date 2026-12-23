@@ -55,6 +55,8 @@ struct SAnimDesc {
 	float         delay_{};
 	Prop          p_{};
 	AnimCallback  on_done_{};
+	// Per second. Without it the spring keeps the speed of the animation it replaces.
+	std::optional<float> velocity_{};
 };
 
 /// @brief Description of a timed animation.
@@ -397,6 +399,12 @@ public:
 
 	/// @brief Sets the layout configuration of a node.
 	void set_layout(Handle h, const LayoutData& layout);
+
+	/// @brief Changes only the padding of a node that has a layout.
+	void set_padding(Handle h, const Insets& padding);
+
+	/// @brief Takes a node out of its parent's layout, or puts it back: it stays where it is put and moves no sibling.
+	void set_floating(Handle h, bool is_floating);
 
 	/// @brief Removes the layout configuration of a node.
 	void clear_layout(Handle h);
