@@ -5,6 +5,9 @@ import AnglandSettings
 Window {
     id: root
 
+    // Name of the page to open on, from the command line.
+    property string startPage
+
     width: 760
     height: 560
     minimumWidth: 640
@@ -27,11 +30,13 @@ Window {
         width: 192
         height: parent.height
         focus: true
+        currentIndex: Math.max(0, pages.findIndex(page => page.title.toLowerCase() === root.startPage.toLowerCase()))
         pages: [
             {title: "Appearance", glyph: "appearance"},
             {title: "Position", glyph: "position"},
             {title: "Clock", glyph: "clock"},
             {title: "Glance", glyph: "custom"},
+            {title: "Calendars", glyph: "calendar"},
             {title: "Keybinds", glyph: "keyboard"},
             {title: "Advanced", glyph: "advanced"},
             {title: "About", glyph: "about"}
@@ -74,6 +79,7 @@ Window {
         CustomPage {
             enabled: stack.isEditable
         }
+        CalendarsPage {}
         KeybindsPage {
             enabled: stack.isEditable
         }

@@ -1,14 +1,17 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Row of dark colors that keep white text readable.
+// Row of colors, by default dark ones that keep white text readable.
 Control {
     id: control
 
     property string current
     signal picked(string color)
 
-    readonly property var colors: [
+    property string name: "Tint"
+    property bool compact
+    readonly property int cell: compact ? 22 : 28
+    property var colors: [
         {name: "Black", value: "#000000"},
         {name: "Graphite", value: "#3A3A3C"},
         {name: "Navy", value: "#10264F"},
@@ -27,23 +30,23 @@ Control {
 
     opacity: enabled ? 1 : 0.4
     implicitWidth: contentItem.implicitWidth
-    implicitHeight: 28
+    implicitHeight: cell
     padding: 0
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.Grouping
-    Accessible.name: "Tint"
+    Accessible.name: name
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
 
     background: Item {
         FocusRing {
             shown: control.visualFocus
-            parentRadius: 14
+            parentRadius: control.cell / 2
         }
     }
 
     contentItem: Row {
-        spacing: 4
+        spacing: control.compact ? 2 : 4
         Repeater {
             model: control.colors
 
@@ -54,8 +57,8 @@ Control {
                 required property var modelData
                 readonly property bool isCurrent: index === control.currentIndex
 
-                width: 28
-                height: 28
+                width: control.cell
+                height: control.cell
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.name
                 Accessible.checked: isCurrent
@@ -63,9 +66,9 @@ Control {
 
                 Rectangle {
                     anchors.centerIn: parent
-                    width: 28
-                    height: 28
-                    radius: 14
+                    width: control.cell
+                    height: control.cell
+                    radius: control.cell / 2
                     color: "transparent"
                     border.width: 2
                     border.color: swatch.isCurrent ? Theme.accent : Theme.fillPressed
@@ -74,7 +77,7 @@ Control {
 
                 Rectangle {
                     anchors.centerIn: parent
-                    width: mouse.pressed ? 18 : 20
+                    width: control.cell - (mouse.pressed ? 10 : 8)
                     height: width
                     radius: width / 2
                     color: swatch.modelData.value

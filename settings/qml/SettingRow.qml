@@ -11,6 +11,9 @@ Item {
     property string warning
     property string warningAction
     property string note
+    // Room before the labels, for something of the row's own.
+    property real inset: 0
+    property bool separated: y > 0 // the first row of a card has nothing to be separated from
     signal warningActionTriggered
     default property alias control: slot.data
 
@@ -18,8 +21,7 @@ Item {
     implicitHeight: layout.implicitHeight + warningSlot.height
 
     Rectangle {
-        // The first row of a card has nothing to be separated from.
-        visible: row.y > 0
+        visible: row.separated
         x: 12
         width: parent.width - 24
         height: 1
@@ -36,6 +38,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumHeight: 28
+            Layout.leftMargin: row.inset
             Layout.topMargin: 8
             Layout.bottomMargin: 8
             spacing: 2
@@ -97,7 +100,7 @@ Item {
         }
 
         Glyph {
-            x: 12
+            x: 12 + row.inset
             y: warningText.y + (warningText.lineCount > 1 ? 0 : (warningText.height - height) / 2)
             width: 14
             height: 14
@@ -118,7 +121,7 @@ Item {
             }
             Component.onCompleted: shownText = wanted
 
-            x: row.warning.length > 0 ? 32 : 12
+            x: (row.warning.length > 0 ? 32 : 12) + row.inset
             y: actionButton.visible ? Math.max(0, (actionButton.height - height) / 2) : 0
             width: parent.width - x - 12 - (actionButton.visible ? actionButton.width + 12 : 0)
             text: shownText

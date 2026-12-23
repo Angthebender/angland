@@ -12,6 +12,8 @@ set(ANGLAND_SETTINGS_QML
         qml/AboutPage.qml
         qml/AdvancedPage.qml
         qml/AppearancePage.qml
+        qml/CalendarRow.qml
+        qml/CalendarsPage.qml
         qml/ClockPage.qml
         qml/CustomItemsEditor.qml
         qml/CustomPage.qml
@@ -21,6 +23,7 @@ set(ANGLAND_SETTINGS_QML
         qml/IslandPreview.qml
         qml/KeyField.qml
         qml/KeybindsPage.qml
+        qml/LineField.qml
         qml/NumberField.qml
         qml/PercentSlider.qml
         qml/PositionPage.qml
@@ -48,7 +51,7 @@ qt_add_qml_module(angland_settings
         URI AnglandSettings
         VERSION 1.0
         QML_FILES ${ANGLAND_SETTINGS_QML}
-        SOURCES config_store.hpp config_store.cpp shortcut_store.hpp shortcut_store.cpp
+        SOURCES calendar_store.hpp calendar_store.cpp config_store.hpp config_store.cpp shortcut_store.hpp shortcut_store.cpp
         RESOURCES angland-settings.png
 )
 
@@ -59,7 +62,7 @@ target_compile_definitions(angland_settings PRIVATE
         ANGLAND_VERSION="${PROJECT_VERSION}"
 )
 target_link_libraries(angland_settings PRIVATE Qt6::Quick Qt6::QuickControls2 angland_config angland_platform angland_wminfo_detect
-        angland_shortcuts PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
+        angland_shortcuts angland_calendar PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
 
 set_target_properties(angland_settings PROPERTIES OUTPUT_NAME angland-settings)
 install(TARGETS angland_settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
