@@ -24,11 +24,6 @@ Evidence:
 
 ## Open
 
-### M-046 · P1 · perf · player with real music is over the CPU budget
-Found: 2026-12-23, lead, foundation 615d51a, two monitors at 240 and 120 Hz
-Measured: 3.8 % CPU, 108 wakeups per second, 39 MB with the player open and a song playing; the budget is 2 %. Paused 0.00 %.
-Three builds ran on the machine at the same time, so measure again on a quiet one before optimizing.
-
 ### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
 Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
 What happens: 2.4-2.8 % on two monitors, the same as `look` (2.3-2.6 %) run in turns with it; 1.87 % on one (one run). While other
