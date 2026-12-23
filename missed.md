@@ -24,6 +24,55 @@ Evidence:
 
 ## Open
 
+### M-015 · P3 · gap · docs disagree on branches and GitHub setup
+Found: 2026-12-23, lead, phase 0
+Where: the user's first message says one branch per phase and does not mention GitHub; `docs/GIT.md`, `CLAUDE.md` and
+`docs/PLAN.md` say one branch per module and create a private repo in phase 0.
+What happens: work is on local branch `baseline`. No GitHub repo was created and nothing was pushed. Ask the user.
+
+### M-014 · P3 · design · "Night Mode" label is cut to "Night M..."
+Found: 2026-12-23, lead, Control Center screenshot at scale 1
+Where: `src/app/views/control_center.cpp`, `k_toggle_text_max`
+
+### M-013 · P2 · bug · debug `quit` command crashes in exit
+Found: 2026-12-23, lead, ASan run after visiting every page
+Where: `src/command/command.cpp:82`, `exit(EXIT_SUCCESS)` without `Api::shutdown()`
+What happens: SEGV jumping to an unmapped address during exit, so the leak check never runs. Every page before it was clean.
+Cause: not proven. Likely static destructors running after the GPU driver was unloaded.
+
+### M-012 · P2 · gap · slow work on the frame loop
+Found: 2026-12-23, lead, reading the code
+Where: `src/music/media.cpp`, `fetch_artwork()` reads and decodes local album art synchronously (up to 16 MB). Downloaded
+art is also decoded on the main thread. CLAUDE.md forbids this. Not measured yet.
+
+### M-011 · P2 · design · radius does not follow the width and height spring
+Found: 2026-12-23, lead, reading the code
+Where: `src/app/state_manager.cpp`, `resize()`: W and H use `Springs::k_smooth`, radius uses `Timings::k_smooth`.
+What should happen: DESIGN section 7, all three from the same spring. Phase 2.
+
+### M-010 · P2 · gap · no clean shutdown on SIGTERM
+Found: 2026-12-23, lead, reading the code
+What happens: no signal handler exists, so systemd stopping the island kills it without `Api::shutdown()`. Needed before the
+IPC socket (it must be removed on exit).
+
+### M-009 · P1 · untested · real desktop, 240 Hz, frame pacing and glass cost not measured
+Found: 2026-12-23, lead, phase 0
+What happens: the baseline ran in a nested 60 Hz Hyprland without plugins, because measuring on the desktop means stopping
+the user's running island. At 240 Hz animations draw up to 4x the frames. Dropped frames and input latency need a tool.
+
+### M-008 · P1 · perf · compact music is over the CPU budget
+Found: 2026-12-23, lead, `scripts/perf.sh music` on GLES
+What happens: 2.73, 2.47 and 2.80 % compact and 3.20 % in the player, against 2 %. About 275 wakeups per second.
+Cause: partly known. 43 % of samples are in `clock_gettime`, 31 % in NVIDIA's EGL library, 11 % in our code. The caller of
+`clock_gettime` is not identified: call-graph recording failed. The view also redraws at 30 fps when no bar has moved.
+Vulkan uses 0.95 % for the same view, but about 80 MB more memory.
+
+### M-007 · P1 · perf · idle memory passes 40 MB after normal use on NVIDIA
+Found: 2026-12-23, lead, repeated Control Center opens
+What happens: 31-35 MB fresh, 40.7 MB after 26 opens, 47-48 MB after about 200, then flat (+40 kB over 50 more).
+Cause: `/dev/nvidia*` mappings grow from 3 to 16 MB. Our heap stays near 6 MB. Driver buffers, not a leak in our code.
+ARCHITECTURE says to report NVIDIA separately; ask the user whether the budget should exclude driver memory.
+
 ### M-006 · P2 · assumption · hyprglass can be tuned live for one layer
 Found: planning, from its README only
 What should happen: slider changes reach the island's preset through `hyprctl eval`. Not tested. Settle in the phase 3 spike.
@@ -34,7 +83,8 @@ Bands are scaled against their own average, so quiet and loud songs look the sam
 
 ### M-004 · P2 · gap · Night toggle has no effect; Silent likely the same
 Where: `src/app/views/control_center.cpp`, `Id::Night`, `Id::Mute`
-The click handler only updates the toggle, and no night-light code was found in `src`. Confirm by running it.
+The click handler only updates the toggle, and no night-light code was found in `src`.
+Confirmed 2026-12-23: clicked both in a nested session. They turn blue and say "On"; the code does nothing else.
 
 ### M-003 · P2 · design · default tint fails the readability floor
 Where: `src/config/config.hpp`, `color{"#00000044"}`
@@ -45,6 +95,7 @@ Known Hyprland issue #16073. Clear the blur region before the island leaves the 
 
 ### M-001 · P1 · untested · base has not been built or measured on this machine
 Budgets are targets, not measurements, until phase 0 is done.
+2026-12-23: release (GLES and Vulkan) and ASan build; numbers are in `docs/PLAN.md`. Waiting for a judge to close it.
 
 ## Closed
 

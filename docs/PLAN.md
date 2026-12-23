@@ -28,12 +28,39 @@ Then stop, show the user what changed and wait for their go-ahead.
 ## Baseline (phase 0)
 | Item | Value |
 | --- | --- |
-| Hyprland version, config type | |
-| GPU, driver, backend chosen | |
-| Monitor, scale, refresh rate | |
-| Idle CPU / PSS | |
-| Music CPU / PSS | |
-| Expanded CPU / PSS | |
-| Notification daemon in use | |
+| Hyprland version, config type | 0.57.2, Lua (`hyprland.lua`). `hyprglass` 1.2.0 is already installed and loaded |
+| GPU, driver, backend chosen | RTX 3060 Ti, NVIDIA 620.73.04, GLES (automatic choice) |
+| Monitor, scale, refresh rate | DP-1 1920x1080 at 240 Hz and HDMI-A-1 1920x1080 at 120 Hz, both scale 1 |
+| Idle CPU / PSS | 0.00 % / 31.1 MB fresh, 47-48 MB at rest after ~200 panel opens (M-007) |
+| Music CPU / PSS | Compact 2.5-2.8 % / 36-39 MB; player open 3.2 % / 36 MB. **Over the 2 % budget** (M-008). Paused: 0.00 % |
+| Expanded CPU / PSS | Control Center, still: 0.00 % / 32.3 MB |
+| Notification daemon in use | None. Nothing owns `org.freedesktop.Notifications` |
+
+Measured 2026-12-23 on upstream 9288a39, unmodified, release build, `scripts/perf.sh`, 10-60 s per sample.
+
+**Where:** a nested Hyprland 0.57.2 with one virtual 1920x1080 60 Hz output, no plugins, its own D-Bus session and a silent
+fake MPRIS player. The user's own island and session were left alone. Not the real 240 Hz desktop: see M-009.
+
+| Also measured | Value |
+| --- | --- |
+| Vulkan backend: idle / Control Center / compact music | 0.10 % 112 MB / 0.10 % 114 MB / 0.95 % 115 MB. About 80 MB more than GLES on NVIDIA |
+| Start to layer mapped, 5 runs | 280-361 ms, median 291 ms (budget 300) |
+| 50 pixel-verified Control Center open/close cycles | +40 kB once warmed up |
+| Nested Hyprland's own CPU during compact music | 1.1 % |
+| Old Quickshell island, idle, real session | 0.80 % / 269 MB / 256 wakeups per second, 8 processes |
+| Hidden or fullscreen | UNVERIFIED: the base has no hide feature |
+| Dropped frames, input-to-frame latency | UNVERIFIED: no frame-timing tool yet (M-009) |
 
 ## Task log
+
+### Phase 1, proposed (waiting for go-ahead)
+One module per branch, in this order. Riskiest first.
+
+1. `tests`: a CTest target with no new dependency, first tests for config parsing and color. Everything after it adds tests.
+2. `config`: atomic write (temp, fsync, rename), schema version and migrations, last-good fallback for a broken file.
+3. `config`: inotify watch through `MainLoop`, apply color, blur, zone, fps and page settings live, under 100 ms.
+4. `tokens`: DESIGN colors, type sizes, radii and springs in one header; move the views onto it. No visual redesign yet.
+5. `ipc`: SIGTERM/SIGINT through `signalfd` and a clean shutdown (M-010), then `$XDG_RUNTIME_DIR/island.sock`, mode 0600.
+6. `ipc`: `islandctl` with `toggle`, `close`, `show`, `hide`, `status`, `set`. Commands for later features answer "not available".
+7. `activities`: the activity manager (id, kind, priority, expiry) and its unit tests; move the OSD and pages onto it.
+8. Gate: config edit visible in under 100 ms, `islandctl toggle control-center` works, tests run, perf no worse than above.

@@ -57,7 +57,9 @@ Say what you actually ran. If something could not be tested, write `UNVERIFIED` 
 
 ## Commands
 ```bash
-cmake --preset release-gcc && cmake --build --preset release-gcc
+# Icons are loaded from the install prefix, so build with a local one and install into it (no sudo)
+cmake --preset release-gcc -DCMAKE_INSTALL_PREFIX=$PWD/build/prefix && cmake --build --preset release-gcc
+cmake --install build/release-gcc
 cmake --preset debug-clang-asan && cmake --build --preset debug-clang-asan
 systemctl --user stop tide-island-new tide-island   # never run two islands at once
 ./build/release-gcc/tide-island-new

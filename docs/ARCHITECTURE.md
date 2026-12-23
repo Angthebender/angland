@@ -30,24 +30,30 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 - Start modules on first use and release them when nothing needs them.
 - New **activity manager**: views no longer switch state directly. They submit `{id, kind, priority, compact, minimal, expanded, expires}`.
 
-## Known gaps in the base (found by reading the code; confirm in phase 0)
+## Known gaps in the base (confirmed in phase 0 against 9288a39)
 | Gap | Where |
 | --- | --- |
 | Config is read once; no live reload | `src/config`, `src/app/settings` |
 | No public IPC; commands exist only on stdin in debug builds | `src/command` |
-| Night toggle, and probably Silent, only flip visually | `control_center.cpp`, `Id::Night`, `Id::Mute` |
+| Night and Silent toggles only flip visually: clicked both, nothing else happens | `control_center.cpp`, `on_switch_click` |
 | No notifications, timer, weather, calendar, clipboard or shelf | n/a |
 | Spectrum levels are normalized, so loudness is lost | `sysinfo/spectrum.cpp` |
 | Blur is on/off and default tint is only 27 % black | `config.hpp`, `wayland.cpp` |
 | Always opens on the monitor the compositor picks, `TOP` layer | `wayland.cpp` |
 | No automated tests | n/a |
+| Config is written in place, not atomically | `config.cpp`, `write()` |
+| No signal handling; SIGTERM skips `Api::shutdown()` | `src/app` |
+| Width and height use a spring but radius uses a timed curve, so they do not move together | `state_manager.cpp`, `resize()` |
+| Local album art is read and decoded on the frame loop | `src/music/media.cpp`, `fetch_artwork()` |
+| Layer namespace is `tide-island`, the same as the old Quickshell island | `wayland.hpp` |
 
 ## Glass
 Start with a **spike** (phase 3) before building any UI:
 1. Record `hyprctl version`, and whether the config is `hyprland.lua` or `hyprland.conf`.
 2. Tier B: the existing blur region code. Known Hyprland bug (#16073, reported on 0.57.2): a blur region completely outside
    the surface blurs the whole surface for a frame. Clear the region **before** hiding or moving off-screen.
-3. Tier A: ask the user to install the plugin, then test on the island's namespace only:
+3. Tier A: on this machine the plugin is already installed (1.2.0) and configured in `~/.config/hypr/Plugins/hyprglass.lua`,
+   but no rule names the island. Ask before adding one, then test on the island's namespace only:
    ```lua
    if hl.plugin.hyprglass then
        local hg = hl.plugin.hyprglass
@@ -110,4 +116,6 @@ sudo pacman -S --needed base-devel git cmake ninja clang wayland wayland-protoco
   qt6-base qt6-declarative inter-font
 ```
 Runtime: `bluez`, `networkmanager` or `iwd`. Optional: `upower`, `hyprsunset`, `power-profiles-daemon`, `cliphist`,
-`wl-clipboard`. Verify the names in phase 0. The user runs `sudo`, not Claude.
+`wl-clipboard`. All names verified in phase 0. The user runs `sudo`, not Claude.
+Missing on this machine: `vulkan-headers` (without it only the GLES binary is built), `inter-font`, `hyprsunset`,
+`power-profiles-daemon`.
