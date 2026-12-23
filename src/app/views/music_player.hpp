@@ -6,9 +6,10 @@
 
 namespace MusicPlayerView {
 
-/// @brief Size of the expanded player.
-inline constexpr float k_width{410.f};
-inline constexpr float k_height{165.f};
+/// @brief Size and corner radius of the expanded player. The height is the content plus equal padding.
+inline constexpr float k_width{372.f};
+inline constexpr float k_height{148.f};
+inline constexpr float k_radius{36.f};
 
 /// @brief Font handles used by the music player view.
 struct Fonts {
@@ -20,7 +21,8 @@ struct Fonts {
 /// @brief Builds and starts the music player view on the given background.
 void start(Object::Context& ctx, Object::Handle bg, const Fonts& fonts);
 
-/// @brief Stops the music player and destroys its nodes.
+/// @brief Stops the music player. Destroys its content only while that still belongs to the background,
+/// so a caller may take the content away first, e.g. to fade it out.
 void stop();
 
 }
