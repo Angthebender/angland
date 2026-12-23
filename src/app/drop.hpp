@@ -11,6 +11,9 @@ namespace Drop {
 /// background is clicked.
 void init(Object::Context& ctx, Object::Handle root, Object::Handle pill, void (*on_click)(const Object::Event&));
 
+/// @brief Frees everything in the drop; call before the renderer goes.
+void shutdown();
+
 /// @brief Lets the drop out, or grows the ball, into a panel under the pill; also changes the size of an open one.
 void open(float width, float height, float radius);
 

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "app/control.hpp"
+#include "app/drop.hpp"
 #include "app/island.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
@@ -272,6 +273,7 @@ void shutdown() {
 	ClockView::shutdown();
 	StateManager::stop();
 	TimerView::shutdown();
+	Drop::shutdown();
 	SpotifyBridge::shutdown();
 	Media::shutdown();
 	Privacy::shutdown();

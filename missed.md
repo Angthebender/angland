@@ -40,6 +40,22 @@ Cause: the signs are a node of their own, without width beside the clock. As a g
 Fix: the old page fades as one group of the island's width (branch `liquid`).
 Evidence: `build/shots/music_in.png` before; after the fix see the report of the branch.
 
+### M-068 · P3 · untested · timer on a real suspend, a stopwatch over one hour, and the sound by ear
+Found: 2026-12-23, ui-engineer (timer). The rig cannot suspend the machine; the chime was only measured from a recording.
+
+### M-067 · P3 · perf · one or two wakeups per second at rest since the camera sign was merged
+Found: 2026-12-23, ui-engineer (timer), `cost.sh` in the rig while a program was using the camera
+Evidence: `privacy` build, without timer code: 2 wakeups/s; `timer` before that merge: 0. Which descriptor wakes it was not looked up,
+nor whether it stops when the camera is free.
+
+### M-066 · P1 · bug · the island crashed when it quit while a page was fading out
+Found: 2026-12-23, ui-engineer (timer), `angland wifi` twice, then `angland quit` within 0.1 s
+Evidence: `timer` release: segmentation fault in 3 of 3 runs, `sg_destroy_view` from `Context::~Context` in `exit()`. ASan builds stop at
+`Assertion '_sg.valid'`: 4 of 8 runs of `timer`, 5 of 8 of `privacy`, which has no timer code. The release build of `privacy` exited
+normally 3 of 3 times, by luck.
+Cause: `StateManager::stop()` ended the page on show but not those fading out; their textures were freed after the renderer.
+Fixed on `timer`: `stop()` destroys what is left. Waiting for the test-engineer.
+
 ### M-065 · P1 · bug · opening the timer over the Wi-Fi page could end the island (same limit as M-051)
 Found: 2026-12-23, ui-engineer (timer), ASan build switching quickly between Wi-Fi and the timer: `IMAGE_POOL_EXHAUSTED`, exit.
 Cause: a page that fades out keeps its textures. Wi-Fi has up to about 96, the timer's wheels, presets and tabs about 27, the

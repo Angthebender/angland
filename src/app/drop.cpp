@@ -86,6 +86,14 @@ void init(Object::Context& ctx, const Handle arg_root, const Handle arg_pill, vo
 	ctx.on(node, EventType::HoverEnter | EventType::HoverLeave, on_hover);
 }
 
+void shutdown() {
+	if(!context)
+		return;
+	context->rect(pill).set_pair(nullptr);
+	context->destroy(node);
+	context = nullptr;
+}
+
 void open(const float width, const float height, const float radius) {
 	go(Place::Below, width, height, radius);
 }

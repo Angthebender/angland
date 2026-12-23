@@ -740,6 +740,9 @@ void stop() {
 		default:
 			break;
 	}
+	// Pages still fading out hold textures, which must go before the renderer does.
+	for(const Object::Handle h : take_ghosts())
+		ctx.destroy(h);
 }
 
 }
