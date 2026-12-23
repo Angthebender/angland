@@ -32,7 +32,7 @@ What happens: with an empty NVIDIA shader cache the driver compiles our shaders 
 ### M-028 · P2 · untested · different scales, Vulkan and real 240 Hz with several monitors
 Found: 2026-12-23, lead
 What happens: both rig monitors and both of the user's are scale 1. All monitors are drawn at the sharpest one's scale;
-scale 1.25 / 2 mixes and the Vulkan path with two windows still need a run.
+two scale-2 monitors and the Vulkan path with two windows ran fine; mixed scales and 1.25 still need a run.
 
 ### M-027 · P2 · gap · all monitors mirror each other
 Found: 2026-12-23, lead, by design for now
@@ -56,12 +56,14 @@ Where: `src/backend/sysinfo/power.cpp:27`, `start_poll()`. Breaks the "no pollin
 Found: 2026-12-23, performance judge; the lead's own samples agree
 What happens: about 25 wakeups per second at idle, 20 of them from the driver's `[vkps] Update` thread, idle CPU up to 0.15 % (budget 0.1 %), and 112-115 MB in
 every state. GLES has none of this and is the automatic choice. So Vulkan is not a fix for M-008 on this GPU.
+2026-12-23: with two windows Vulkan had 142 wakeups per second at rest, 0.00 % CPU and 71 MB (warm cache, after unplugging monitors).
 
 ### M-020 · P3 · gap · nothing stops two islands running at once
 Found: 2026-12-23, completeness judge, from `rig` screenshots showing a second clock pill
 Cause: proven for the screenshots: the lead's earlier ASan process ignored SIGINT and was still running. `hyprctl layers`
 listed two layers. The lead's samples were taken before it started, and no island was running
 when the judges began. The base has no single-instance guard.
+Fixed in e9152fc: a second island on the same display exits with a message. Waiting for the test-engineer.
 
 ### M-019 · P2 · gap · audio controls and panel states missing
 Found: 2026-12-23, completeness judge; confirmed by the lead with grep
@@ -72,6 +74,7 @@ UI. No text for no adapter, daemon missing or empty list. Wi-Fi rows can reorder
 Found: 2026-12-23, completeness judge
 What happens: `build/release-gcc` points at Vulkan-Headers in a temp folder that a reboot can clear; the next configure or
 Vulkan build then fails. Ask the user to install `vulkan-headers`, then delete `build/release-gcc` and configure again.
+Fixed 2026-12-23: the director installed `vulkan-headers`; a clean configure and build pass. Waiting for the test-engineer.
 
 ### M-017 · P2 · untested · music cost with real audio
 Found: 2026-12-23, completeness judge
@@ -93,6 +96,7 @@ What happens: work is on local branch `baseline`. No GitHub repo was created and
 ### M-014 · P3 · design · "Night Mode" label is cut to "Night M..."
 Found: 2026-12-23, lead, Control Center screenshot at scale 1
 Where: `src/app/views/control_center.cpp`, `k_toggle_text_max`
+Gone with Inter at 13 px: "Night Mode" fits at scale 1 and 2. Waiting for the test-engineer.
 
 ### M-013 · P2 · bug · debug `quit` command crashes in exit
 Found: 2026-12-23, lead, ASan run after visiting every page
@@ -100,6 +104,7 @@ Where: `src/command/command.cpp:82`, `exit(EXIT_SUCCESS)` without `Api::shutdown
 What happens: SEGV jumping to an unmapped address during exit, so the leak check never runs: **leaks are UNVERIFIED**.
 Every page visited before it gave no ASan report. The log was not kept.
 Cause: not proven. Likely static destructors running after the GPU driver was unloaded.
+Fixed in e9152fc: `quit` leaves the loop instead of calling exit(). The leak check now runs: 1.6 kB in 5 one-time blocks, in libdbus and an unloaded driver module. Waiting for the test-engineer.
 
 ### M-012 · P2 · gap · slow work on the frame loop
 Found: 2026-12-23, lead, reading the code
@@ -110,11 +115,13 @@ art is also decoded on the main thread. CLAUDE.md forbids this. Not measured yet
 Found: 2026-12-23, lead, reading the code
 Where: `src/app/state_manager.cpp`, `resize()`: W and H use `Springs::k_smooth`, radius uses `Timings::k_smooth`.
 What should happen: DESIGN section 7, all three from the same spring. Phase 2.
+Fixed in e9152fc: width, height and radius use one spring. Waiting for the design judge.
 
 ### M-010 · P2 · gap · no clean shutdown on SIGTERM
 Found: 2026-12-23, lead, reading the code
 What happens: no signal handler exists, so systemd stopping the island kills it without `Api::shutdown()`. Needed before the
 IPC socket (it must be removed on exit).
+Fixed in e9152fc with signalfd; TERM ended the ASan build cleanly after every page. Waiting for the test-engineer.
 
 ### M-009 · P1 · untested · real desktop, 240 Hz, frame pacing and glass cost not measured
 Found: 2026-12-23, lead, phase 0
@@ -153,6 +160,7 @@ Confirmed 2026-12-23: clicked both in a nested session. They turn blue and say "
 ### M-003 · P2 · design · default tint fails the readability floor
 Where: `src/config/config.hpp`, `color{"#00000044"}`
 27 % black. White text on a white window is unreadable; DESIGN section 6 asks for a 54 % floor.
+Fixed 2026-12-23: the default is now `#0000008c`, 55 % black. Waiting for the test-engineer.
 
 ### M-002 · P2 · gap · full-surface blur flash when hiding
 Known Hyprland issue #16073. Clear the blur region before the island leaves the screen, then test it.

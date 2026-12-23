@@ -36,6 +36,7 @@ panel, HUD, notification, live activity (call, timer, music), rest. A HUD never 
 inside it. When it leaves, the island returns to what it was showing.
 
 ## 3. Layout
+- The gap below the pill equals the gap above it (10 px), whatever window gaps the compositor adds.
 - Grid of 4. Expanded padding 16, compact padding 8 around round elements.
 - **Concentric corners [HIG]:** inner radius = outer radius - padding, minimum 8. Compute it; never hard-code it.
 - Equal margins on every side of a rounded element **[HIG]**. Leading and trailing sides should balance.
@@ -133,6 +134,7 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
 | `expand` | 0.42 s / 0.80 | 224, 24 | Rest or compact to expanded |
 | `collapse` | 0.35 s / 1.00 | 322, 36 | Closing. No bounce |
 | `swipe` | 0.38 s / 0.86 | 273, 28 | Page change after release |
+| `drop` | 0.55 s / 0.79 | 130, 18 | A hidden island coming back down |
 | `press` | 0.22 s / 0.86 | 816, 49 | Press to 0.97, hover to 1.03 |
 
 - Width, height and radius move together from the same spring, anchored at the top center.
@@ -140,6 +142,8 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
   over 200 ms, scale 0.96 to 1. Shared elements travel instead of fading.
 - **Interruptible:** clicking mid-animation reverses it from the current position and speed.
 - Drags follow the pointer 1:1. On release use its velocity. Past the end, resist with a rubber band.
+- **First start:** a dot grows into the pill in place. **Hidden** (swipe up, or `angland hide`): it slides up behind the edge
+  and the windows get its space. **Back:** it drops down as a dot and opens on the way.
 - Nothing lasts over 2 s **[HIG]**. HUD stays 1.25 s after the last change, notifications 5 s, paused while hovered.
 - Detaching a second activity: the bubble stretches out of the pill's side and separates. Merging is the reverse.
 - **Reduce motion:** replace springs, scale and drift with a 150 ms cross-fade. The visualizer keeps color but moves at most 30 %.
@@ -179,6 +183,7 @@ other faster than 80 ms. Paused: bars settle to dots in 250 ms, then capture and
 | Horizontal drag or two-finger swipe | Change page, or skip track when music shows (setting) |
 | Scroll on the island | Volume |
 | Right-click | Settings |
+| Drag the pill up | Hide. Resting the pointer at the top edge for 120 ms brings it back |
 | Tab, arrows, Return | Move and activate in panels, with a visible focus ring |
 
 The island takes keyboard focus only for an open panel that needs it. Clicks outside the visible shape pass through to
