@@ -15,11 +15,15 @@
 
 namespace LyricsMpris::Detail {
 
-/// @brief Describes an HTTP request queued by a provider.
+/// @brief Describes a queued HTTP request.
 struct HttpRequest {
 	uint64_t    id_{};
 	std::string url_{};
 	std::string referer_{};
+	// What the last answer was marked with; an unchanged document then comes back as status 304 without a body.
+	std::string etag_{};
+	std::string last_modified_{};
+	bool        is_https_only_{}; // redirects included
 };
 
 /// @brief Describes a completed HTTP response.
@@ -28,9 +32,12 @@ struct HttpResponse {
 	std::string body_{};
 	CURLcode    error_{};
 	long        status_{};
+	std::string etag_{};
+	std::string last_modified_{};
+	bool        is_too_large_{}; // cut off at Options::max_response_bytes_
 };
 
-/// @brief Nonblocking multi-handle HTTP client for lyrics providers.
+/// @brief Nonblocking multi-handle HTTP client for lyrics, covers and calendars.
 class Http {
 public:
 	/// @brief Creates an HTTP client with the given resource limits.

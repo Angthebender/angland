@@ -80,6 +80,7 @@ add_subdirectory(src/backend/sysinfo)
 add_subdirectory(src/backend/wifi)
 add_subdirectory(src/backend/bluetooth)
 add_subdirectory(src/backend/privacy)
+add_subdirectory(src/backend/calendar)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -155,6 +156,7 @@ target_link_libraries(angland_app PUBLIC
         angland_wifi
         angland_bluetooth
         angland_privacy
+        angland_calendar
 )
 
 target_compile_options(angland_app PRIVATE
@@ -189,6 +191,12 @@ add_executable(shortcuts_test tests/shortcuts_test.cpp)
 target_link_libraries(shortcuts_test PRIVATE angland_shortcuts)
 target_compile_options(shortcuts_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME shortcuts COMMAND shortcuts_test)
+foreach(name calendar_ics calendar_feed)
+    add_executable(${name}_test tests/${name}_test.cpp)
+    target_link_libraries(${name}_test PRIVATE angland_calendar)
+    target_compile_options(${name}_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME ${name} COMMAND ${name}_test)
+endforeach()
 
 install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(ANGLAND_BUILD_VULKAN)
