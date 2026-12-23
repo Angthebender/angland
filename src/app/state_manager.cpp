@@ -332,9 +332,14 @@ void on_drop_click(const Object::Event& e) {
 
 // A page may be as wide as the surface; with a ball beside it, both have to fit.
 void make_room_for_ball() {
-	Widgets::reserve_ball(TimerBall::has_clock());
+	static bool has_room{};
+	const bool  has_ball{TimerBall::has_clock()};
+	// Rebuilding the page comes back here, so remember first.
+	if(exchange(has_room, has_ball) == has_ball)
+		return;
+	Widgets::reserve_ball(has_ball);
 	const StateType state{Island::get_state()};
-	if((state == StateType::Lyrics || state == StateType::Custom) && !ctx.is_dragging() &&
+	if(has_ball && (state == StateType::Lyrics || state == StateType::Custom) && !ctx.is_dragging() && !StateManager::is_hidden() &&
 		static_cast<float>(SwipeView::get_width(state)) > Widgets::get_page_max_width())
 		start_view(state, 0.f);
 }

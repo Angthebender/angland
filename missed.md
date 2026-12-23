@@ -32,6 +32,19 @@ Evidence:
 
 ## Open
 
+### M-092 · P3 · bug · a 640 px lyrics page with both dots is wider than the surface under the pointer
+Found: 2026-12-23, ui-engineer (liquid), while fitting the ball. Calculated, not seen: 640 + 31 px for two dots, times 1.03 for
+the hover, is 691 px; the surface has 680. With one dot it is 679 and fits. The ends would be cut off by 5 px each.
+Not from the ball: with a ball out, pages stop at 528 px, which leaves room for two dots, the hover and the ball.
+
+### M-091 · P1 · bug · a wide page and a ball emptied the texture pool
+Found: 2026-12-23, ui-engineer (liquid), a very long title on the lyrics page, a dot, then `angland timer 9m`
+What happens / what should happen: "No room for a 373*15 texture"; the title vanished. The page should only get narrower.
+Cause: `make_room_for_ball()` compared the width with its signs to a limit without them, so it rebuilt the page from inside
+the rebuild until the pool was empty. Never merged anywhere.
+Fix: it rebuilds once, when the room is taken (branch `liquid`).
+Evidence: `build/shots/wide.png` and an empty error log after the fix.
+
 ### M-090 · P2 · bug · the camera and microphone dots jump onto the clock while a panel opens
 Found: 2026-12-23, ui-engineer (liquid), slow-motion film of the pill growing into the player with a camera in use.
 Where: `src/scene/layout.cpp` centers every ghost, `take_ghosts` in `src/app/state_manager.cpp`. Came with the dots of `foundation`.
