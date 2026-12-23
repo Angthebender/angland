@@ -13,6 +13,10 @@ Everything that was missed, broken, skipped or assumed. Add an entry the moment 
 
 ## Template
 ```text
+### M-095 · P2 · perf · the open page of a timer under six minutes redrew at 30 fps
+Found: 2026-12-23, lead, measuring after the merge: 2 % and 122 wakeups/s with 5 min left, 5 wakeups/s with 20 min
+Where: `clock_tools.cpp`, `get_next()`: whole seconds divided by 360 gave 0. Fixed the same day; waiting for the test-engineer.
+
 ### M-079 · P1 · bug · a quick flick of the pill was lost
 Found: 2026-12-23, lead, checking how to reach Glance; the director had not found that page either
 Where: `state_manager.cpp`, `sync_surface()`; `swipe_view.cpp`, `end_drag()`

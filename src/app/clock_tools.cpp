@@ -76,7 +76,7 @@ optional<Duration> get_next(const Duration now) {
 		if(is_seen(ClockTools::Viewer::Ball) || is_seen(ClockTools::Viewer::TimerPage))
 			by(now + ClockMath::get_until_tick_down(left));
 		if(is_seen(ClockTools::Viewer::TimerPage))
-			by(now + max<Duration>(k_frame, countdown.length_ / k_ring_steps));
+			by(now + max<Duration>(k_frame, Duration{countdown.length_} / k_ring_steps));
 	}
 	if(stopwatch.span_.is_running()) {
 		if(is_seen(ClockTools::Viewer::StopwatchPage))
