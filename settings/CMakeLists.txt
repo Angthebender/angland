@@ -2,7 +2,10 @@ find_package(Qt6 6.7 REQUIRED COMPONENTS Quick QuickControls2)
 
 qt_standard_project_setup(REQUIRES 6.7)
 
-qt_add_executable(angland_settings main.cpp)
+qt_add_executable(angland_settings main.cpp
+        keyboard.cpp
+        ${PROJECT_SOURCE_DIR}/third_party/wayland/keyboard-shortcuts-inhibit-unstable-v1-protocol.c
+)
 
 set(ANGLAND_SETTINGS_QML
         qml/Main.qml
@@ -16,6 +19,8 @@ set(ANGLAND_SETTINGS_QML
         qml/Glyph.qml
         qml/HexField.qml
         qml/IslandPreview.qml
+        qml/KeyField.qml
+        qml/KeybindsPage.qml
         qml/NumberField.qml
         qml/PercentSlider.qml
         qml/PositionPage.qml
@@ -30,6 +35,7 @@ set(ANGLAND_SETTINGS_QML
         qml/Theme.qml
         qml/TintSwatches.qml
         qml/ToggleSwitch.qml
+        qml/WindowThumbnails.qml
 )
 
 foreach(file IN LISTS ANGLAND_SETTINGS_QML)
@@ -42,16 +48,18 @@ qt_add_qml_module(angland_settings
         URI AnglandSettings
         VERSION 1.0
         QML_FILES ${ANGLAND_SETTINGS_QML}
-        SOURCES config_store.hpp config_store.cpp
+        SOURCES config_store.hpp config_store.cpp shortcut_store.hpp shortcut_store.cpp
         RESOURCES angland-settings.png
 )
 
-target_include_directories(angland_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(angland_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${WAYLAND_CLIENT_INCLUDE_DIRS})
+target_include_directories(angland_settings SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/wayland)
 target_compile_definitions(angland_settings PRIVATE
         ANGLAND_RESOURCE_DIR="${ANGLAND_INSTALL_RESOURCE_DIR}"
         ANGLAND_VERSION="${PROJECT_VERSION}"
 )
-target_link_libraries(angland_settings PRIVATE Qt6::Quick Qt6::QuickControls2 angland_config angland_platform angland_wminfo_detect)
+target_link_libraries(angland_settings PRIVATE Qt6::Quick Qt6::QuickControls2 angland_config angland_platform angland_wminfo_detect
+        angland_shortcuts PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
 
 set_target_properties(angland_settings PROPERTIES OUTPUT_NAME angland-settings)
 install(TARGETS angland_settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

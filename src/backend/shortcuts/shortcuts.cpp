@@ -127,7 +127,8 @@ void update() {
 namespace Shortcuts {
 
 void start(span<const Config::Shortcut> shortcuts) {
-	if(is_started || WmInfo::detect_compositor().compositor != WmInfo::Compositor::Hyprland)
+	if(is_started || WmInfo::detect_compositor().compositor != WmInfo::Compositor::Hyprland ||
+		Ipc::Hyprland::get_socket_dir().empty())
 		return;
 	error_code ec{};
 	session.program_ = filesystem::read_symlink("/proc/self/exe", ec).string();
