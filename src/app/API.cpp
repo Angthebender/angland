@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <string_view>
+#include <utility>
 
 #include "app/control.hpp"
 #include "app/island.hpp"
@@ -11,8 +12,10 @@
 #include "app/settings.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/clock_view.hpp"
+#include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "backend/effects/compositor_effects.hpp"
+#include "backend/privacy/privacy.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
@@ -87,6 +90,23 @@ void on_pointer_scroll(float dy) {
 	StateManager::get_context().pointer_scroll(dy);
 }
 
+void start_privacy() {
+	Privacy::set_listener([](const Privacy::State& state) {
+		StatusItems::set_privacy({
+			.is_camera_on_ = state.is_camera_on_,
+			.is_mic_on_    = state.is_mic_on_,
+			.is_mic_muted_ = state.is_mic_muted_,
+		});
+	});
+	Privacy::Paths paths{};
+#ifndef NDEBUG
+	// Test hook: a directory with fake devices, so that no test has to turn on a camera.
+	if(const char* const dev{getenv("ANGLAND_TEST_DEV_DIR")})
+		paths.dev_ = dev;
+#endif
+	Privacy::init(std::move(paths));
+}
+
 void on_pointer_leave() {
 	Timer::cancel(reveal_timer);
 	reveal_timer = {};
@@ -124,6 +144,9 @@ void init() {
 
 	SysInfo::init();
 	Log::logger(Log::LogLevel::Debug, "Sysinfo initialized successfully");
+
+	start_privacy();
+	Log::logger(Log::LogLevel::Debug, "Privacy initialized successfully");
 
 	CompositorEffects::start(config.color.get_rgba()[3]);
 
@@ -245,6 +268,7 @@ void shutdown() {
 	StateManager::stop();
 	SpotifyBridge::shutdown();
 	Media::shutdown();
+	Privacy::shutdown();
 	SysInfo::shutdown();
 	WmInfo::stop();
 	CompositorEffects::stop();

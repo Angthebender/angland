@@ -25,6 +25,7 @@
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/timer_view.hpp"
+#include "backend/privacy/privacy.hpp"
 #include "utils/log.hpp"
 
 using namespace std;
@@ -67,6 +68,7 @@ constexpr array k_commands{
 	Command{"timer", "open or close the timer", [](string_view) { open_timer(TimerView::Tab::Timer); }},
 	Command{"stopwatch", "open or close the stopwatch", [](string_view) { open_timer(TimerView::Tab::Stopwatch); }},
 	Command{"calendar", "open or close the calendar", [](string_view) { toggle_page(StateType::Calendar); }},
+	Command{"mic", "mute or unmute the microphone", [](string_view) { Privacy::toggle_mic_mute(); }},
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };
 

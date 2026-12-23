@@ -65,6 +65,8 @@ optional<SysInfo::Volume> current{};
 bool                      has_pending_change{};
 bool                      is_lost{};
 
+SysInfo::Pipewire::CoreListener core_listener{};
+
 Card                         card{};
 uint32_t                     card_id{SPA_ID_INVALID};
 int                          profile_device{-1};
@@ -327,6 +329,8 @@ const pw_core_events k_core_events{[] {
 }()};
 
 void disconnect() {
+	if(core && core_listener)
+		core_listener(nullptr);
 	unbind_node();
 	if(metadata) {
 		spa_hook_remove(&metadata_hook);
@@ -356,6 +360,8 @@ bool connect() {
 	pw_core_add_listener(core, &core_hook, &k_core_events, nullptr);
 	registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
 	pw_registry_add_listener(registry, &registry_hook, &k_registry_events, nullptr);
+	if(core_listener)
+		core_listener(core);
 	return true;
 }
 
@@ -444,6 +450,12 @@ bool dispatch() {
 
 pw_loop* get_loop() {
 	return loop;
+}
+
+void set_core_listener(CoreListener listener) {
+	core_listener = listener;
+	if(core && core_listener)
+		core_listener(core);
 }
 
 optional<Volume> get_volume() {
