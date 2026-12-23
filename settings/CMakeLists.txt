@@ -1,22 +1,35 @@
-find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Quick QuickControls2)
 
-qt_standard_project_setup(REQUIRES 6.5)
+qt_standard_project_setup(REQUIRES 6.7)
 
 qt_add_executable(angland_settings main.cpp)
 
 set(ANGLAND_SETTINGS_QML
         qml/Main.qml
-        qml/Theme.qml
-        qml/IslandPage.qml
-        qml/GeneralPage.qml
-        qml/SettingsPage.qml
-        qml/SettingsSection.qml
-        qml/SettingRow.qml
-        qml/Segmented.qml
-        qml/ToggleSwitch.qml
-        qml/FieldInput.qml
-        qml/NumberField.qml
+        qml/AboutPage.qml
+        qml/AdvancedPage.qml
+        qml/AppearancePage.qml
+        qml/ClockPage.qml
         qml/CustomItemsEditor.qml
+        qml/CustomPage.qml
+        qml/FocusRing.qml
+        qml/Glyph.qml
+        qml/HexField.qml
+        qml/IslandPreview.qml
+        qml/NumberField.qml
+        qml/PercentSlider.qml
+        qml/PositionPage.qml
+        qml/PushButton.qml
+        qml/Segmented.qml
+        qml/SettingRow.qml
+        qml/SettingsGroup.qml
+        qml/SettingsPage.qml
+        qml/Sidebar.qml
+        qml/StatusBanner.qml
+        qml/TextLabel.qml
+        qml/Theme.qml
+        qml/TintSwatches.qml
+        qml/ToggleSwitch.qml
 )
 
 foreach(file IN LISTS ANGLAND_SETTINGS_QML)
@@ -30,11 +43,14 @@ qt_add_qml_module(angland_settings
         VERSION 1.0
         QML_FILES ${ANGLAND_SETTINGS_QML}
         SOURCES config_store.hpp config_store.cpp
-        RESOURCES fonts/Lora-Regular.ttf
+        RESOURCES angland-settings.png
 )
 
 target_include_directories(angland_settings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(angland_settings PRIVATE ANGLAND_RESOURCE_DIR="${ANGLAND_INSTALL_RESOURCE_DIR}")
+target_compile_definitions(angland_settings PRIVATE
+        ANGLAND_RESOURCE_DIR="${ANGLAND_INSTALL_RESOURCE_DIR}"
+        ANGLAND_VERSION="${PROJECT_VERSION}"
+)
 target_link_libraries(angland_settings PRIVATE Qt6::Quick Qt6::QuickControls2 angland_config angland_platform angland_wminfo_detect)
 
 set_target_properties(angland_settings PROPERTIES OUTPUT_NAME angland-settings)

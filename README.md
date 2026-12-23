@@ -11,7 +11,7 @@ cmake --preset release-gcc -DCMAKE_INSTALL_PREFIX=$PWD/build/prefix
 cmake --build --preset release-gcc && cmake --install build/release-gcc
 ./build/prefix/bin/angland
 ```
-Needs CMake, a C++23 compiler, PipeWire, FreeType, HarfBuzz, xkbcommon and systemd headers, `vulkan-headers`, and Qt 6.5+
+Needs CMake, a C++23 compiler, PipeWire, FreeType, HarfBuzz, xkbcommon and systemd headers, `vulkan-headers`, and Qt 6.7+
 for the settings app only. The design font is Inter (`inter-font`).
 
 ## Settings
