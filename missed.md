@@ -24,6 +24,32 @@ Evidence:
 
 ## Open
 
+### M-020 · P3 · gap · nothing stops two islands running at once
+Found: 2026-12-23, completeness judge, from `rig` screenshots showing a second clock pill
+Cause: proven for the screenshots: the lead's earlier ASan process ignored SIGINT and was still running. `hyprctl layers`
+listed two layers. All performance samples were taken before it started. The base has no single-instance guard.
+
+### M-019 · P2 · gap · audio controls and panel states missing
+Found: 2026-12-23, completeness judge; confirmed by the lead with grep
+What happens: no mute control, output picker or input picker. No Wi-Fi forget or disconnect and no Bluetooth forget in the
+UI. No text for no adapter, daemon missing or empty list. Wi-Fi rows can reorder under the pointer. Phase 5.
+
+### M-018 · P2 · assumption · Vulkan binary was built with temporary headers
+Found: 2026-12-23, completeness judge
+What happens: `build/release-gcc` points at Vulkan-Headers in a temp folder that a reboot can clear; the next configure or
+Vulkan build then fails. Ask the user to install `vulkan-headers`, then delete `build/release-gcc` and configure again.
+
+### M-017 · P2 · untested · music cost with real audio
+Found: 2026-12-23, completeness judge
+What happens: M-008 was measured with nearly silent output. Repeat with music playing, when the user is not on a call.
+
+### M-016 · P1 · gap · Bluetooth pairing never asks the user
+Found: 2026-12-23, completeness judge; confirmed by the lead in the code, not on hardware
+Where: `src/backend/bluetooth/bluetooth.cpp`, `k_agent_vtable` and `register_agent()`
+What happens: the agent registers as `NoInputNoOutput`, answers every PIN request with `0000`, rejects passkey entry, drops
+codes it should display, and accepts numeric comparison without showing the number. Devices that need a code cannot pair,
+and accepting unseen numbers removes the protection against a man in the middle. Phase 5.
+
 ### M-015 · P3 · gap · docs disagree on branches and GitHub setup
 Found: 2026-12-23, lead, phase 0
 Where: the user's first message says one branch per phase and does not mention GitHub; `docs/GIT.md`, `CLAUDE.md` and
@@ -37,7 +63,8 @@ Where: `src/app/views/control_center.cpp`, `k_toggle_text_max`
 ### M-013 · P2 · bug · debug `quit` command crashes in exit
 Found: 2026-12-23, lead, ASan run after visiting every page
 Where: `src/command/command.cpp:82`, `exit(EXIT_SUCCESS)` without `Api::shutdown()`
-What happens: SEGV jumping to an unmapped address during exit, so the leak check never runs. Every page before it was clean.
+What happens: SEGV jumping to an unmapped address during exit, so the leak check never runs: **leaks are UNVERIFIED**.
+Every page visited before it gave no ASan report. The log was not kept.
 Cause: not proven. Likely static destructors running after the GPU driver was unloaded.
 
 ### M-012 · P2 · gap · slow work on the frame loop

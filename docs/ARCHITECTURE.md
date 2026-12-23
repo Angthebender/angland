@@ -41,6 +41,12 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 | Blur is on/off and default tint is only 27 % black | `config.hpp`, `wayland.cpp` |
 | Always opens on the monitor the compositor picks, `TOP` layer | `wayland.cpp` |
 | No automated tests | n/a |
+| No pairing prompts: fixed PIN `0000`, passkeys rejected or never shown, numeric codes accepted without showing them | `bluetooth.cpp`, `k_agent_vtable`, `register_agent()` |
+| No Wi-Fi forget or disconnect and no Bluetooth forget in the UI; the backends have them | `cc_wifi.cpp`, `cc_bt.cpp` |
+| No mute control, output picker or input picker | `sysinfo/pipewire.cpp`, `control_center.cpp` |
+| Wi-Fi and Bluetooth panels have no text for no adapter, daemon missing or an empty list | `cc_wifi.cpp`, `cc_bt.cpp` |
+| Wi-Fi rows can reorder under the pointer | `cc_wifi.cpp`, `update_rows()` |
+| Nothing stops two islands running at once | `src/app` |
 | Config is written in place, not atomically | `config.cpp`, `write()` |
 | No signal handling; SIGTERM skips `Api::shutdown()` | `src/app` |
 | Width and height use a spring but radius uses a timed curve, so they do not move together | `state_manager.cpp`, `resize()` |
