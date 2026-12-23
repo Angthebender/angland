@@ -1,19 +1,19 @@
-option(TIDE_WITH_IWD "Also drive Wi-Fi through iwd when NetworkManager is not running" ON)
+option(ANGLAND_WITH_IWD "Also drive Wi-Fi through iwd when NetworkManager is not running" ON)
 
-add_library(tide_wifi STATIC
+add_library(angland_wifi STATIC
         detail.cpp
         nm.cpp
         wifi.cpp
 )
 
-target_link_libraries(tide_wifi
-        PUBLIC tide_utils tide_platform
+target_link_libraries(angland_wifi
+        PUBLIC angland_utils angland_platform
         PRIVATE PkgConfig::SYSTEMD
 )
 
-target_compile_options(tide_wifi PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_wifi PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
-if(TIDE_WITH_IWD)
-    target_sources(tide_wifi PRIVATE iwd.cpp)
-    target_compile_definitions(tide_wifi PRIVATE TIDE_HAS_IWD)
+if(ANGLAND_WITH_IWD)
+    target_sources(angland_wifi PRIVATE iwd.cpp)
+    target_compile_definitions(angland_wifi PRIVATE ANGLAND_HAS_IWD)
 endif()

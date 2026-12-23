@@ -1,5 +1,5 @@
 import QtQuick
-import TideSettings
+import AnglandSettings
 
 SettingsPage {
     title: "General"

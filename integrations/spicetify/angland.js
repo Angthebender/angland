@@ -1,11 +1,11 @@
-// Installed by tide-island-spotify-setup. This token authenticates only the local
-// bridge; no Spotify password, cookie, or access token is exported to Tide Island.
+// Installed by angland-spotify-setup. This token authenticates only the local
+// bridge; no Spotify password, cookie, or access token is exported to Angland.
 (() => {
     "use strict";
-    const config = /* TIDE_ISLAND_CONFIG */ null;
+    const config = /* ANGLAND_ISLAND_CONFIG */ null;
     if (!config || config.version !== 1) return;
     // Spicetify can reload extensions without restarting Spotify.
-    globalThis.__tideIslandBridge?.dispose();
+    globalThis.__anglandBridge?.dispose();
 
     let disposed = false;
     let socket = null;
@@ -45,7 +45,7 @@
         if (disposed || !welcomed || commandActive) return;
         const state = JSON.stringify(readState());
         // Poll local player metadata (inside Spotify, no network) and send only
-        // changes: Tide Island stays asleep while nothing happens. A dead
+        // changes: Angland stays asleep while nothing happens. A dead
         // connection is detected by the socket closing, not by a heartbeat.
         if (force || state !== lastState) {
             send(JSON.parse(state));
@@ -167,7 +167,7 @@
     }
     function onSongChange() { publish(true); }
 
-    globalThis.__tideIslandBridge = {
+    globalThis.__anglandBridge = {
         dispose() {
             disposed = true;
             clearTimeout(startTimer);

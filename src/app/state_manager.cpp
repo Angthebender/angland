@@ -223,7 +223,7 @@ namespace StateManager {
 void init(const Resources& arg_resources) {
 	resources = arg_resources;
 
-	const Config::TideConfig& config{Config::get_config()};
+	const Config::AnglandConfig& config{Config::get_config()};
 	root = ctx.create_root(Island::k_rest_width, Island::k_rest_height);
 
 	bg = ctx.create_rect(root,

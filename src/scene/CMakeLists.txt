@@ -1,13 +1,13 @@
-add_library(tide_scene STATIC
+add_library(angland_scene STATIC
         animation.cpp
         context.cpp
         input.cpp
         layout.cpp
 )
 
-target_link_libraries(tide_scene
-        PUBLIC tide_utils
-        tide_gfx
+target_link_libraries(angland_scene
+        PUBLIC angland_utils
+        angland_gfx
 )
 
-target_compile_options(tide_scene PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_scene PRIVATE -Wall -Wextra -Wpedantic -Werror)

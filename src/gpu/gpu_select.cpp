@@ -23,7 +23,7 @@ using GpuSurface::Backend;
 
 namespace {
 
-constexpr const char* k_backend_env{"TIDE_GFX_BACKEND"};
+constexpr const char* k_backend_env{"ANGLAND_GFX_BACKEND"};
 
 char** saved_argv{};
 
@@ -134,7 +134,7 @@ filesystem::path sibling(Backend backend) {
 	if(ec) {
 		return {};
 	}
-	return self.parent_path() / (backend == Backend::Vulkan ? TIDE_EXE_VULKAN : TIDE_EXE_GLES);
+	return self.parent_path() / (backend == Backend::Vulkan ? ANGLAND_EXE_VULKAN : ANGLAND_EXE_GLES);
 }
 
 // The Vulkan executable links libvulkan, so without the loader execv would leave a process that

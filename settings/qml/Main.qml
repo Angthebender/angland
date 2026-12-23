@@ -56,7 +56,7 @@ ApplicationWindow {
             id: brandText
             anchors.horizontalCenter: parent.horizontalCenter
             y: 64
-            text: brandMetrics.width > outlineRoot.width - 16 ? "TI" : "Tide Island"
+            text: brandMetrics.width > outlineRoot.width - 16 ? "A" : "Angland"
             color: Theme.inkColor
             opacity: brandMouse.containsMouse ? 0.6 : 1
             font.family: Theme.serifFamily
@@ -65,7 +65,7 @@ ApplicationWindow {
             TextMetrics {
                 id: brandMetrics
                 font: brandText.font
-                text: "Tide Island"
+                text: "Angland"
             }
 
             Behavior on opacity {

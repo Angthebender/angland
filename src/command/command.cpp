@@ -93,10 +93,10 @@ void handle_command(string_view cmd) {
 
 	if(result[0] == "help") {
 
-		const string help{R"(TIDE ISLAND HELP
+		const string help{R"(ANGLAND HELP
 
 Commands:
-  quit            Exit Tide Island.
+  quit            Exit Angland.
   help            Show this help message.
 
   animation       Control animations.

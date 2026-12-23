@@ -8,7 +8,7 @@
 #include "backend/wminfo/detect.hpp"
 #include "backend/wminfo/ext_workspace.hpp"
 #include "backend/wminfo/hyprland.hpp"
-#ifdef TIDE_HAS_KWIN
+#ifdef ANGLAND_HAS_KWIN
 #include "backend/wminfo/kwin.hpp"
 #endif
 #include "backend/wminfo/niri.hpp"
@@ -112,7 +112,7 @@ constexpr Backend k_sway{
 	.windows              = nullptr,
 };
 
-#ifdef TIDE_HAS_KWIN
+#ifdef ANGLAND_HAS_KWIN
 constexpr Backend k_kwin{
 	.name                 = "KWin",
 	.start                = KWin::start,
@@ -160,7 +160,7 @@ span<const Backend* const> get_candidates(Compositor compositor) {
 	static constexpr array k_niri_first{&k_niri, &k_ext_workspace};
 	static constexpr array k_sway_first{&k_sway, &k_ext_workspace};
 	static constexpr array k_generic{&k_ext_workspace};
-#ifdef TIDE_HAS_KWIN
+#ifdef ANGLAND_HAS_KWIN
 	static constexpr array k_kwin_first{&k_kwin, &k_ext_workspace};
 	static constexpr array k_any{&k_hyprland, &k_niri, &k_sway, &k_kwin, &k_ext_workspace};
 #else

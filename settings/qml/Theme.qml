@@ -33,7 +33,7 @@ QtObject {
     readonly property color lineColor: palette.line
 
     readonly property FontLoader loraLoader: FontLoader {
-        source: "qrc:/qt/qml/TideSettings/fonts/Lora-Regular.ttf"
+        source: "qrc:/qt/qml/AnglandSettings/fonts/Lora-Regular.ttf"
     }
     readonly property string serifFamily: loraLoader.status === FontLoader.Ready ? loraLoader.name : "serif"
     readonly property string sansFamily: Qt.application.font.family

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import TideSettings
+import AnglandSettings
 
 SettingsPage {
     title: "Island"

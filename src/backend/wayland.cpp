@@ -1,4 +1,4 @@
-// Tide Island Wayland backend
+// Angland Wayland backend
 
 //
 // This translation unit owns the native Wayland and layer-shell state; the

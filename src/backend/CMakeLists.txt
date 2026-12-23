@@ -1,4 +1,4 @@
-add_library(tide_platform STATIC
+add_library(angland_platform STATIC
         app_info.cpp
         ipc.cpp
         timer.cpp
@@ -13,16 +13,16 @@ add_library(tide_platform STATIC
         ${PROJECT_SOURCE_DIR}/third_party/wayland/ext-background-effect-v1-protocol.c
 )
 
-target_include_directories(tide_platform
+target_include_directories(angland_platform
         PUBLIC ${PROJECT_SOURCE_DIR}/src
         ${PROJECT_SOURCE_DIR}/third_party
         PRIVATE ${PROJECT_SOURCE_DIR}/third_party/wayland
         ${WAYLAND_CLIENT_INCLUDE_DIRS}
 )
 
-target_link_libraries(tide_platform
-        PUBLIC tide_utils
-        PRIVATE tide_wminfo_detect ${WAYLAND_CLIENT_LIBRARIES} PkgConfig::XKBCOMMON
+target_link_libraries(angland_platform
+        PUBLIC angland_utils
+        PRIVATE angland_wminfo_detect ${WAYLAND_CLIENT_LIBRARIES} PkgConfig::XKBCOMMON
 )
 
-target_compile_options(tide_platform PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_platform PRIVATE -Wall -Wextra -Wpedantic -Werror)

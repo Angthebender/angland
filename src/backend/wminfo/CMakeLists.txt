@@ -1,28 +1,28 @@
-option(TIDE_WITH_KWIN "Read KWin virtual desktops over D-Bus" ON)
+option(ANGLAND_WITH_KWIN "Read KWin virtual desktops over D-Bus" ON)
 
 # Compositor detection and the support probe, without any backend: the settings app links only this.
-add_library(tide_wminfo_detect STATIC
+add_library(angland_wminfo_detect STATIC
         detect.cpp
         probe.cpp
 )
 
-target_include_directories(tide_wminfo_detect
+target_include_directories(angland_wminfo_detect
         PUBLIC ${PROJECT_SOURCE_DIR}/src
         PRIVATE ${WAYLAND_CLIENT_INCLUDE_DIRS}
 )
 
-target_link_libraries(tide_wminfo_detect
-        PUBLIC tide_utils
+target_link_libraries(angland_wminfo_detect
+        PUBLIC angland_utils
         PRIVATE ${WAYLAND_CLIENT_LIBRARIES}
 )
 
-target_compile_options(tide_wminfo_detect PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_wminfo_detect PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
-if(TIDE_WITH_KWIN)
-    target_compile_definitions(tide_wminfo_detect PRIVATE TIDE_HAS_KWIN)
+if(ANGLAND_WITH_KWIN)
+    target_compile_definitions(angland_wminfo_detect PRIVATE ANGLAND_HAS_KWIN)
 endif()
 
-add_library(tide_wminfo STATIC
+add_library(angland_wminfo STATIC
         capture.cpp
         detail.cpp
         ext_workspace.cpp
@@ -37,21 +37,21 @@ add_library(tide_wminfo STATIC
         ${PROJECT_SOURCE_DIR}/third_party/wayland/xdg-output-unstable-v1-protocol.c
 )
 
-target_include_directories(tide_wminfo
+target_include_directories(angland_wminfo
         PUBLIC ${PROJECT_SOURCE_DIR}/src
         PRIVATE ${PROJECT_SOURCE_DIR}/third_party/wayland
         ${WAYLAND_CLIENT_INCLUDE_DIRS}
 )
 
-target_link_libraries(tide_wminfo
-        PUBLIC tide_utils tide_wminfo_detect
-        PRIVATE tide_platform ${WAYLAND_CLIENT_LIBRARIES}
+target_link_libraries(angland_wminfo
+        PUBLIC angland_utils angland_wminfo_detect
+        PRIVATE angland_platform ${WAYLAND_CLIENT_LIBRARIES}
 )
 
-target_compile_options(tide_wminfo PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_wminfo PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
-if(TIDE_WITH_KWIN)
-    target_sources(tide_wminfo PRIVATE kwin.cpp)
-    target_compile_definitions(tide_wminfo PRIVATE TIDE_HAS_KWIN)
-    target_link_libraries(tide_wminfo PRIVATE PkgConfig::SYSTEMD)
+if(ANGLAND_WITH_KWIN)
+    target_sources(angland_wminfo PRIVATE kwin.cpp)
+    target_compile_definitions(angland_wminfo PRIVATE ANGLAND_HAS_KWIN)
+    target_link_libraries(angland_wminfo PRIVATE PkgConfig::SYSTEMD)
 endif()

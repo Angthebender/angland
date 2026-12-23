@@ -1,6 +1,6 @@
-# Tide Island — C++ Code Style Guide
+# Angland — C++ Code Style Guide
 
-> **Scope.** This guide applies to all new and modified C++ code in Tide Island.
+> **Scope.** This guide applies to all new and modified C++ code in Angland.
 > Existing code is not yet migrated. Do not reformat whole files you are not otherwise changing.
 >
 > **Tooling.** `.clang-format` handles formatting and `.clang-tidy` handles static analysis.
@@ -36,7 +36,7 @@
 | Enumerator                                | `PascalCase`        | `Button::Left`                  |
 | Namespace                                 | `PascalCase`        | `Island`, `StateManager`        |
 | Template parameter                        | `T` or `PascalCase` | `T`, `Callback`                 |
-| Macro                                     | `ALL_CAPS`          | `TIDE_RESOURCE_DIR`             |
+| Macro                                     | `ALL_CAPS`          | `ANGLAND_RESOURCE_DIR`             |
 | File                                      | `snake_case`        | `state_manager.hpp`             |
 
 ### 1.2 Rules
@@ -254,7 +254,7 @@ clang-format groups and sorts includes automatically, alphabetically within each
 
 ## 4. Language Usage
 
-Tide Island targets **C++23**, and modern features are encouraged.
+Angland targets **C++23**, and modern features are encouraged.
 
 ### 4.1 Namespaces
 

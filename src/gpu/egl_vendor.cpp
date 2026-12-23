@@ -122,7 +122,7 @@ void select_for_wayland() {
 			unsetenv(name);
 		}
 	}
-	const auto* auto_select{getenv("TIDE_EGL_AUTO_VENDOR")};
+	const auto* auto_select{getenv("ANGLAND_EGL_AUTO_VENDOR")};
 	if((auto_select && string_view(auto_select) == "0") || getenv(k_vendor_files_env) ||
 		getenv("__EGL_VENDOR_LIBRARY_DIRS") || !getenv("WAYLAND_DISPLAY") || getuid() != geteuid() ||
 		getgid() != getegid()) {

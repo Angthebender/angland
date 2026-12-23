@@ -33,11 +33,23 @@ inline constexpr uint8_t k_custom_workspaces_max{10};
 inline constexpr uint8_t k_custom_gap_min{0};
 inline constexpr uint8_t k_custom_gap_max{40};
 
+/// @brief Value of `zone` that sizes the reserved space from the pill and the window gaps.
+inline constexpr int16_t k_zone_auto{-1};
+
+/// @brief Allowed range of the gap above the pill, in logical pixels.
+inline constexpr int16_t k_anchor_top_min{0};
+inline constexpr int16_t k_anchor_top_max{40};
+
 /// @brief Configuration persisted as JSON; member names are the serialized keys, initializers the defaults.
-struct TideConfig {
-	int16_t  zone{40};
-	int16_t  anchor_top{2};
-	Color    color{"#00000044"};
+struct AnglandConfig {
+	// Space reserved for the island, from the screen edge. k_zone_auto leaves the same gap below the pill as above it.
+	int16_t  zone{k_zone_auto};
+	// Gap between the screen edge and the pill.
+	int16_t  anchor_top{10};
+	// 55 % black: the least tint that keeps white text readable over a white window.
+	Color    color{"#0000008c"};
+	// Show the island on every monitor, or only on the one that was focused when it started.
+	bool     all_monitors{true};
 	uint16_t fps{0};
 	bool     blur{true};
 	bool     twenty_four_h{false};
@@ -55,7 +67,7 @@ struct TideConfig {
 void init();
 
 /// @brief Returns the config loaded by init().
-[[nodiscard]] const TideConfig& get_config();
+[[nodiscard]] const AnglandConfig& get_config();
 
 /// @brief Returns the path to the user's config file.
 [[nodiscard]] std::filesystem::path get_path();
@@ -71,8 +83,8 @@ bool read(T& t, std::source_location location = std::source_location::current())
 template<typename T>
 bool write(const T& t, std::source_location location = std::source_location::current());
 
-extern template bool read<TideConfig>(TideConfig&, std::source_location);
+extern template bool read<AnglandConfig>(AnglandConfig&, std::source_location);
 
-extern template bool write<TideConfig>(const TideConfig&, std::source_location);
+extern template bool write<AnglandConfig>(const AnglandConfig&, std::source_location);
 
 }

@@ -434,9 +434,9 @@ void accept_pending() {
 
 [[nodiscard]] string find_config_path() {
 	if(const char* xdg = getenv("XDG_CONFIG_HOME"); xdg && *xdg == '/')
-		return string{xdg} + "/tide-island/spotify-bridge.json";
+		return string{xdg} + "/angland/spotify-bridge.json";
 	if(const char* home = getenv("HOME"); home && *home)
-		return string{home} + "/.config/tide-island/spotify-bridge.json";
+		return string{home} + "/.config/angland/spotify-bridge.json";
 	return {};
 }
 
@@ -461,7 +461,7 @@ void start_listening(uint16_t p) {
 			Log::frame_logger(
 				Log::LogLevel::Warning,
 				"Spotify favorites is not working, because address 127.0.0.1 is already in use.",
-				"Maybe you are running another Tide Island.",
+				"Maybe you are running another Angland.",
 				"If so, stop the other one"
 				);
 		} else

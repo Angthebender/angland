@@ -34,7 +34,7 @@ constexpr auto     k_scan_duration{12s};
 // In order of preference: NetworkManager may itself run on top of iwd, and then it is the one in charge.
 constexpr array k_backends{
 	&Nm::k_backend,
-#ifdef TIDE_HAS_IWD
+#ifdef ANGLAND_HAS_IWD
 	&Iwd::k_backend,
 #endif
 };

@@ -220,7 +220,7 @@ def descendants(pid: int) -> list[int]:
 
 def resolve_command(command: list[str]) -> list[str]:
     if not command:
-        raise ValueError("provide a command after --, e.g. -- ./build/tide-island-new")
+        raise ValueError("provide a command after --, e.g. -- ./build/angland")
     found = shutil.which(command[0])
     if not found or not Path(found).is_file():
         raise ValueError(f"executable not found or not executable: {command[0]}")
@@ -276,7 +276,7 @@ class OwnedProcess:
         if self.heaptrack:
             # Older heaptrack shell launchers do not quote output paths correctly.
             # Stage only the trace in an ASCII path; keep the target's cwd unchanged.
-            self.profile_directory = tempfile.TemporaryDirectory(prefix="tide-heaptrack-", dir="/tmp")
+            self.profile_directory = tempfile.TemporaryDirectory(prefix="angland-heaptrack-", dir="/tmp")
             prefix = Path(self.profile_directory.name) / "heaptrack"
             command = [str(self.heaptrack), "--record-only", "--output", str(prefix), *command]
         self.process = subprocess.Popen(
@@ -620,7 +620,7 @@ class TerminalView:
         height, width = s.getmaxyx()
         sample = m.recorder.latest
         if width < 60 or height < 18:
-            self.write(0, 0, "TIDE ISLAND / RAM  |  q or Ctrl+C: stop")
+            self.write(0, 0, "ANGLAND / RAM  |  q or Ctrl+C: stop")
             self.write(1, 0, "Compact view (resize for chart and mappings)")
             if sample:
                 for row, metric in enumerate(("rss", "pss", "uss"), 3):
@@ -628,7 +628,7 @@ class TerminalView:
             self.write(height - 2, 0, m.status)
             s.refresh()
             return
-        self.box(0, 0, 6, width - 1, "TIDE ISLAND / RAM")
+        self.box(0, 0, 6, width - 1, "ANGLAND / RAM")
         pid = m.owned.target_pid or "starting"
         self.write(1, 2, f"PID {pid}  |  uptime {time.monotonic() - m.started:.1f}s  |  {'DEEP: instrumented' if m.owned.heaptrack else 'NORMAL'}")
         self.write(2, 2, "Command: " + " ".join(m.owned.command))
@@ -876,7 +876,7 @@ def analyze_heap(printer: Path, out: Path, monitor: Monitor) -> dict:
 
 
 def report_text(summary: dict) -> str:
-    lines = ["Tide Island / RAM report", "=" * 72, f"Command: {' '.join(summary['command'])}",
+    lines = ["Angland / RAM report", "=" * 72, f"Command: {' '.join(summary['command'])}",
              f"PID: {summary['target_pid']} | Mode: {summary['mode']} | End: {summary['end_reason']}",
              f"Samples: {summary['sample_count']} | Runtime: {summary['elapsed_seconds']:.2f}s", ""]
     if summary.get("error"):
@@ -939,7 +939,7 @@ def save_report(monitor: Monitor, heap_analysis: dict | None, command: list[str]
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Example: python3 tools/memory_monitor.py -- ./build/tide-island-new")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Example: python3 tools/memory_monitor.py -- ./build/angland")
     parser.add_argument("--interval", type=float, default=1.0, help="regular sampling interval in seconds (default: 1)")
     parser.add_argument("--output", type=Path, help="new or empty output directory")
     parser.add_argument("--plain", action="store_true", help="use periodic text output instead of curses")

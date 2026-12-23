@@ -1,10 +1,10 @@
-add_library(tide_bluetooth STATIC
+add_library(angland_bluetooth STATIC
         bluetooth.cpp
 )
 
-target_link_libraries(tide_bluetooth
-        PUBLIC tide_utils tide_platform
+target_link_libraries(angland_bluetooth
+        PUBLIC angland_utils angland_platform
         PRIVATE PkgConfig::SYSTEMD
 )
 
-target_compile_options(tide_bluetooth PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_bluetooth PRIVATE -Wall -Wextra -Wpedantic -Werror)

@@ -17,7 +17,7 @@ esac
 
 if [[ -z $pid ]]; then
   # /proc/PID/comm is cut to 15 characters, so match the full command path instead.
-  pid=$(pgrep -u "$(id -u)" -f '(^|/)tide-island-new(-vulkan)?( |$)' | head -n1 || true)
+  pid=$(pgrep -u "$(id -u)" -f '(^|/)angland(-vulkan)?( |$)' | head -n1 || true)
 fi
 [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/smaps_rollup ]] || { echo "island is not running, or its memory is not readable" >&2; exit 2; }
 

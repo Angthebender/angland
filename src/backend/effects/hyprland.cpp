@@ -144,7 +144,7 @@ Event process() {
 
 bool apply(float threshold) {
 	// Hyprland 0.54+ with a Lua config: a named rule, so sending it again updates it in place.
-	string reply{request(format(R"_(eval hl.layer_rule({{ name = "tide-island-blur", match = {{ namespace = "^{}$" }}, ignore_alpha = {:.3f} }}))_",
+	string reply{request(format(R"_(eval hl.layer_rule({{ name = "angland-blur", match = {{ namespace = "^{}$" }}, ignore_alpha = {:.3f} }}))_",
 		Wayland::k_layer_namespace,
 		threshold))};
 	if(is_ok(reply))

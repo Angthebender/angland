@@ -29,7 +29,7 @@ constexpr timespec k_poll_interval{.tv_sec = 30, .tv_nsec = 0};
 int                      uevent_fd{-1};
 int                      poll_fd{-1};
 optional<SysInfo::Power> current{};
-#ifdef TIDE_HAS_UPOWER
+#ifdef ANGLAND_HAS_UPOWER
 bool is_upower{};
 #endif
 
@@ -201,7 +201,7 @@ bool drain_uevents() {
 namespace SysInfo::Supply {
 
 void init() {
-#ifdef TIDE_HAS_UPOWER
+#ifdef ANGLAND_HAS_UPOWER
 	is_upower = Upower::init();
 	if(is_upower)
 		return;
@@ -217,7 +217,7 @@ void init() {
 }
 
 void shutdown() {
-#ifdef TIDE_HAS_UPOWER
+#ifdef ANGLAND_HAS_UPOWER
 	Upower::shutdown();
 	is_upower = false;
 #endif
@@ -227,7 +227,7 @@ void shutdown() {
 }
 
 bool dispatch() {
-#ifdef TIDE_HAS_UPOWER
+#ifdef ANGLAND_HAS_UPOWER
 	if(is_upower) {
 		const bool has_changed{Upower::dispatch()};
 		if(Upower::is_active())
@@ -249,7 +249,7 @@ bool poll() {
 }
 
 optional<SysInfo::Power> get_power() {
-#ifdef TIDE_HAS_UPOWER
+#ifdef ANGLAND_HAS_UPOWER
 	if(is_upower)
 		return Upower::get_power();
 #endif

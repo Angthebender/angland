@@ -89,7 +89,7 @@ void init() {
 	Config::init();
 	Log::logger(Log::LogLevel::Debug, "Config initialized successfully");
 
-	const Config::TideConfig& config{Config::get_config()};
+	const Config::AnglandConfig& config{Config::get_config()};
 	island = &Island::get_island();
 
 	Settings::init();
@@ -191,7 +191,7 @@ void run() {
 
 			// Opt-in test hook: reclaim NVIDIA compiler pages once the first frame is out.
 			static bool has_reclaimed{false};
-			if(const char* value{getenv("TIDE_NVIDIA_RECLAIM_COMPILER")};
+			if(const char* value{getenv("ANGLAND_NVIDIA_RECLAIM_COMPILER")};
 				!has_reclaimed && value && string_view(value) == "1") {
 				has_reclaimed = true;
 				DriverMemory::release_idle_compiler_pages();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install/remove Tide Island's local Spicetify bridge for the current user."""
+"""Install/remove Angland's local Spicetify bridge for the current user."""
 
 import argparse
 import configparser
@@ -13,13 +13,13 @@ import subprocess
 import sys
 import tempfile
 
-EXTENSION_NAME = "tide-island.js"
-CONFIG_MARKER = "/* TIDE_ISLAND_CONFIG */ null"
+EXTENSION_NAME = "angland.js"
+CONFIG_MARKER = "/* ANGLAND_ISLAND_CONFIG */ null"
 
 
 def atomic_write(destination, data, mode=0o600):
     destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    descriptor, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".tide-island-")
+    descriptor, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".angland-")
     try:
         with os.fdopen(descriptor, "wb") as output:
             os.fchmod(output.fileno(), mode)
@@ -34,11 +34,11 @@ def extension_source():
     script = Path(__file__).resolve()
     for candidate in (
         script.parent.parent / "integrations/spicetify" / EXTENSION_NAME,
-        script.parent.parent / "share/tide-island-new/spicetify" / EXTENSION_NAME,
+        script.parent.parent / "share/angland/spicetify" / EXTENSION_NAME,
     ):
         if candidate.is_file():
             return candidate
-    raise RuntimeError("The Spicetify extension is missing. Reinstall Tide Island.")
+    raise RuntimeError("The Spicetify extension is missing. Reinstall Angland.")
 
 
 def activation_command(spicetify, config_file):
@@ -58,7 +58,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, help="Local bridge port (default: 8976, or the existing port)")
     parser.add_argument("--no-apply", action="store_true", help="Prepare files; run spicetify apply yourself afterward")
-    parser.add_argument("--remove", action="store_true", help="Remove only the Tide Island extension and bridge configuration")
+    parser.add_argument("--remove", action="store_true", help="Remove only the Angland extension and bridge configuration")
     options = parser.parse_args()
     if options.port is not None and not 1024 <= options.port <= 65535:
         parser.error("--port must be between 1024 and 65535")
@@ -74,7 +74,7 @@ def main():
         raise RuntimeError("Spicetify is not configured. Open Spotify once, then run spicetify to initialize it.")
     extension_file = config_file.parent / "Extensions" / EXTENSION_NAME
     config_root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    bridge_file = config_root / "tide-island/spotify-bridge.json"
+    bridge_file = config_root / "angland/spotify-bridge.json"
 
     snapshots = {}
     # Restore the real INI file if the user's Spicetify config is a dotfiles symlink.
@@ -88,7 +88,7 @@ def main():
         else:
             template = extension_source().read_text()
             if template.count(CONFIG_MARKER) != 1:
-                raise RuntimeError("The bundled Spicetify extension is invalid. Reinstall Tide Island.")
+                raise RuntimeError("The bundled Spicetify extension is invalid. Reinstall Angland.")
             existing = {}
             if bridge_file.exists():
                 try:
@@ -121,11 +121,11 @@ def main():
         raise
 
     if options.remove:
-        print("Tide Island's Spotify favorites extension was removed.")
+        print("Angland's Spotify favorites extension was removed.")
     else:
-        print("Spotify favorites bridge installed. Start Tide Island and Spotify.")
+        print("Spotify favorites bridge installed. Start Angland and Spotify.")
     if options.no_apply:
-        command = "tide-island-spotify-setup --remove" if options.remove else "tide-island-spotify-setup"
+        command = "angland-spotify-setup --remove" if options.remove else "angland-spotify-setup"
         print(f"Run {command} to activate these changes.")
 
 

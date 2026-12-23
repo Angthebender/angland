@@ -103,9 +103,9 @@ void init(wl_display* display, wl_surface* surface, uint32_t buffer_width, uint3
 	// wp_fifo_v1 / wp_commit_timing_v1 to every commit; on Hyprland that lets the
 	// layer size / viewport of a resize take effect a frame before the matching
 	// buffer, so the island flashes at the wrong scale on every expand/collapse.
-	// TIDE_SWAP_INTERVAL overrides it for testing.
+	// ANGLAND_SWAP_INTERVAL overrides it for testing.
 	int swap_interval{0};
-	if(const char* value{getenv("TIDE_SWAP_INTERVAL")}; value && *value != '\0') {
+	if(const char* value{getenv("ANGLAND_SWAP_INTERVAL")}; value && *value != '\0') {
 		swap_interval = atoi(value);
 	}
 	if(!eglSwapInterval(egl_display, swap_interval)) {

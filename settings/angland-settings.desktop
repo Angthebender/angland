@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Angland Settings
+Comment=Configure Angland
+Exec=angland-settings
+Icon=angland-settings
+Terminal=false
+Categories=Settings;
+StartupWMClass=angland-settings

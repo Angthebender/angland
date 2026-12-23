@@ -139,7 +139,7 @@ optional<uint32_t> find_queue_family(VkPhysicalDevice candidate, VkSurfaceKHR ta
 
 // Takes the first usable device in loader order. On hybrid systems Mesa's
 // device-select layer puts the compositor's GPU first, which avoids cross-GPU
-// copies. TIDE_VK_DEVICE=<name substring> overrides the choice.
+// copies. ANGLAND_VK_DEVICE=<name substring> overrides the choice.
 optional<DeviceChoice> pick_device(VkInstance from, VkSurfaceKHR target) {
 	uint32_t count{};
 	if(vkEnumeratePhysicalDevices(from, &count, nullptr) != VK_SUCCESS || count == 0) {
@@ -148,7 +148,7 @@ optional<DeviceChoice> pick_device(VkInstance from, VkSurfaceKHR target) {
 	vector<VkPhysicalDevice> devices(count);
 	vkEnumeratePhysicalDevices(from, &count, devices.data());
 
-	const char* wanted{getenv("TIDE_VK_DEVICE")};
+	const char* wanted{getenv("ANGLAND_VK_DEVICE")};
 	for(const auto candidate : devices) {
 		VkPhysicalDeviceProperties properties{};
 		vkGetPhysicalDeviceProperties(candidate, &properties);
@@ -172,7 +172,7 @@ VkInstance create_instance(bool is_probe) {
 	// sokol-gfx debug builds name objects through VK_EXT_debug_utils.
 	extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 #endif
-	if(const char* value{getenv("TIDE_VK_VALIDATION")}; !is_probe && value && string_view(value) == "1") {
+	if(const char* value{getenv("ANGLAND_VK_VALIDATION")}; !is_probe && value && string_view(value) == "1") {
 		constexpr string_view k_validation{"VK_LAYER_KHRONOS_validation"};
 		uint32_t              count{};
 		vkEnumerateInstanceLayerProperties(&count, nullptr);
@@ -181,13 +181,13 @@ VkInstance create_instance(bool is_probe) {
 		if(ranges::any_of(available, [&](const auto& layer) { return k_validation == layer.layerName; })) {
 			layers.push_back(k_validation.data());
 		} else {
-			Log::logger(Log::LogLevel::Warning, "TIDE_VK_VALIDATION=1 but {} is not installed", k_validation);
+			Log::logger(Log::LogLevel::Warning, "ANGLAND_VK_VALIDATION=1 but {} is not installed", k_validation);
 		}
 	}
 
 	VkApplicationInfo app{};
 	app.sType            = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-	app.pApplicationName = "tide-island";
+	app.pApplicationName = "angland";
 	app.apiVersion       = VK_API_VERSION_1_3;
 
 	VkInstanceCreateInfo info{};
@@ -287,9 +287,9 @@ void choose_surface_properties() {
 	vkGetPhysicalDeviceSurfacePresentModesKHR(physical_device, vk_surface, &count, modes.data());
 	// Like swap interval 0 on EGL: the main loop paces frames itself, and FIFO lets
 	// drivers attach wp_fifo_v1 / wp_commit_timing_v1, which on Hyprland splits a
-	// resize's layer size and buffer across frames. TIDE_VK_PRESENT_MODE overrides.
+	// resize's layer size and buffer across frames. ANGLAND_VK_PRESENT_MODE overrides.
 	vector<VkPresentModeKHR> preferred{VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR};
-	if(const char* value{getenv("TIDE_VK_PRESENT_MODE")}; value) {
+	if(const char* value{getenv("ANGLAND_VK_PRESENT_MODE")}; value) {
 		const string_view name{value};
 		if(name == "fifo")
 			preferred = {VK_PRESENT_MODE_FIFO_KHR};
@@ -471,7 +471,7 @@ void select_driver() {
 		"VK_LOADER_DRIVERS_SELECT",
 		"VK_LOADER_DRIVERS_DISABLE",
 	};
-	const auto* auto_select{getenv("TIDE_VK_AUTO_DRIVER")};
+	const auto* auto_select{getenv("ANGLAND_VK_AUTO_DRIVER")};
 	if((auto_select && string_view(auto_select) == "0") || !getenv("WAYLAND_DISPLAY") || getuid() != geteuid() ||
 		getgid() != getegid() || ranges::any_of(k_loader_overrides, [](const char* name) { return getenv(name); })) {
 		return;

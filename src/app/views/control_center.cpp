@@ -175,7 +175,7 @@ Handle make_card(Handle parent, const Object::LayoutData& layout) {
 bool upload(Handle image, string_view file, int frames, float size) {
 	const float scale{Renderer::get_text_scale()};
 	const int   side{max(1, static_cast<int>(lround(size * scale)))};
-	const auto  path{format("{}/{}.png", TIDE_RESOURCE_DIR, file)};
+	const auto  path{format("{}/{}.png", ANGLAND_RESOURCE_DIR, file)};
 	const auto  px{Image::load_strip(path.c_str(), frames, side)};
 	if(!px)
 		return false;
@@ -587,8 +587,8 @@ void update_header() {
 	shown_plugged = p->is_plugged_;
 	context->image(n.battery_icon_)
 		.set_image(p->is_plugged_
-			? TIDE_RESOURCE_DIR "/charging-icons/static/battery-charging.png"
-			: TIDE_RESOURCE_DIR "/charging-icons/static/battery.png");
+			? ANGLAND_RESOURCE_DIR "/charging-icons/static/battery-charging.png"
+			: ANGLAND_RESOURCE_DIR "/charging-icons/static/battery.png");
 }
 
 void on_tick() {

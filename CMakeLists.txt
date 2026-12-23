@@ -1,30 +1,30 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Tide-island VERSION 1.0 LANGUAGES C CXX)
+project(Angland VERSION 1.0 LANGUAGES C CXX)
 
 include(GNUInstallDirs)
-set(TIDE_INSTALL_RESOURCE_DIR "${CMAKE_INSTALL_FULL_DATADIR}/tide-island-new")
+set(ANGLAND_INSTALL_RESOURCE_DIR "${CMAKE_INSTALL_FULL_DATADIR}/angland")
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(TIDE_BUILD_SETTINGS "Build the Qt Quick settings app" ON)
-option(TIDE_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(TIDE_WITH_UPOWER "Read battery state from UPower, polling sysfs only when it is unavailable" ON)
-if(TIDE_SANITIZE)
+option(ANGLAND_BUILD_SETTINGS "Build the Qt Quick settings app" ON)
+option(ANGLAND_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ANGLAND_WITH_UPOWER "Read battery state from UPower, polling sysfs only when it is unavailable" ON)
+if(ANGLAND_SANITIZE)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
 find_package(PkgConfig REQUIRED)
 
-option(TIDE_BUILD_VULKAN "Also build tide-island-new-vulkan, which tide-island-new switches to on AMD and Intel GPUs" ON)
+option(ANGLAND_BUILD_VULKAN "Also build angland-vulkan, which angland switches to on AMD and Intel GPUs" ON)
 
 # sokol_gfx compiles one graphics API per binary, so each backend is its own executable.
-set(TIDE_EXE_GLES tide-island-new)
-set(TIDE_EXE_VULKAN tide-island-new-vulkan)
+set(ANGLAND_EXE_GLES angland)
+set(ANGLAND_EXE_VULKAN angland-vulkan)
 
 pkg_check_modules(WAYLAND_CLIENT REQUIRED wayland-client)
 pkg_check_modules(HARFBUZZ REQUIRED harfbuzz)
@@ -35,7 +35,7 @@ pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
 
 find_package(Freetype REQUIRED)
 
-set(TIDE_SHADER_HEADER ${CMAKE_SOURCE_DIR}/src/graphics/shaders/basic.glsl.h)
+set(ANGLAND_SHADER_HEADER ${CMAKE_SOURCE_DIR}/src/graphics/shaders/basic.glsl.h)
 find_program(SOKOL_SHDC sokol-shdc)
 if(SOKOL_SHDC)
     add_custom_target(shaders
@@ -47,20 +47,20 @@ endif()
 pkg_check_modules(WAYLAND_EGL REQUIRED wayland-egl)
 find_package(OpenGL REQUIRED COMPONENTS EGL GLES3)
 
-if(TIDE_BUILD_VULKAN)
+if(ANGLAND_BUILD_VULKAN)
     find_package(Vulkan)
     if(NOT Vulkan_FOUND)
-        message(WARNING "Vulkan not found; building only ${TIDE_EXE_GLES}")
-        set(TIDE_BUILD_VULKAN OFF)
+        message(WARNING "Vulkan not found; building only ${ANGLAND_EXE_GLES}")
+        set(ANGLAND_BUILD_VULKAN OFF)
     else()
-        file(STRINGS ${TIDE_SHADER_HEADER} TIDE_HAS_SPIRV REGEX "SG_BACKEND_VULKAN")
-        if(NOT TIDE_HAS_SPIRV)
-            message(FATAL_ERROR "${TIDE_SHADER_HEADER} has no SPIR-V shaders. Install sokol-shdc and run "
-                    "`cmake --build <build-dir> --target shaders`, or configure with -DTIDE_BUILD_VULKAN=OFF")
+        file(STRINGS ${ANGLAND_SHADER_HEADER} ANGLAND_HAS_SPIRV REGEX "SG_BACKEND_VULKAN")
+        if(NOT ANGLAND_HAS_SPIRV)
+            message(FATAL_ERROR "${ANGLAND_SHADER_HEADER} has no SPIR-V shaders. Install sokol-shdc and run "
+                    "`cmake --build <build-dir> --target shaders`, or configure with -DANGLAND_BUILD_VULKAN=OFF")
         endif()
     endif()
 endif()
-message(STATUS "Vulkan executable: ${TIDE_BUILD_VULKAN}")
+message(STATUS "Vulkan executable: ${ANGLAND_BUILD_VULKAN}")
 
 add_subdirectory(src/lyricsmpris)
 add_subdirectory(src/utils)
@@ -74,7 +74,7 @@ add_subdirectory(src/backend/sysinfo)
 add_subdirectory(src/backend/wifi)
 add_subdirectory(src/backend/bluetooth)
 
-if(TIDE_BUILD_SETTINGS)
+if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
 endif()
 
@@ -104,11 +104,11 @@ set(SRC
         src/app/views/cc_bt.hpp
 )
 
-add_library(tide_app STATIC ${SRC})
+add_library(angland_app STATIC ${SRC})
 
-target_compile_definitions(tide_app PRIVATE TIDE_RESOURCE_DIR="${TIDE_INSTALL_RESOURCE_DIR}")
+target_compile_definitions(angland_app PRIVATE ANGLAND_RESOURCE_DIR="${ANGLAND_INSTALL_RESOURCE_DIR}")
 
-target_include_directories(tide_app PRIVATE
+target_include_directories(angland_app PRIVATE
         src/
         third_party/
         third_party/wayland/
@@ -116,49 +116,49 @@ target_include_directories(tide_app PRIVATE
         ${HARFBUZZ_INCLUDE_DIRS}
 )
 
-target_link_libraries(tide_app PUBLIC
+target_link_libraries(angland_app PUBLIC
         ${WAYLAND_CLIENT_LIBRARIES}
         ${HARFBUZZ_LIBRARIES}
         PkgConfig::FONTCONFIG
         Freetype::Freetype
         lyricsmpris_glaze
         LyricsMpris::LyricsMpris
-        tide_utils
-        tide_config
-        tide_platform
-        tide_wminfo
-        tide_gpu_common
-        tide_gfx
-        tide_scene
-        tide_sysinfo
-        tide_wifi
-        tide_bluetooth
+        angland_utils
+        angland_config
+        angland_platform
+        angland_wminfo
+        angland_gpu_common
+        angland_gfx
+        angland_scene
+        angland_sysinfo
+        angland_wifi
+        angland_bluetooth
 )
 
-target_compile_options(tide_app PRIVATE
+target_compile_options(angland_app PRIVATE
         -Wall -Wextra -Wpedantic -Werror
         $<$<COMPILE_LANGUAGE:CXX>:-Wno-deprecated-enum-enum-conversion>
         -Wno-unused-but-set-variable
 )
 
-function(tide_add_executable name gpu_library)
+function(angland_add_executable name gpu_library)
     add_executable(${name} src/app/main.cpp)
     target_include_directories(${name} PRIVATE src/ third_party/)
-    target_link_libraries(${name} PRIVATE ${gpu_library} tide_app)
+    target_link_libraries(${name} PRIVATE ${gpu_library} angland_app)
     target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endfunction()
 
-tide_add_executable(${TIDE_EXE_GLES} tide_gpu_gles)
-if(TIDE_BUILD_VULKAN)
-    tide_add_executable(${TIDE_EXE_VULKAN} tide_gpu_vulkan)
+angland_add_executable(${ANGLAND_EXE_GLES} angland_gpu_gles)
+if(ANGLAND_BUILD_VULKAN)
+    angland_add_executable(${ANGLAND_EXE_VULKAN} angland_gpu_vulkan)
 endif()
 
-install(TARGETS ${TIDE_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-if(TIDE_BUILD_VULKAN)
-    install(TARGETS ${TIDE_EXE_VULKAN} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(ANGLAND_BUILD_VULKAN)
+    install(TARGETS ${ANGLAND_EXE_VULKAN} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-install(DIRECTORY resource/ DESTINATION ${CMAKE_INSTALL_DATADIR}/tide-island-new)
-install(FILES integrations/spicetify/tide-island.js DESTINATION ${CMAKE_INSTALL_DATADIR}/tide-island-new/spicetify)
-install(PROGRAMS scripts/spotify-setup.py DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME tide-island-new-spotify-setup)
-install(FILES tide-island-new.service DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)
+install(DIRECTORY resource/ DESTINATION ${CMAKE_INSTALL_DATADIR}/angland)
+install(FILES integrations/spicetify/angland.js DESTINATION ${CMAKE_INSTALL_DATADIR}/angland/spicetify)
+install(PROGRAMS scripts/spotify-setup.py DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME angland-spotify-setup)
+install(FILES angland.service DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)

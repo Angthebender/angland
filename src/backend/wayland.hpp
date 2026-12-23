@@ -11,7 +11,7 @@ struct wl_display;
 namespace Wayland {
 
 /// @brief Layer-shell namespace of the island surface, which compositor rules match on.
-inline constexpr std::string_view k_layer_namespace{"tide-island"};
+inline constexpr std::string_view k_layer_namespace{"angland"};
 
 /// @brief Connects Wayland, creates the layer-shell surface and GPU surface, and configures blur.
 void init(uint16_t width, uint16_t height, int32_t exclusive_zone, int32_t margin_top);

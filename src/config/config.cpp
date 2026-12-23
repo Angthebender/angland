@@ -24,7 +24,7 @@ using Entries = vector<pair<string, glz::raw_json> >;
 
 constexpr glz::opts k_read_opts{.error_on_unknown_keys = false};
 
-Config::TideConfig config{};
+Config::AnglandConfig config{};
 
 void report(const char* what, const string& path, const string& error, source_location location) {
 	Log::logger(Log::LogLevel::Error,
@@ -45,7 +45,7 @@ filesystem::path get_path() {
 	if(home == nullptr)
 		Log::fatal("HOME is not set");
 
-	return filesystem::path(home) / ".config" / "Tide Island" / "config.json";
+	return filesystem::path(home) / ".config" / "angland" / "config.json";
 }
 
 bool has_config() {
@@ -93,7 +93,7 @@ void init() {
 		report("save", config_path.string(), glz::format_error(error), source_location::current());
 }
 
-const TideConfig& get_config() {
+const AnglandConfig& get_config() {
 	return config;
 }
 
@@ -157,8 +157,8 @@ bool write(const T& t, source_location location) {
 	return true;
 }
 
-template bool read<TideConfig>(TideConfig&, source_location);
+template bool read<AnglandConfig>(AnglandConfig&, source_location);
 
-template bool write<TideConfig>(const TideConfig&, source_location);
+template bool write<AnglandConfig>(const AnglandConfig&, source_location);
 
 }

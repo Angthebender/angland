@@ -32,7 +32,7 @@ constexpr const char* k_service{"org.bluez"};
 constexpr char        k_adapter_iface[]{"org.bluez.Adapter1"};
 constexpr char        k_device_iface[]{"org.bluez.Device1"};
 constexpr char        k_battery_iface[]{"org.bluez.Battery1"};
-constexpr const char* k_agent_path{"/org/tide/island/bluetooth/agent"};
+constexpr const char* k_agent_path{"/org/angland/bluetooth/agent"};
 
 constexpr uint64_t k_connect_timeout_us{30'000'000};
 constexpr uint64_t k_pair_timeout_us{90'000'000}; // pairing may wait on a button press at the device
@@ -813,7 +813,7 @@ void start() {
 		return;
 	int r{sd_bus_open_system(&bus)};
 	if(r >= 0)
-		sd_bus_set_description(bus, "tide-bluetooth");
+		sd_bus_set_description(bus, "angland-bluetooth");
 	if(r >= 0 && !subscribe())
 		r = -EIO;
 	if(r >= 0)

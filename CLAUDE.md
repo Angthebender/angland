@@ -1,7 +1,8 @@
-# Island: project rules for Claude Code
+# Angland: project rules for Claude Code
 
 A Dynamic Island for Arch Linux + Hyprland that feels like Alcove on the Mac. It is a GPL-3.0 fork of
 `enhaoswen/Tide-Island-New` (C++23, Wayland layer-shell, sokol on Vulkan/GLES). No Qt or JavaScript in the island process.
+The project is **Angland**. Ang is the director. Nothing we ship may be called Tide Island; only the license and credits name upstream.
 
 ## How you lead
 You are the lead engineer and own the result, not only the code.
@@ -61,11 +62,11 @@ Say what you actually ran. If something could not be tested, write `UNVERIFIED` 
 cmake --preset release-gcc -DCMAKE_INSTALL_PREFIX=$PWD/build/prefix && cmake --build --preset release-gcc
 cmake --install build/release-gcc
 cmake --preset debug-clang-asan && cmake --build --preset debug-clang-asan
-systemctl --user stop tide-island-new tide-island   # never run two islands at once
-./build/release-gcc/tide-island-new
-TIDE_GFX_BACKEND=vulkan ./build/release-gcc/tide-island-new
+systemctl --user stop angland tide-island   # never run two islands at once
+./build/release-gcc/angland
+ANGLAND_GFX_BACKEND=vulkan ./build/release-gcc/angland
 scripts/perf.sh idle                                # also: music, expanded, hidden
-python3 tools/memory_monitor.py -- ./build/release-gcc/tide-island-new
+python3 tools/memory_monitor.py -- ./build/release-gcc/angland
 ```
 After editing `basic.glsl`, run `cmake --build build/release-gcc --target shaders` (needs `sokol-shdc`).
 

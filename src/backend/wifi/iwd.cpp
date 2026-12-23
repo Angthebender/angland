@@ -35,7 +35,7 @@ constexpr const char* k_known_iface{"net.connman.iwd.KnownNetwork"};
 constexpr const char* k_agent_iface{"net.connman.iwd.Agent"};
 using DBus::k_props_iface;
 constexpr const char* k_object_manager_iface{"org.freedesktop.DBus.ObjectManager"};
-constexpr const char* k_agent_path{"/org/tide/island/wifi/agent"};
+constexpr const char* k_agent_path{"/org/angland/wifi/agent"};
 
 // iwd answers Connect only once the link is up, DHCP included, which may take 30 s per access point.
 constexpr uint64_t k_connect_timeout_us{120'000'000};

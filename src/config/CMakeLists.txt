@@ -1,7 +1,7 @@
-add_library(tide_config STATIC config.cpp)
+add_library(angland_config STATIC config.cpp)
 
-target_include_directories(tide_config PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_include_directories(angland_config PUBLIC ${PROJECT_SOURCE_DIR}/src)
 
-target_link_libraries(tide_config PUBLIC tide_utils)
+target_link_libraries(angland_config PUBLIC angland_utils)
 
-target_compile_options(tide_config PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(angland_config PRIVATE -Wall -Wextra -Wpedantic -Werror)

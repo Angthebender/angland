@@ -156,7 +156,7 @@ void Http::pump() {
 				configuration = code;
 		};
 		set(CURLOPT_URL, transfer->request_.url_.c_str());
-		set(CURLOPT_USERAGENT, "TideIsland-lyricsmpris/3.0");
+		set(CURLOPT_USERAGENT, "Angland-lyricsmpris/3.0");
 		set(CURLOPT_WRITEFUNCTION, &Http::write_callback);
 		set(CURLOPT_WRITEDATA, transfer.get());
 		set(CURLOPT_PRIVATE, transfer.get());

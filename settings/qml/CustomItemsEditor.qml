@@ -1,5 +1,5 @@
 import QtQuick
-import TideSettings
+import AnglandSettings
 
 // Drag items from the shelf into the island to add them, along the island to reorder,
 // and back onto the shelf to remove them. Every drop saves ConfigStore.custom_items.

@@ -60,7 +60,7 @@ bool is_compiler_file(string_view path) {
 namespace DriverMemory {
 void release_idle_compiler_pages() {
 #ifdef __linux__
-	const char* setting{getenv("TIDE_NVIDIA_RECLAIM_COMPILER")};
+	const char* setting{getenv("ANGLAND_NVIDIA_RECLAIM_COMPILER")};
 	if(setting && string_view(setting) == "0") {
 		Log::logger(Log::LogLevel::Debug, "NVIDIA compiler page reclamation disabled");
 		return;

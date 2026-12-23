@@ -80,7 +80,7 @@ using Utils::release;
 bool upload(Handle image, string_view file, float size) {
 	const float scale{Renderer::get_text_scale()};
 	const int   side{max(1, static_cast<int>(lround(size * scale)))};
-	const auto  path{format("{}/glyph-icons/{}.png", TIDE_RESOURCE_DIR, file)};
+	const auto  path{format("{}/glyph-icons/{}.png", ANGLAND_RESOURCE_DIR, file)};
 	const auto  px{Image::load_strip(path.c_str(), 1, side)};
 	if(!px)
 		return false;

@@ -13,12 +13,12 @@ git remote rename origin upstream   # only if origin still points at enhaoswen
 git remote set-url --push upstream DISABLED
 git config core.hooksPath .githooks
 git switch main
-gh repo create island --private --source=. --remote=origin
+gh repo create angland --private --source=. --remote=origin
 git add CLAUDE.md PROMPT.md missed.md docs .claude .githooks scripts/perf.sh
 git commit -m "docs(main): add project rules, plan and judges"
 git push -u origin main
 ```
-If the name `island` is taken, ask for another. Never overwrite an existing repo. The repo starts private; only the user
+If the name `angland` is taken, ask for another. Never overwrite an existing repo. The repo starts private; only the user
 makes it public. Keep `LICENSE` and the upstream credit.
 
 ## Branches

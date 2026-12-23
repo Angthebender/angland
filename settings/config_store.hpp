@@ -55,7 +55,7 @@ public:
 	int         get_custom_gap() const { return config_.custom_gap; }
 	int         get_custom_gap_min() const { return Config::k_custom_gap_min; }
 	int         get_custom_gap_max() const { return Config::k_custom_gap_max; }
-	QString     get_resource_dir() const { return QStringLiteral(TIDE_RESOURCE_DIR); }
+	QString     get_resource_dir() const { return QStringLiteral(ANGLAND_RESOURCE_DIR); }
 	int         get_workspace_support() const { return workspace_support_; }
 	bool        get_focused_window_support() const { return is_focused_window_supported_; }
 
@@ -74,7 +74,7 @@ signals:
 	void changed();
 
 private:
-	Config::TideConfig config_{};
+	Config::AnglandConfig config_{};
 	int                workspace_support_{};
 	bool               is_focused_window_supported_{};
 

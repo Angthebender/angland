@@ -9,7 +9,7 @@
 
 namespace GpuSelect {
 
-/// @brief Execs the sibling executable if the GPU or TIDE_GFX_BACKEND prefers its backend; returns otherwise.
+/// @brief Execs the sibling executable if the GPU or ANGLAND_GFX_BACKEND prefers its backend; returns otherwise.
 void exec_preferred(GpuSurface::Backend current, char** argv);
 
 /// @brief Re-executes the GLES executable after the Vulkan backend failed to start; exits if that fails.

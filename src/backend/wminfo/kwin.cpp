@@ -34,9 +34,9 @@ constexpr const char* k_desktops_iface{"org.kde.KWin.VirtualDesktopManager"};
 constexpr const char* k_scripting_path{"/Scripting"};
 constexpr const char* k_scripting_iface{"org.kde.kwin.Scripting"};
 constexpr const char* k_script_iface{"org.kde.kwin.Script"};
-constexpr const char* k_script_name{"tide-island-workspaces"};
-constexpr const char* k_report_path{"/org/tide/Island/KWin"};
-constexpr const char* k_report_iface{"org.tide.Island.KWin"};
+constexpr const char* k_script_name{"angland-workspaces"};
+constexpr const char* k_report_path{"/org/angland/KWin"};
+constexpr const char* k_report_iface{"org.angland.KWin"};
 constexpr uint64_t    k_call_timeout_us{1'000'000};
 
 // Runs inside KWin 6. Reports "<desktop id> <window count>" lines whenever a window opens, closes or changes
@@ -128,7 +128,7 @@ int call(const char* path,
 
 string get_script_path() {
 	const char* runtime{getenv("XDG_RUNTIME_DIR")};
-	return format("{}/tide-island-kwin.js", runtime && *runtime ? runtime : "/tmp");
+	return format("{}/angland-kwin.js", runtime && *runtime ? runtime : "/tmp");
 }
 
 // Reads the desktops property, a(uss) of position, id and name, and the current desktop's id.

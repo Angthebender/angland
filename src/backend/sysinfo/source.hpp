@@ -91,7 +91,7 @@ std::optional<Power> get_power();
 
 }
 
-#ifdef TIDE_HAS_UPOWER
+#ifdef ANGLAND_HAS_UPOWER
 namespace SysInfo::Upower {
 
 /// @brief Connects to UPower on the system bus; returns false if it is unavailable.

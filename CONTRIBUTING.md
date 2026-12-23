@@ -1,11 +1,11 @@
-# Contributing to Tide Island
+# Contributing to Angland
 
 Contributions of all sizes are welcome: bug reports, testing, documentation, design feedback, and code.
 This document explains how to get involved and what the project expects from changes.
 
 ## Project principles
 
-Tide Island is meant to stay small and efficient. Changes are reviewed with these principles in mind:
+Angland is meant to stay small and efficient. Changes are reviewed with these principles in mind:
 
 - **Memory efficiency.** Avoid unnecessary allocations and copies. If memory can be saved, it should be,
   even a few KB.
@@ -42,14 +42,14 @@ git clone https://github.com/enhaoswen/Tide-Island-New.git
 cd Tide-Island-New
 cmake --preset debug-clang
 cmake --build --preset debug-clang
-./build/debug-clang/tide-island-new
+./build/debug-clang/angland
 ```
 
 To test a specific graphics backend:
 
 ```bash
-TIDE_GFX_BACKEND=vulkan ./build/debug-clang/tide-island-new
-TIDE_GFX_BACKEND=gles   ./build/debug-clang/tide-island-new
+ANGLAND_GFX_BACKEND=vulkan ./build/debug-clang/angland
+ANGLAND_GFX_BACKEND=gles   ./build/debug-clang/angland
 ```
 
 For changes that may affect memory usage, compare results from the [RAM monitor](tools/README.md) before and
@@ -69,7 +69,7 @@ For anything clang-format doesn't cover, follow the conventions of the surroundi
 
 - Keep each PR to a single topic.
 - Link the related issue, if there is one.
-- The project has no automated tests yet. Build and run Tide Island with your change, and describe what you
+- The project has no automated tests yet. Build and run Angland with your change, and describe what you
   tested and on which setup.
 - Fill in the PR template.
 

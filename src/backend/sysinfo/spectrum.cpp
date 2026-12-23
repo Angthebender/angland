@@ -173,7 +173,7 @@ void start() {
 
 	// The shared context only has the protocol modules; new_simple builds a full one for this stream.
 	s->stream_ = pw_stream_new_simple(loop,
-		"tide-island-spectrum",
+		"angland-spectrum",
 		pw_properties_new(PW_KEY_MEDIA_TYPE,
 			"Audio",
 			PW_KEY_MEDIA_CATEGORY,

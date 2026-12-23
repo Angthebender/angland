@@ -52,7 +52,7 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 | No signal handling; SIGTERM skips `Api::shutdown()` | `src/app` |
 | Width and height use a spring but radius uses a timed curve, so they do not move together | `state_manager.cpp`, `resize()` |
 | Local album art is read and decoded on the frame loop | `src/music/media.cpp`, `fetch_artwork()` |
-| Layer namespace is `tide-island`, the same as the old Quickshell island | `wayland.hpp` |
+| ~~Layer namespace is the same as the old Quickshell island~~ Now `angland` | `wayland.hpp` |
 
 ## Glass
 Start with a **spike** (phase 3) before building any UI:
@@ -66,7 +66,7 @@ Start with a **spike** (phase 3) before building any UI:
        local hg = hl.plugin.hyprglass
        hg.config({ layers = { enabled = true } })
        hg.preset("island", { inherits = "clear", blur_strength = 1.8, refraction_strength = 0.45 })
-       hg.layer("tide-island", { preset = "island", mask_mode = "contour", mask_threshold = 0.1 })
+       hg.layer("angland", { preset = "island", mask_mode = "contour", mask_threshold = 0.1 })
    end
    ```
    Check whether `hyprctl eval` can redefine the preset at runtime. If not, find what works and update this file.

@@ -156,7 +156,7 @@ bool load(Clip& c, const string& sprite, int frames) {
 		return true;
 	const float scale{Renderer::get_text_scale()};
 	const int   side{max(1, static_cast<int>(lround(k_icon * scale)))};
-	const auto  path{format("{}/{}", TIDE_RESOURCE_DIR, sprite)};
+	const auto  path{format("{}/{}", ANGLAND_RESOURCE_DIR, sprite)};
 	auto        px{Image::load_strip(path.c_str(), frames, side)};
 	if(!px) {
 		c.strip_.clear();

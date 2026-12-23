@@ -137,7 +137,7 @@ bool ensure_buffer(Watch& w, uint32_t width, uint32_t height, uint32_t format) {
 
 	const size_t stride{size_t{width} * 4};
 	const size_t size{stride * height};
-	const int    fd{memfd_create("tide-capture", MFD_CLOEXEC)};
+	const int    fd{memfd_create("angland-capture", MFD_CLOEXEC)};
 	if(fd == -1) {
 		Log::logger(Log::LogLevel::Warning, "Capture: memfd_create failed: {}", strerror(errno));
 		return false;

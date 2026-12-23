@@ -153,7 +153,7 @@ Level battery_level(uint8_t v, bool is_plugged) {
 void load_icon(const Item& item) {
 	const float scale{Renderer::get_text_scale()};
 	const int   side{max(1, static_cast<int>(lround(item.size_ * scale)))};
-	const auto  path{format("{}/{}", TIDE_RESOURCE_DIR, item.sprite_)};
+	const auto  path{format("{}/{}", ANGLAND_RESOURCE_DIR, item.sprite_)};
 	const auto  px{Image::load_strip(path.c_str(), 1, side)};
 	if(!px)
 		return;

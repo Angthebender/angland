@@ -65,7 +65,7 @@ Compositor reachable_ipc() {
 	const bool has_hyprland{has_hyprland_socket()};
 	const bool has_niri{is_socket(get_env("NIRI_SOCKET"))};
 	const bool has_sway{is_socket(get_env("SWAYSOCK"))};
-#ifdef TIDE_HAS_KWIN
+#ifdef ANGLAND_HAS_KWIN
 	constexpr bool k_has_kwin{true};
 #else
 	constexpr bool k_has_kwin{false};

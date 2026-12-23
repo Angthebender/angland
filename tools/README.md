@@ -1,8 +1,8 @@
 # Live RAM Monitor
 
-A small tool for watching how much memory Tide Island uses while it runs, and finding out where that memory goes.
+A small tool for watching how much memory Angland uses while it runs, and finding out where that memory goes.
 
-We built it because we care about keeping Tide Island light, and we'd rather show you real numbers from your own
+We built it because we care about keeping Angland light, and we'd rather show you real numbers from your own
 machine than make promises in a README.
 
 ## Quick start
@@ -10,10 +10,10 @@ machine than make promises in a README.
 You'll need **Python 3.10 or newer**.
 
 ```sh
-python3 tools/memory_monitor.py -- ./build/release-gcc/Tide-Island
+python3 tools/memory_monitor.py -- ./build/release-gcc/angland
 ```
 
-Everything after `--` is the command used to launch Tide Island, so you can point it at any build.
+Everything after `--` is the command used to launch Angland, so you can point it at any build.
 
 When you're done, press `q` (or `Ctrl+C`). The monitor stops and saves a full report
 ([see below](#where-the-results-go)).
@@ -47,7 +47,7 @@ The dashboard updates every second and shows:
 For example, to update every two seconds:
 
 ```sh
-python3 tools/memory_monitor.py --interval 2 -- ./build/release-gcc/Tide-Island
+python3 tools/memory_monitor.py --interval 2 -- ./build/release-gcc/angland
 ```
 
 ## Deep analysis
@@ -55,7 +55,7 @@ python3 tools/memory_monitor.py --interval 2 -- ./build/release-gcc/Tide-Island
 The normal mode tells you **how much** memory is used. Deep mode helps you find out **which code** allocated it.
 
 ```sh
-python3 tools/memory_monitor.py --deep -- ./build/release-gcc/Tide-Island
+python3 tools/memory_monitor.py --deep -- ./build/release-gcc/angland
 ```
 
 It uses [Heaptrack](https://github.com/KDE/heaptrack) to record heap allocations, then shows which parts of the code
@@ -85,7 +85,7 @@ build/memory-monitor/<timestamp>-<monitor-pid>/
 | `summary.json`     | The same results, as JSON                 |
 | `samples.csv`      | Memory usage over time                    |
 | `categories.csv`   | Memory usage by category                  |
-| `application.log`  | Everything Tide Island printed during the run |
+| `application.log`  | Everything Angland printed during the run |
 
 Deep mode also saves the Heaptrack data in the same folder.
 
@@ -105,7 +105,7 @@ processes at once.
 
 ### What this tool doesn't measure
 
-It only looks at the Tide Island process itself. It does **not** include:
+It only looks at the Angland process itself. It does **not** include:
 
 - GPU memory (VRAM)
 - Memory used by your compositor (e.g. Hyprland)
