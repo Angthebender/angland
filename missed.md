@@ -36,7 +36,8 @@ every state. GLES has none of this and is the automatic choice. So Vulkan is not
 ### M-020 · P3 · gap · nothing stops two islands running at once
 Found: 2026-12-23, completeness judge, from `rig` screenshots showing a second clock pill
 Cause: proven for the screenshots: the lead's earlier ASan process ignored SIGINT and was still running. `hyprctl layers`
-listed two layers. All performance samples were taken before it started. The base has no single-instance guard.
+listed two layers. The lead's samples were taken before it started, and no island was running
+when the judges began. The base has no single-instance guard.
 
 ### M-019 · P2 · gap · audio controls and panel states missing
 Found: 2026-12-23, completeness judge; confirmed by the lead with grep
@@ -56,7 +57,7 @@ What happens: M-008 was measured with nearly silent output. Repeat with music pl
 Found: 2026-12-23, completeness judge; confirmed by the lead in the code, not on hardware
 Where: `src/backend/bluetooth/bluetooth.cpp`, `k_agent_vtable` and `register_agent()`
 What happens: the agent registers as `NoInputNoOutput`, answers every PIN request with `0000`, rejects passkey entry, drops
-codes it should display, and accepts numeric comparison without showing the number. Devices that need a code cannot pair,
+codes it should display, and accepts numeric comparison without showing the number. Devices that need any other PIN or a passkey cannot pair,
 and accepting unseen numbers removes the protection against a man in the middle. Phase 5.
 
 ### M-015 · P3 · gap · docs disagree on branches and GitHub setup

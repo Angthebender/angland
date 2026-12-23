@@ -47,6 +47,7 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 | Wi-Fi and Bluetooth panels have no text for no adapter, daemon missing or an empty list | `cc_wifi.cpp`, `cc_bt.cpp` |
 | Wi-Fi rows can reorder under the pointer | `cc_wifi.cpp`, `update_rows()` |
 | Nothing stops two islands running at once | `src/app` |
+| Battery is polled every 30 s when UPower is missing | `sysinfo/power.cpp`, `start_poll()` |
 | Config is written in place, not atomically | `config.cpp`, `write()` |
 | No signal handling; SIGTERM skips `Api::shutdown()` | `src/app` |
 | Width and height use a spring but radius uses a timed curve, so they do not move together | `state_manager.cpp`, `resize()` |
