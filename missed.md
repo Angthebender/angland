@@ -32,6 +32,20 @@ Evidence:
 
 ## Open
 
+### M-105 · P2 · untested · no real calendar was ever loaded
+Found: 2026-12-23, calendar branch
+Where: `src/backend/calendar/`, `settings/qml/CalendarsPage.qml`
+What is open: everything was tested with invented calendars from a local https server. UNVERIFIED: a real Google, iCloud and
+Outlook link; the wording of their settings pages, written from memory; whether they send an ETag (without one, each refresh
+downloads the whole file again); how long they take to show a new event in the file.
+
+### M-104 · P2 · bug · a helper called `read_json` was never called
+Found: 2026-12-23, calendar branch, `calendar_feed_test`
+Where: `src/backend/calendar/accounts.cpp`
+Cause: with a `glz::` type as argument the compiler also finds `glz::read_json`, which fits better and returns the error, so
+true meant failure and every calendars.json was "broken". Our own code must not reuse glaze's function names.
+Changed: it is called `read_value`; the test covers it.
+
 ### M-103 · P3 · gap · the HTTP user agent changed for lyrics and covers too
 Found: 2026-12-23, calendar branch, making `Http` serve calendars
 Where: `src/lyricsmpris/detail/http.cpp`
