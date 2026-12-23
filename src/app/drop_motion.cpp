@@ -100,7 +100,7 @@ Liquid::Shape DropMotion::get_shape(const Liquid::Shape& pill) const {
 Liquid::Pair DropMotion::get_pair(const Liquid::Shape& pill) const {
 	Liquid::Pair pair{.first_ = pill, .second_ = {}, .blend_ = 0.f};
 	pair.first_.height_ -= squeeze_.now_;
-	if(is_out_) {
+	if(is_out()) {
 		pair.second_ = get_shape(pill);
 		pair.blend_  = Liquid::get_blend(Liquid::get_gap(pair.first_, pair.second_), max(reach_.now_, k_least_reach));
 	}

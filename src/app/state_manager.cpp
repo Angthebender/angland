@@ -209,15 +209,23 @@ void apply_zone() {
 }
 
 vector<Object::Handle> take_ghosts() {
-	vector<Object::Handle> kids{};
+	vector<Object::Handle> ghosts{};
+	vector<Object::Handle> page{};
 	for(const Object::Handle h : ctx.children(bg))
-		kids.push_back(h);
-	for(Object::Handle& h : kids) {
-		if(!ctx.is_ghost(h))
-			h = ctx.make_ghost(h);
-		ctx.detach(h);
+		(ctx.is_ghost(h) ? ghosts : page).push_back(h);
+	if(!page.empty()) {
+		// As one group: ghosts are centered, and each part on its own would lose its place in the page.
+		const Frame          now{ctx.get_frame(bg)};
+		const Object::Handle group{ctx.create_group(bg, {.width_ = now.width_, .height_ = now.height_})};
+		for(const Object::Handle h : page) {
+			ctx.detach(h);
+			ctx.attach(h, group);
+		}
+		ghosts.push_back(ctx.make_ghost(group));
 	}
-	return kids;
+	for(const Object::Handle h : ghosts)
+		ctx.detach(h);
+	return ghosts;
 }
 
 // What the island showed fades out over the first moments of the change instead of vanishing.

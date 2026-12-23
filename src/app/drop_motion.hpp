@@ -32,7 +32,7 @@ public:
 	[[nodiscard]] Place get_place() const { return place_; }
 
 	/// @brief Returns false while the drop is a part of the pill that cannot be told apart.
-	[[nodiscard]] bool is_out() const { return is_out_; }
+	[[nodiscard]] bool is_out() const { return is_out_ && !is_waiting_; }
 
 	/// @brief Returns true while something moves.
 	[[nodiscard]] bool is_moving() const { return is_moving_; }

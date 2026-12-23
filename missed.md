@@ -24,6 +24,14 @@ Evidence:
 
 ## Open
 
+### M-090 · P2 · bug · the camera and microphone dots jump onto the clock while a panel opens
+Found: 2026-12-23, ui-engineer (liquid), slow-motion film of the pill growing into the player with a camera in use.
+Where: `src/scene/layout.cpp` centers every ghost, `take_ghosts` in `src/app/state_manager.cpp`. Came with the dots of `foundation`.
+What happens / what should happen: for 90 ms the fading dot lies over the time; it should fade where it was.
+Cause: the signs are a node of their own, without width beside the clock. As a ghost it was centered by itself.
+Fix: the old page fades as one group of the island's width (branch `liquid`).
+Evidence: `build/shots/music_in.png` before; after the fix see the report of the branch.
+
 ### M-065 · P1 · bug · opening the timer over the Wi-Fi page could end the island (same limit as M-051)
 Found: 2026-12-23, ui-engineer (timer), ASan build switching quickly between Wi-Fi and the timer: `IMAGE_POOL_EXHAUSTED`, exit.
 Cause: a page that fades out keeps its textures. Wi-Fi has up to about 96, the timer's wheels, presets and tabs about 27, the
