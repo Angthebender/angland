@@ -31,7 +31,8 @@ Three builds ran on the machine at the same time, so measure again on a quiet on
 
 ### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
 Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
-What happens: 2.5-2.8 % on two monitors (`look` before the merge: 2.5-2.6 %), 1.87 % on one. Paused 0.00 %.
+What happens: 2.4-2.8 % on two monitors, the same as `look` (2.3-2.6 %) run in turns with it; 1.87 % on one (one run). While other
+builds loaded the machine both read higher, up to 3.8 %. Paused 0.00-0.05 %. Measure again on a quiet machine.
 Cause: drawing every frame twice. Test builds: leaving out all bar and time work saves about 0.1 %; drawing only the bars still
 costs 1.9-2.0 %; 24 fps instead of 30 costs 2.2 %. Expanding only the monitor under the pointer (M-027) would fix it.
 
