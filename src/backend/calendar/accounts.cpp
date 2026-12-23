@@ -10,12 +10,11 @@
 #include <system_error>
 
 #include <fcntl.h>
+#include <glaze/json/read.hpp>
+#include <glaze/json/write.hpp>
 #include <sys/random.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
-#include <glaze/json/read.hpp>
-#include <glaze/json/write.hpp>
 
 #include "backend/calendar/ics.hpp"
 #include "config/config.hpp"
@@ -31,10 +30,10 @@ using Accounts::LinkError;
 
 using Entries = vector<pair<string, glz::raw_json>>;
 
-constexpr size_t           k_max_file{size_t{1} << 20};
-constexpr size_t           k_max_link{2048};
-constexpr string_view      k_list_key{"calendars"};
-constexpr string_view      k_default_color{"#0A84FF"};
+constexpr size_t                k_max_file{size_t{1} << 20};
+constexpr size_t                k_max_link{2048};
+constexpr string_view           k_list_key{"calendars"};
+constexpr string_view           k_default_color{"#0A84FF"};
 constexpr array<string_view, 5> k_keys{"id", "name", "link", "color", "enabled"};
 
 struct Descriptor {
@@ -42,8 +41,10 @@ struct Descriptor {
 
 	explicit Descriptor(int fd) :
 		fd_{fd} {}
+
 	Descriptor(const Descriptor&)            = delete;
 	Descriptor& operator=(const Descriptor&) = delete;
+
 	~Descriptor() {
 		if(fd_ != -1)
 			close(fd_);
@@ -64,7 +65,7 @@ expected<optional<string>, FileError> read_file(const filesystem::path& path) {
 	// Copied or made by hand: nobody else has any business with it.
 	if((info.st_mode & 077) != 0)
 		static_cast<void>(fchmod(file.fd_, 0600));
-	string text{};
+	string            text{};
 	array<char, 4096> buffer{};
 	for(ssize_t n; (n = read(file.fd_, buffer.data(), buffer.size())) != 0;) {
 		if(n == -1 && errno == EINTR)
@@ -103,7 +104,8 @@ bool read_value(T& out, const string& text) {
 /// @brief A raw value keeps the whitespace around it, e.g. the newline before a closing brace.
 string trim(string_view text) {
 	const auto first{text.find_first_not_of(" \t\r\n")};
-	return first == string_view::npos ? string{} : string{text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1)};
+	return first == string_view::npos ? string{}
+									  : string{text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1)};
 }
 
 optional<Account> read_account(const string& json) {
@@ -164,7 +166,8 @@ bool starts_with(string_view text, string_view prefix) {
 /// @brief Test hook: lets debug builds load from a server on this machine without a certificate.
 bool is_test_link([[maybe_unused]] string_view link) {
 #ifndef NDEBUG
-	return getenv("ANGLAND_TEST_HTTP") && (link.starts_with("http://127.0.0.1:") || link.starts_with("http://localhost:"));
+	return getenv("ANGLAND_TEST_HTTP") &&
+		(link.starts_with("http://127.0.0.1:") || link.starts_with("http://localhost:"));
 #else
 	return false;
 #endif
@@ -184,8 +187,8 @@ expected<vector<Account>, FileError> load() {
 		return unexpected(text.error());
 	if(!*text || trim(**text).empty())
 		return {};
-	Entries                 file{};
-	vector<glz::raw_json>   list{};
+	Entries               file{};
+	vector<glz::raw_json> list{};
 	if(!read_value(file, **text))
 		return unexpected(FileError::Broken);
 	if(const auto it{ranges::find(file, k_list_key, &pair<string, glz::raw_json>::first)};

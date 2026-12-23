@@ -309,5 +309,4 @@ string format_time(const chrono::local_seconds time) {
 	}
 	return s;
 }
-
 }

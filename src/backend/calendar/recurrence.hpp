@@ -64,11 +64,11 @@ struct Budget {
 
 /// @brief Calls `visit` with the dates of `rule` that may matter between two days, in order. `start` is always the
 /// first date and counts as such. UNTIL in UTC is left to `visit`, which ends the walk by returning false.
-void walk(const Rule&                             rule,
-	std::chrono::local_seconds                    start,
-	std::chrono::local_days                       from,
-	std::chrono::local_days                       to,
-	Budget&                                       budget,
+void walk(const Rule&                                      rule,
+	std::chrono::local_seconds                             start,
+	std::chrono::local_days                                from,
+	std::chrono::local_days                                to,
+	Budget&                                                budget,
 	const std::function<bool(std::chrono::local_seconds)>& visit);
 
 }

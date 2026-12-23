@@ -19,11 +19,11 @@ inline constexpr std::string_view k_file_name{"calendars.json"};
 
 /// @brief One connected calendar.
 struct Account {
-	std::string id_{}; // made up when it is added; safe to show and to write down
-	std::string name_{};
-	std::string link_{};
-	std::string color_{}; // #RRGGBB
-	bool        is_enabled_{true};
+	std::string                                      id_{}; // made up when it is added; safe to show and to write down
+	std::string                                      name_{};
+	std::string                                      link_{};
+	std::string                                      color_{}; // #RRGGBB
+	bool                                             is_enabled_{true};
 	std::vector<std::pair<std::string, std::string>> other_{}; // keys we do not know, with their JSON
 
 	bool operator==(const Account&) const = default;

@@ -41,15 +41,20 @@ bool is_equal(string_view a, string_view b) {
 
 string_view trim(string_view text) {
 	const auto first{text.find_first_not_of(" \t\r\n")};
-	return first == string_view::npos ? string_view{} : text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+	return first == string_view::npos ? string_view{}
+									  : text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
 }
 
 /// @brief Reads one character; returns U+FFFD and one byte for anything that is not UTF-8.
 pair<char32_t, size_t> decode(string_view text) {
-	constexpr pair   k_broken{U'\uFFFD', size_t{1}};
-	const auto       byte{[&](size_t i) { return static_cast<uint8_t>(text[i]); }};
-	const uint8_t    lead{byte(0)};
-	const size_t     size{lead < 0x80 ? 1u : lead >= 0xC2 && lead < 0xE0 ? 2u : lead >= 0xE0 && lead < 0xF0 ? 3u : lead >= 0xF0 && lead < 0xF5 ? 4u : 0u};
+	constexpr pair k_broken{U'\uFFFD', size_t{1}};
+	const auto     byte{[&](size_t i) { return static_cast<uint8_t>(text[i]); }};
+	const uint8_t  lead{byte(0)};
+	const size_t   size{lead < 0x80       ? 1u
+			: lead >= 0xC2 && lead < 0xE0 ? 2u
+			: lead >= 0xE0 && lead < 0xF0 ? 3u
+			: lead >= 0xF0 && lead < 0xF5 ? 4u
+										  : 0u};
 	if(size == 0 || size > text.size())
 		return k_broken;
 	if(size == 1)
@@ -233,7 +238,7 @@ optional<seconds> parse_duration(string_view text) {
 			text.remove_prefix(1);
 			continue;
 		}
-		uint32_t   value{};
+		uint32_t value{};
 		const auto [end, error]{from_chars(text.data(), text.data() + text.size(), value)};
 		if(error != errc{} || end == text.data() + text.size())
 			return nullopt;
@@ -274,11 +279,11 @@ optional<seconds> parse_offset(string_view text) {
 	if(text.size() != 5 && text.size() != 7)
 		return nullopt;
 	const auto pair_at{[&](size_t at) {
-		int        value{-1};
+		int value{-1};
 		const auto [end, error]{from_chars(text.data() + at, text.data() + at + 2, value)};
 		return error == errc{} && end == text.data() + at + 2 ? value : -1;
 	}};
-	const int h{pair_at(1)}, m{pair_at(3)}, s{text.size() == 7 ? pair_at(5) : 0};
+	const int  h{pair_at(1)}, m{pair_at(3)}, s{text.size() == 7 ? pair_at(5) : 0};
 	if((text[0] != '+' && text[0] != '-') || h < 0 || h > 15 || m < 0 || m > 59 || s < 0 || s > 59)
 		return nullopt;
 	const seconds offset{hours{h} + minutes{m} + seconds{s}};
@@ -622,12 +627,17 @@ private:
 			}};
 			if(const auto rule{Recurrence::parse(o.rule_)}) {
 				const seconds offset{o.from_.value_or(0s)};
-				Recurrence::walk(*rule, *o.start_, local_days{1970y / 1 / 1}, local_days{2100y / 1 / 1}, budget, [&](local_seconds at) {
-					if(rule->is_until_utc_ && at - offset > *rule->until_)
-						return false;
-					add(at);
-					return true;
-				});
+				Recurrence::walk(*rule,
+					*o.start_,
+					local_days{1970y / 1 / 1},
+					local_days{2100y / 1 / 1},
+					budget,
+					[&](local_seconds at) {
+						if(rule->is_until_utc_ && at - offset > *rule->until_)
+							return false;
+						add(at);
+						return true;
+					});
 			} else {
 				add(*o.start_);
 			}
@@ -673,14 +683,14 @@ private:
 		seconds duration{draft.duration_.value_or(0s)};
 		if(draft.end_)
 			duration = event.is_all_day_ ? floor<days>(draft.end_->time_) - event.start_
-			                             : instant_of(event, *draft.end_) - event.zone_.to_sys(event.start_);
+										 : instant_of(event, *draft.end_) - event.zone_.to_sys(event.start_);
 		if(event.is_all_day_)
 			duration = max<seconds>(ceil<days>(duration), days{1});
 		event.duration_ = clamp<seconds>(duration, 0s, k_max_duration);
 
 		event.link_ = !draft.conference_.empty() ? std::move(draft.conference_)
 			: !draft.meeting_.empty()            ? std::move(draft.meeting_)
-			                                     : std::move(draft.page_);
+												 : std::move(draft.page_);
 
 		auto rule{draft.rule_.empty() ? nullopt : Recurrence::parse(draft.rule_)};
 		if(!rule && draft.added_.empty())
@@ -725,7 +735,8 @@ string clean_line(string_view text, size_t max_bytes) {
 
 bool is_safe_link(string_view link) {
 	constexpr string_view k_scheme{"https://"};
-	if(link.size() > k_max_link || link.size() <= k_scheme.size() || !is_equal(link.substr(0, k_scheme.size()), k_scheme))
+	if(link.size() > k_max_link || link.size() <= k_scheme.size() ||
+		!is_equal(link.substr(0, k_scheme.size()), k_scheme))
 		return false;
 	if(ranges::any_of(link, [](char c) { return c <= ' ' || c > '~' || string_view{"\"<>\\^`{|}"}.contains(c); }))
 		return false;
@@ -738,7 +749,10 @@ bool is_safe_link(string_view link) {
 	string_view port{colon == string_view::npos ? string_view{} : host.substr(colon + 1)};
 	host = host.substr(0, colon);
 	return !host.empty() && !host.starts_with('-') && !host.starts_with('.') &&
-		ranges::all_of(host, [](char c) { return to_lower(c) != c || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.'; }) &&
+		ranges::all_of(host,
+			[](char c) {
+				return to_lower(c) != c || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.';
+			}) &&
 		port.size() <= 5 && ranges::all_of(port, [](char c) { return c >= '0' && c <= '9'; });
 }
 
@@ -770,7 +784,8 @@ expected<Calendar, ParseError> parse(string_view text, stop_token stop) {
 	return reader.build();
 }
 
-vector<Occurrence> expand(const Calendar& calendar, local_days first, local_days last, const time_zone& reader, stop_token stop) {
+vector<Occurrence>
+expand(const Calendar& calendar, local_days first, local_days last, const time_zone& reader, stop_token stop) {
 	vector<Occurrence>  out{};
 	vector<sys_seconds> times{};
 	Recurrence::Budget  budget{.left_ = k_budget, .stop_ = std::move(stop)};
@@ -781,7 +796,7 @@ vector<Occurrence> expand(const Calendar& calendar, local_days first, local_days
 		const local_days from{first - ceil<days>(event.duration_) - days{1}};
 		const local_days to{last + days{1}};
 		times.clear();
-		const auto add{[&](local_seconds start) {
+		const auto          add{[&](local_seconds start) {
 			if(start >= from && start < to + days{1})
 				times.push_back(event.zone_.to_sys(start));
 		}};
@@ -799,7 +814,8 @@ vector<Occurrence> expand(const Calendar& calendar, local_days first, local_days
 		}
 		if(repeat) {
 			ranges::copy_if(repeat->added_, back_inserter(times), [&](sys_seconds t) {
-				return t.time_since_epoch() >= from.time_since_epoch() && t.time_since_epoch() < (to + days{1}).time_since_epoch();
+				return t.time_since_epoch() >= from.time_since_epoch() &&
+					t.time_since_epoch() < (to + days{1}).time_since_epoch();
 			});
 			ranges::sort(times);
 			times.erase(ranges::unique(times).begin(), times.end());
@@ -810,7 +826,8 @@ vector<Occurrence> expand(const Calendar& calendar, local_days first, local_days
 			if(repeat && ranges::binary_search(repeat->removed_, time))
 				continue;
 			const auto localize{[&](sys_seconds t) {
-				return event.is_all_day_ || event.is_floating_ ? local_seconds{t.time_since_epoch()} : reader.to_local(t);
+				return event.is_all_day_ || event.is_floating_ ? local_seconds{t.time_since_epoch()}
+															   : reader.to_local(t);
 			}};
 			if(repeat && !repeat->removed_days_.empty()) {
 				const local_seconds there{event.zone_.known_ ? event.zone_.known_->to_local(time) : localize(time)};

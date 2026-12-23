@@ -35,6 +35,9 @@ private:
 	float               scale_{};
 	PageVector<uint8_t> pixels_{};
 
-	[[nodiscard]] int      to_pixels(float v) const;
-	[[nodiscard]] uint8_t& at(int x, int y) { return pixels_[static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x)]; }
+	[[nodiscard]] int to_pixels(float v) const;
+
+	[[nodiscard]] uint8_t& at(int x, int y) {
+		return pixels_[static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x)];
+	}
 };

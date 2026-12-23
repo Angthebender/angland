@@ -96,11 +96,11 @@ Timer::EventHandle       midnight{};
 float                    scrolled{};
 steady_clock::time_point last_turn{};
 void (*on_back)(){};
-map<uintptr_t, Dots>     dots{};     // of the months in `pages`, for drawing
-optional<local_days>     selected{};
-bool                     is_connected{};
-bool                     wants_today{}; // nobody has touched the page yet: today is selected once it is known to have events
-Calendars::Note          note{};
+map<uintptr_t, Dots> dots{}; // of the months in `pages`, for drawing
+optional<local_days> selected{};
+bool                 is_connected{};
+bool            wants_today{}; // nobody has touched the page yet: today is selected once it is known to have events
+Calendars::Note note{};
 
 weekday find_first_day() {
 #ifdef __GLIBC__
@@ -180,7 +180,8 @@ Texture draw_dots(float scale, float, float, uintptr_t argument) {
 		const Frame cell{cell_of(grid.leading_ + day - 1)};
 		for(size_t i{}; i < row.size(); ++i)
 			if(row[i] == calendar)
-				mask.draw_dot(cell.x_ + cell.width_ / 2.f + (static_cast<float>(i) - (count - 1.f) / 2.f) * (k_dot + k_dot_gap),
+				mask.draw_dot(cell.x_ + cell.width_ / 2.f +
+						(static_cast<float>(i) - (count - 1.f) / 2.f) * (k_dot + k_dot_gap),
 					cell.y_ + cell.height_ / 2.f + k_dot_offset,
 					k_dot / 2.f);
 	}
@@ -232,10 +233,10 @@ void on_month_click(const Object::Event& e) {
 
 Frame circle_of(year_month month, unsigned day) {
 	const Frame cell{cell_of(Month::make_grid(month, first_day).leading_ + day - 1)};
-	return {.x_      = cell.x_ + (cell.width_ - k_today) / 2.f,
-	        .y_      = cell.y_ + (cell.height_ - k_today) / 2.f,
-	        .width_  = k_today,
-	        .height_ = k_today};
+	return {.x_  = cell.x_ + (cell.width_ - k_today) / 2.f,
+		.y_      = cell.y_ + (cell.height_ - k_today) / 2.f,
+		.width_  = k_today,
+		.height_ = k_today};
 }
 
 Page make_page(year_month month, float y) {
@@ -243,7 +244,9 @@ Page make_page(year_month month, float y) {
 	page.group_ = context->create_group(n.strip_, {.y_ = y, .width_ = Panel::k_content, .height_ = page.height_});
 	if(is_connected) {
 		page.marker_ = context->create_rect(page.group_,
-			Object::RectDesc{.frame_ = {.width_ = k_today, .height_ = k_today}, .color_ = Panel::k_fill_hover, .radius_ = k_today / 2.f});
+			Object::RectDesc{.frame_ = {.width_ = k_today, .height_ = k_today},
+				.color_              = Panel::k_fill_hover,
+				.radius_             = k_today / 2.f});
 		context->set_opacity(page.marker_, 0.f);
 	}
 	if(month == month_of(today))
@@ -255,8 +258,15 @@ Page make_page(year_month month, float y) {
 			});
 	if(is_connected)
 		for(unsigned day{1}; day <= static_cast<unsigned>((month / last).day()); ++day)
-			Panel::make_button(*context, page.group_, circle_of(month, day), k_today / 2.f, Panel::Style::Plain, on_day_click, day);
-	context->text(context->create_text(page.group_, {.color_ = Color::k_white})).set_raster(draw_month, to_index(month));
+			Panel::make_button(*context,
+				page.group_,
+				circle_of(month, day),
+				k_today / 2.f,
+				Panel::Style::Plain,
+				on_day_click,
+				day);
+	context->text(context->create_text(page.group_, {.color_ = Color::k_white}))
+		.set_raster(draw_month, to_index(month));
 	return page;
 }
 
@@ -277,7 +287,8 @@ void show_dots(Page& page, bool should_animate) {
 		colors.emplace(entry.calendar_, entry.color_);
 	for(const auto& [calendar, color] : colors)
 		if(ranges::any_of(found, [&](const auto& row) { return ranges::contains(row, calendar); }))
-			context->text(context->create_text(page.dots_, {.color_ = color})).set_raster(draw_dots, index * Calendars::k_max + calendar);
+			context->text(context->create_text(page.dots_, {.color_ = color}))
+				.set_raster(draw_dots, index * Calendars::k_max + calendar);
 
 	if(page.month_ == month_of(today)) {
 		const auto& row{found[static_cast<unsigned>(today.day()) - 1]};
@@ -286,18 +297,23 @@ void show_dots(Page& page, bool should_animate) {
 		for(float i{}; i < count; ++i)
 			context->create_rect(page.dots_,
 				Object::RectDesc{
-					.frame_  = {.x_      = circle.x_ + k_today / 2.f + (i - (count - 1.f) / 2.f) * (k_dot + k_dot_gap) - k_dot / 2.f,
-					            .y_      = circle.y_ + k_today / 2.f + k_dot_offset - k_dot / 2.f,
-					            .width_  = k_dot,
-					            .height_ = k_dot},
+					.frame_  = {.x_ = circle.x_ + k_today / 2.f + (i - (count - 1.f) / 2.f) * (k_dot + k_dot_gap) -
+							k_dot / 2.f,
+						.y_      = circle.y_ + k_today / 2.f + k_dot_offset - k_dot / 2.f,
+						.width_  = k_dot,
+						.height_ = k_dot},
 					.color_  = Color::k_white,
 					.radius_ = k_dot / 2.f,
 				});
 	}
 	if(should_animate && is_first) {
 		context->set_opacity(page.dots_, 0.f);
-		context->animate(Object::TAnimDesc{
-			.h_ = page.dots_, .to_ = 1.f, .t_ = Timings::k_quick, .delay_ = 0.f, .p_ = Prop::Opacity, .on_done_ = {}});
+		context->animate(Object::TAnimDesc{.h_ = page.dots_,
+			.to_                               = 1.f,
+			.t_                                = Timings::k_quick,
+			.delay_                            = 0.f,
+			.p_                                = Prop::Opacity,
+			.on_done_                          = {}});
 	}
 }
 
@@ -343,7 +359,11 @@ void place_below(bool should_animate) {
 		if(!h || context->get_anim_target(h, p).value_or(context->get_prop(h, p).value_or(0.f)) == to)
 			return;
 		if(should_animate) {
-			context->animate(Object::SAnimDesc{.h_ = h, .to_ = to, .s_ = is_growing ? Springs::k_expand : Springs::k_collapse, .delay_ = 0.f, .p_ = p});
+			context->animate(Object::SAnimDesc{.h_ = h,
+				.to_                               = to,
+				.s_                                = is_growing ? Springs::k_expand : Springs::k_collapse,
+				.delay_                            = 0.f,
+				.p_                                = p});
 		} else {
 			context->cancel_animation(h, p);
 			context->set_prop(h, p, to);
@@ -365,16 +385,17 @@ void show_day(bool should_animate) {
 		DayList::hide(should_animate);
 		return;
 	}
-	const float room{k_max_height - k_top - page.height_ - k_list_gap - (n.footer_ ? k_footer + k_footer_end : Panel::k_padding)};
+	const float room{
+		k_max_height - k_top - page.height_ - k_list_gap - (n.footer_ ? k_footer + k_footer_end : Panel::k_padding)};
 	DayList::show(*context,
 		n.below_,
-		{.fonts_      = {.body_ = fonts.body_, .caption_ = fonts.caption_},
-		 .month_      = page.events_,
-		 .day_        = *selected,
-		 .y_          = k_list_gap,
-		 .max_height_ = min(room, k_max_list),
-		 .end_        = n.footer_ ? 0.f : Panel::k_padding,
-		 .on_link_    = open_link},
+		{.fonts_         = {.body_ = fonts.body_, .caption_ = fonts.caption_},
+			.month_      = page.events_,
+			.day_        = *selected,
+			.y_          = k_list_gap,
+			.max_height_ = min(room, k_max_list),
+			.end_        = n.footer_ ? 0.f : Panel::k_padding,
+			.on_link_    = open_link},
 		should_animate);
 }
 
@@ -384,12 +405,14 @@ void place_marker(bool should_animate) {
 	if(!page.marker_)
 		return;
 	const bool is_here{selected && month_of(year_month_day{*selected}) == page.month_};
-	const bool was_here{context->get_anim_target(page.marker_, Prop::Opacity).value_or(context->get_prop(page.marker_, Prop::Opacity).value_or(0.f)) > 0.f};
+	const bool was_here{context->get_anim_target(page.marker_, Prop::Opacity)
+							.value_or(context->get_prop(page.marker_, Prop::Opacity).value_or(0.f)) > 0.f};
 	if(is_here) {
 		const Frame to{circle_of(page.month_, static_cast<unsigned>(year_month_day{*selected}.day()))};
 		for(const auto& [p, v] : {pair{Prop::X, to.x_}, pair{Prop::Y, to.y_}}) {
 			if(was_here && should_animate) {
-				context->animate(Object::SAnimDesc{.h_ = page.marker_, .to_ = v, .s_ = Springs::k_press, .delay_ = 0.f, .p_ = p});
+				context->animate(
+					Object::SAnimDesc{.h_ = page.marker_, .to_ = v, .s_ = Springs::k_press, .delay_ = 0.f, .p_ = p});
 			} else {
 				context->cancel_animation(page.marker_, p);
 				context->set_prop(page.marker_, p, v);
@@ -397,8 +420,12 @@ void place_marker(bool should_animate) {
 		}
 	}
 	if(is_here != was_here)
-		context->animate(Object::TAnimDesc{
-			.h_ = page.marker_, .to_ = is_here ? 1.f : 0.f, .t_ = Timings::k_quick, .delay_ = 0.f, .p_ = Prop::Opacity, .on_done_ = {}});
+		context->animate(Object::TAnimDesc{.h_ = page.marker_,
+			.to_                               = is_here ? 1.f : 0.f,
+			.t_                                = Timings::k_quick,
+			.delay_                            = 0.f,
+			.p_                                = Prop::Opacity,
+			.on_done_                          = {}});
 }
 
 void show_month(year_month month);
@@ -419,7 +446,9 @@ void select_day(optional<local_days> day) {
 }
 
 bool has_events(const Page& page, local_days day) {
-	return page.events_ && ranges::any_of(page.events_->entries_, [&](const Calendars::Entry& e) { return e.first_day_ <= day && e.last_day_ >= day; });
+	return page.events_ && ranges::any_of(page.events_->entries_, [&](const Calendars::Entry& e) {
+		return e.first_day_ <= day && e.last_day_ >= day;
+	});
 }
 
 void select_today() {
@@ -626,19 +655,27 @@ void show_footer() {
 	context->destroy(exchange(n.footer_, {}));
 	if(note.text_.empty() && !is_hint)
 		return;
-	n.footer_ = context->create_group(n.below_, {.x_ = Panel::k_padding, .width_ = Panel::k_content, .height_ = k_footer});
+	n.footer_ =
+		context->create_group(n.below_, {.x_ = Panel::k_padding, .width_ = Panel::k_content, .height_ = k_footer});
 	context->set_layout(n.footer_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
 	if(!is_hint && !note.is_link_problem_) {
 		context->text(Widgets::make_text(*context, n.footer_, fonts.caption_, Panel::k_secondary)).set_text(note.text_);
 		return;
 	}
-	const Handle button{Panel::make_button(*context, n.footer_, {.height_ = k_footer}, k_footer / 2.f, Panel::Style::Plain, [](const Object::Event&) {
-		Control::open_settings("calendars");
-		StateManager::switch_state(StateManager::get_resting_state());
-	})};
-	context->set_layout(button, {.padding_ = Object::Insets::xy(k_title_padding, 0.f), .spacing_ = 4.f, .align_ = Object::Alignment::Center});
+	const Handle button{Panel::make_button(*context,
+		n.footer_,
+		{.height_ = k_footer},
+		k_footer / 2.f,
+		Panel::Style::Plain,
+		[](const Object::Event&) {
+			Control::open_settings("calendars");
+			StateManager::switch_state(StateManager::get_resting_state());
+		})};
+	context->set_layout(button,
+		{.padding_ = Object::Insets::xy(k_title_padding, 0.f), .spacing_ = 4.f, .align_ = Object::Alignment::Center});
 	context->set_size_mode(button, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	context->text(Widgets::make_text(*context, button, fonts.caption_, Panel::k_secondary)).set_text(is_hint ? "Connect a calendar in Settings" : note.text_);
+	context->text(Widgets::make_text(*context, button, fonts.caption_, Panel::k_secondary))
+		.set_text(is_hint ? "Connect a calendar in Settings" : note.text_);
 	Panel::make_icon(*context, button, "chevron", 10.f, Panel::k_tertiary);
 	if(!is_hint)
 		return;
@@ -654,14 +691,15 @@ void show_footer() {
 	context->set_floating(close, true); // the offer stays in the middle
 	Panel::make_icon(*context, close, "cross", k_cross, Panel::k_tertiary);
 }
-
 }
 
 namespace CalendarView {
 
 float get_height() {
 	const float month{pages.empty() ? 0.f : pages.back().height_};
-	const float footer{!n.footer_ ? Panel::k_padding : get_footer_height() + k_footer_end + (DayList::is_shown() ? 0.f : k_list_gap / 2.f)};
+	const float footer{!n.footer_
+			? Panel::k_padding
+			: get_footer_height() + k_footer_end + (DayList::is_shown() ? 0.f : k_list_gap / 2.f)};
 	return k_top + month + get_list_height() + footer;
 }
 
@@ -719,7 +757,8 @@ void start(Object::Context& ctx, Handle page, const Fonts& arg_fonts, void (*arg
 	build_weekdays();
 	n.viewport_ = ctx.create_group(n.content_, {.width_ = Panel::k_content});
 	ctx.set_clip(n.viewport_, true);
-	ctx.on_click(n.viewport_, on_month_click); // also without calendars: a click must not reach the island and close the page
+	ctx.on_click(n.viewport_,
+		on_month_click); // also without calendars: a click must not reach the island and close the page
 	ctx.on(n.viewport_, Object::EventType::Scroll, on_scroll);
 	n.strip_ = ctx.create_group(n.viewport_, {.width_ = Panel::k_content, .height_ = 0.f});
 	n.below_ = ctx.create_group(n.content_, {.width_ = Panel::k_width, .height_ = 0.f});
@@ -731,7 +770,7 @@ void start(Object::Context& ctx, Handle page, const Fonts& arg_fonts, void (*arg
 	show_footer();
 	if(has_events(pages.back(), local_days{today})) {
 		wants_today = false;
-		selected      = local_days{today};
+		selected    = local_days{today};
 		place_marker(false);
 		show_day(false);
 	}

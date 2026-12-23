@@ -66,10 +66,10 @@ enum class ParseError : uint8_t {
 
 /// @brief Lists what happens from the first to the last day, in no order. Both are days in `reader`.
 [[nodiscard]] std::vector<Occurrence> expand(const Calendar& calendar,
-	std::chrono::local_days                         first,
-	std::chrono::local_days                         last,
-	const std::chrono::time_zone&                   reader,
-	std::stop_token                                 stop = {});
+	std::chrono::local_days                                  first,
+	std::chrono::local_days                                  last,
+	const std::chrono::time_zone&                            reader,
+	std::stop_token                                          stop = {});
 
 /// @brief Returns true for a web address that is safe to hand to a browser.
 [[nodiscard]] bool is_safe_link(std::string_view link);

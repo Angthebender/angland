@@ -25,7 +25,7 @@ template<typename T>
 optional<T> to_number(string_view text) {
 	if(text.starts_with('+'))
 		text.remove_prefix(1);
-	T          value{};
+	T value{};
 	const auto [end, error]{from_chars(text.data(), text.data() + text.size(), value)};
 	if(text.empty() || error != errc{} || end != text.data() + text.size())
 		return nullopt;
@@ -125,9 +125,8 @@ void add_year(const Rule& rule, year y, year_month_day start, vector<local_days>
 		return;
 	}
 	for(unsigned m{1}; m <= 12; ++m) {
-		const bool is_wanted{rule.by_month_.empty()
-				? !rule.by_month_day_.empty() || month{m} == start.month()
-				: ranges::contains(rule.by_month_, m)};
+		const bool is_wanted{rule.by_month_.empty() ? !rule.by_month_day_.empty() || month{m} == start.month()
+													: ranges::contains(rule.by_month_, m)};
 		if(is_wanted)
 			add_month(rule, y / month{m}, start.day(), out);
 	}
@@ -171,7 +170,8 @@ void fill(const Rule& rule, local_days start, int64_t index, Period& period) {
 			period.begin_ = start - (weekday{start} - rule.week_start_) + weeks{step};
 			for(int i{}; i < 7; ++i) {
 				const local_days date{period.begin_ + days{i}};
-				const bool is_wanted{rule.by_day_.empty() ? weekday{date} == weekday{start} : matches_weekday(rule, weekday{date})};
+				const bool       is_wanted{
+					rule.by_day_.empty() ? weekday{date} == weekday{start} : matches_weekday(rule, weekday{date})};
 				if(is_wanted && matches_month(rule, year_month_day{date}.month()))
 					period.dates_.push_back(date);
 			}
@@ -258,7 +258,9 @@ optional<local_seconds> parse_time(string_view text) {
 
 optional<Rule> parse(string_view text) {
 	string upper{text.substr(0, 4096)};
-	ranges::transform(upper, upper.begin(), [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c; });
+	ranges::transform(upper, upper.begin(), [](char c) {
+		return c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c;
+	});
 
 	Rule rule{};
 	bool has_frequency{};
@@ -314,11 +316,15 @@ optional<Rule> parse(string_view text) {
 	return rule;
 }
 
-void walk(const Rule& rule, local_seconds start, local_days from, local_days to, Budget& budget,
+void walk(const Rule&                    rule,
+	local_seconds                        start,
+	local_days                           from,
+	local_days                           to,
+	Budget&                              budget,
 	const function<bool(local_seconds)>& visit) {
 	const local_days first{floor<days>(start)};
 	const seconds    time{start - first};
-	const auto       is_over{[&](local_seconds date) { return rule.until_ && !rule.is_until_utc_ && date > *rule.until_; }};
+	const auto is_over{[&](local_seconds date) { return rule.until_ && !rule.is_until_utc_ && date > *rule.until_; }};
 	if(!budget.take() || !visit(start))
 		return;
 

@@ -30,15 +30,15 @@ constexpr auto   k_retry_pause{15s};  // opening the page over and over asks no 
 constexpr size_t k_max_months{6};
 
 struct Source {
-	Accounts::Account                   account_{};
-	Color                               color_{};
-	shared_ptr<const Ics::Calendar>     events_{};
-	string                              etag_{};
-	string                              last_modified_{};
-	Feed::Result                        result_{Feed::Result::Ok};
-	optional<system_clock::time_point>  updated_{};
-	optional<steady_clock::time_point>  tried_{};
-	uint64_t                            request_{}; // what is being downloaded or read for it; 0 for nothing
+	Accounts::Account                  account_{};
+	Color                              color_{};
+	shared_ptr<const Ics::Calendar>    events_{};
+	string                             etag_{};
+	string                             last_modified_{};
+	Feed::Result                       result_{Feed::Result::Ok};
+	optional<system_clock::time_point> updated_{};
+	optional<steady_clock::time_point> tried_{};
+	uint64_t                           request_{}; // what is being downloaded or read for it; 0 for nothing
 };
 
 static_assert(Calendars::k_max == Accounts::k_max);
@@ -55,7 +55,7 @@ Utils::Worker                         worker{};
 Timer::EventHandle                    next_load{};
 minutes                               retry{k_first_retry};
 map<year_month, Shown>                worked_out{}; // months
-uint64_t                              revision{1}; // of all events together
+uint64_t                              revision{1};  // of all events together
 uint64_t                              next_request{1};
 bool                                  is_hint_dismissed{};
 
@@ -76,7 +76,8 @@ void tell() {
 	vector<Status::Entry> entries{};
 	for(const Source& s : sources)
 		if(s.account_.is_enabled_)
-			entries.push_back({.id_ = s.account_.id_, .result_ = s.result_, .updated_ = s.updated_, .is_loading_ = s.request_ != 0});
+			entries.push_back(
+				{.id_ = s.account_.id_, .result_ = s.result_, .updated_ = s.updated_, .is_loading_ = s.request_ != 0});
 	if(entries.empty())
 		Status::remove();
 	else
@@ -93,14 +94,18 @@ void plan(microseconds delay) {
 	next_load = {};
 	if(!Calendars::has_calendars())
 		return;
-	next_load = Api::push_event(delay, [] {
-		next_load = {};
-		load(true);
-	}, 0.f);
+	next_load = Api::push_event(
+		delay,
+		[] {
+			next_load = {};
+			load(true);
+		},
+		0.f);
 }
 
 void plan_next() {
-	const bool is_offline{ranges::any_of(sources, [](const Source& s) { return s.account_.is_enabled_ && s.result_ == Feed::Result::Offline; })};
+	const bool is_offline{ranges::any_of(sources,
+		[](const Source& s) { return s.account_.is_enabled_ && s.result_ == Feed::Result::Offline; })};
 	plan(is_offline ? retry : k_refresh);
 	retry = is_offline ? min(retry * 2, k_refresh) : k_first_retry;
 }
@@ -112,22 +117,28 @@ void finish(Source& source, Feed::Result result) {
 	if(!is_failure(result))
 		source.updated_ = system_clock::now();
 	else
-		Log::logger(Log::LogLevel::Warning, "Calendars: calendar {} did not load ({})", source.account_.id_, Feed::to_string(result));
+		Log::logger(Log::LogLevel::Warning,
+			"Calendars: calendar {} did not load ({})",
+			source.account_.id_,
+			Feed::to_string(result));
 	if(!is_busy())
 		plan_next();
 	tell();
 }
 
 void read(Source& source, LyricsMpris::Detail::HttpResponse&& response) {
-	worker.post([request = source.request_, response = std::move(response)](const stop_token& stop) mutable -> Utils::Worker::Finish {
+	worker.post([request = source.request_, response = std::move(response)](
+					const stop_token& stop) mutable -> Utils::Worker::Finish {
 		auto parsed{Ics::parse(response.body_, stop)};
 		if(!parsed)
 			return [request] {
 				if(Source* const s{find_source(request)})
 					finish(*s, Feed::Result::NotCalendar);
 			};
-		return [request, etag = std::move(response.etag_), last_modified = std::move(response.last_modified_),
-				   events = make_shared<const Ics::Calendar>(std::move(*parsed))]() mutable {
+		return [request,
+				   etag          = std::move(response.etag_),
+				   last_modified = std::move(response.last_modified_),
+				   events        = make_shared<const Ics::Calendar>(std::move(*parsed))]() mutable {
 			Source* const s{find_source(request)};
 			if(!s)
 				return; // removed or changed meanwhile
@@ -187,14 +198,18 @@ void work_out(year_month month) {
 		Color                           color_{};
 		uint8_t                         calendar_{};
 	};
+
 	vector<Part> parts{};
 	for(size_t i{}; i < sources.size(); ++i)
 		if(sources[i].events_)
-			parts.push_back({.events_ = sources[i].events_, .color_ = sources[i].color_, .calendar_ = static_cast<uint8_t>(i)});
-	worker.post([month, revision = revision, parts = std::move(parts), zone = current_zone()](const stop_token& stop) mutable -> Utils::Worker::Finish {
+			parts.push_back(
+				{.events_ = sources[i].events_, .color_ = sources[i].color_, .calendar_ = static_cast<uint8_t>(i)});
+	worker.post([month, revision = revision, parts = std::move(parts), zone = current_zone()](
+					const stop_token& stop) mutable -> Utils::Worker::Finish {
 		auto result{make_shared<Calendars::Month>()};
 		for(Part& part : parts) {
-			for(const Ics::Occurrence& o : Ics::expand(*part.events_, local_days{month / 1}, local_days{month / last}, *zone, stop)) {
+			for(const Ics::Occurrence& o :
+				Ics::expand(*part.events_, local_days{month / 1}, local_days{month / last}, *zone, stop)) {
 				const Ics::Event& event{part.events_->events_[o.event_]};
 				result->entries_.push_back({
 					.title_      = event.title_.empty() ? string_view{"Untitled"} : string_view{event.title_},
@@ -211,7 +226,9 @@ void work_out(year_month month) {
 			}
 			result->owners_.push_back(std::move(part.events_));
 		}
-		ranges::sort(result->entries_, {}, [](const Calendars::Entry& e) { return tuple{!e.is_all_day_, e.start_, e.calendar_, e.title_}; });
+		ranges::sort(result->entries_, {}, [](const Calendars::Entry& e) {
+			return tuple{!e.is_all_day_, e.start_, e.calendar_, e.title_};
+		});
 		return [month, revision, result = std::move(result)]() mutable {
 			const auto it{worked_out.find(month)};
 			if(it == worked_out.end() || it->second.revision_ != revision)
@@ -269,13 +286,16 @@ void reload() {
 		if(link)
 			account.link_ = *link;
 		const auto old{ranges::find_if(sources, [&](const Source& s) {
-			return s.account_.id_ == account.id_ && s.account_.link_ == account.link_ && s.account_.is_enabled_ && account.is_enabled_;
+			return s.account_.id_ == account.id_ && s.account_.link_ == account.link_ && s.account_.is_enabled_ &&
+				account.is_enabled_;
 		})};
-		Source source{old == sources.end() ? Source{} : std::move(*old)};
+		Source     source{old == sources.end() ? Source{} : std::move(*old)};
 		is_new |= account.is_enabled_ && old == sources.end();
 		if(!link) {
 			account.is_enabled_ = false;
-			Log::logger(Log::LogLevel::Warning, "Calendars: the link of calendar {} is not an https address", account.id_);
+			Log::logger(Log::LogLevel::Warning,
+				"Calendars: the link of calendar {} is not an https address",
+				account.id_);
 		}
 		source.color_   = Color::parse(account.color_).value_or(Color::k_white);
 		source.account_ = std::move(account);
@@ -305,7 +325,8 @@ bool has_calendars() {
 }
 
 bool is_waiting() {
-	return ranges::none_of(sources, [](const Source& s) { return s.account_.is_enabled_ && (s.events_ || is_failure(s.result_)); });
+	return ranges::none_of(sources,
+		[](const Source& s) { return s.account_.is_enabled_ && (s.events_ || is_failure(s.result_)); });
 }
 
 shared_ptr<const Month> get_month(year_month month) {
@@ -351,7 +372,8 @@ Note get_note() {
 	}
 	if(!broken)
 		return {};
-	return {.text_ = format("“{}” doesn’t load. Check it in Settings", Ics::clean_line(broken->account_.name_, 40)), .is_link_problem_ = true};
+	return {.text_ = format("“{}” doesn’t load. Check it in Settings", Ics::clean_line(broken->account_.name_, 40)),
+		.is_link_problem_ = true};
 }
 
 bool is_hint_wanted() {

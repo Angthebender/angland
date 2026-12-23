@@ -17,7 +17,8 @@
 
 namespace Utils {
 
-/// @brief Runs slow work away from the frame loop, one job after the other. The thread exists only while there is some, and two seconds longer.
+/// @brief Runs slow work away from the frame loop, one job after the other. The thread exists only while there is some,
+/// and two seconds longer.
 class Worker {
 public:
 	/// @brief Finishes a job on the thread that calls process().

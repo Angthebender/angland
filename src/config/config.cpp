@@ -15,12 +15,11 @@
 #include <vector>
 
 #include <fcntl.h>
+#include <glaze/json/read.hpp>
+#include <glaze/json/write.hpp>
 #include <sys/inotify.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
-#include <glaze/json/read.hpp>
-#include <glaze/json/write.hpp>
 
 #include "utils/color_json.hpp"
 #include "utils/log.hpp"
@@ -150,7 +149,9 @@ int watch() {
 	watch_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
 	// The folder, not the file: editors and the settings app may replace the file instead of writing into it.
 	if(watch_fd != -1 &&
-		inotify_add_watch(watch_fd, get_path().parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE) == -1) {
+		inotify_add_watch(watch_fd,
+			get_path().parent_path().c_str(),
+			IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE) == -1) {
 		close(watch_fd);
 		watch_fd = -1;
 	}
@@ -158,7 +159,8 @@ int watch() {
 	error_code ec{};
 	if(const auto target{filesystem::canonical(get_path(), ec)}; watch_fd != -1 && !ec) {
 		target_name = target.filename().string();
-		static_cast<void>(inotify_add_watch(watch_fd, target.parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_MASK_ADD));
+		static_cast<void>(
+			inotify_add_watch(watch_fd, target.parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_MASK_ADD));
 	}
 	if(watch_fd == -1)
 		Log::logger(Log::LogLevel::Warning, "Config: cannot watch for changes: {}", strerror(errno));
@@ -174,7 +176,8 @@ bool reload() {
 			const auto* const event{reinterpret_cast<const inotify_event*>(buffer.data() + at)};
 			if(event->len > 0) {
 				// A deleted config file keeps the last settings.
-				is_ours |= (event->mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) != 0 && (name == event->name || target_name == event->name);
+				is_ours |= (event->mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) != 0 &&
+					(name == event->name || target_name == event->name);
 				if(changed_names.size() < 16 && !ranges::contains(changed_names, string_view{event->name}))
 					changed_names.emplace_back(event->name);
 			}

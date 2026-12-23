@@ -70,6 +70,7 @@ struct Note {
 	std::string text_{};
 	bool        is_link_problem_{}; // the settings can help, waiting cannot
 };
+
 [[nodiscard]] Note get_note();
 
 /// @brief Returns true if the calendar may offer to connect one.

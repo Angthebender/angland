@@ -21,7 +21,7 @@ struct Desc {
 	Fonts                                   fonts_{};
 	std::shared_ptr<const Calendars::Month> month_{}; // nullptr while it is being loaded
 	std::chrono::local_days                 day_{};
-	float                                   y_{}; // top of the list in `parent`
+	float                                   y_{};          // top of the list in `parent`
 	float                                   max_height_{}; // it scrolls beyond that
 	float                                   end_{};        // room below the last row that belongs to the page's edge
 	void (*on_link_)(std::string_view link){};

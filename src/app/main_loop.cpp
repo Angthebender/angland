@@ -19,14 +19,14 @@
 #include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
-#include "backend/timer.hpp"
-#include "backend/wayland.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/calendar/accounts.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
+#include "backend/timer.hpp"
+#include "backend/wayland.hpp"
 #include "backend/wifi/wifi.hpp"
 #include "backend/wminfo/wminfo.hpp"
 #include "config/config.hpp"
@@ -151,7 +151,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	}
 
 	{
-		if(const span<const pollfd> bridge_fds{fds.begin() + static_cast<ptrdiff_t>(media_end), fds.begin() + static_cast<ptrdiff_t>(bridge_end)};
+		if(const span<const pollfd> bridge_fds{fds.begin() + static_cast<ptrdiff_t>(media_end),
+			   fds.begin() + static_cast<ptrdiff_t>(bridge_end)};
 			ranges::any_of(bridge_fds, [](const pollfd& p) { return p.revents != 0; }))
 			SpotifyBridge::process(bridge_fds);
 	}

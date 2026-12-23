@@ -14,7 +14,7 @@ struct Custom {
 		std::chrono::seconds       offset_{};
 	};
 
-	std::chrono::seconds before_{}; // offset before the first change
+	std::chrono::seconds before_{};  // offset before the first change
 	std::vector<Change>  changes_{}; // in order
 };
 

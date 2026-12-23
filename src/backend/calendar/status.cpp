@@ -6,10 +6,9 @@
 #include <string_view>
 
 #include <fcntl.h>
-#include <unistd.h>
-
 #include <glaze/json/read.hpp>
 #include <glaze/json/write.hpp>
+#include <unistd.h>
 
 #include "backend/ipc.hpp"
 
@@ -30,7 +29,7 @@ string get_path() {
 	const auto address{Ipc::Island::get_address()};
 	if(!address)
 		return {};
-	string           path{address->sun_path};
+	string                path{address->sun_path};
 	constexpr string_view k_end{".sock"};
 	if(path.ends_with(k_end))
 		path.resize(path.size() - k_end.size());
@@ -77,7 +76,10 @@ vector<Entry> load() {
 		return {};
 	vector<Entry> entries{};
 	for(Line& line : lines) {
-		Entry entry{.id_ = std::move(line.id), .result_ = Feed::from_string(line.result), .updated_ = {}, .is_loading_ = line.loading};
+		Entry entry{.id_ = std::move(line.id),
+			.result_     = Feed::from_string(line.result),
+			.updated_    = {},
+			.is_loading_ = line.loading};
 		if(line.updated > 0)
 			entry.updated_ = system_clock::time_point{seconds{line.updated}};
 		entries.push_back(std::move(entry));
@@ -91,7 +93,8 @@ void remove() {
 }
 
 string format_age(system_clock::duration age) {
-	const auto count{[](auto n, string_view one, string_view many) { return format("{} {} ago", n, n == 1 ? one : many); }};
+	const auto count{
+		[](auto n, string_view one, string_view many) { return format("{} {} ago", n, n == 1 ? one : many); }};
 	if(age < 1min)
 		return "just now";
 	if(age < 1h)

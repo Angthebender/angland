@@ -113,7 +113,7 @@ const time_zone* find(string_view name) {
 	if(const time_zone* const zone{locate(name)})
 		return zone;
 	// "/citadel.org/20250101_1/Europe/Berlin": the last three, two or one parts are the name.
-	size_t cut{name.size()};
+	size_t           cut{name.size()};
 	const time_zone* found{};
 	for(int parts{}; parts < 3 && cut > 0; ++parts) {
 		cut = name.rfind('/', cut - 1);

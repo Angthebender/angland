@@ -4,11 +4,10 @@
 #include <array>
 #include <chrono>
 #include <filesystem>
-#include <string_view>
-#include <utility>
-
 #include <QMetaObject>
 #include <QVariantMap>
+#include <string_view>
+#include <utility>
 
 #include "backend/calendar/ics.hpp"
 
@@ -74,7 +73,8 @@ QString describe_connected(Feed::Result result) {
 
 }
 
-CalendarStore::CalendarStore(QObject* parent) : QObject{parent} {
+CalendarStore::CalendarStore(QObject* parent) :
+	QObject{parent} {
 	read_timer_.setSingleShot(true);
 	read_timer_.setInterval(k_read_delay_ms);
 	connect(&read_timer_, &QTimer::timeout, this, &CalendarStore::read);
@@ -116,7 +116,8 @@ QString CalendarStore::get_file_problem() const {
 	const QString path{QString::fromStdString(Accounts::get_path().string())};
 	switch(file_error_) {
 		case Accounts::FileError::Link:
-			return path + " is a symbolic link. Your calendar links are secret, so Angland keeps them only in a file of its own.";
+			return path +
+				" is a symbolic link. Your calendar links are secret, so Angland keeps them only in a file of its own.";
 		case Accounts::FileError::Unreadable:
 			return path + " can’t be read.";
 		case Accounts::FileError::Broken:
@@ -139,7 +140,9 @@ QVariantList CalendarStore::get_rows() const {
 		} else if(it == status_.end()) {
 			status = "Loads when Angland runs";
 		} else {
-			const QString updated{it->updated_ ? QString::fromStdString("Updated " + Status::format_age(now - *it->updated_)) : QString{}};
+			const QString updated{it->updated_
+					? QString::fromStdString("Updated " + Status::format_age(now - *it->updated_))
+					: QString{}};
 			problem = describe_connected(it->result_);
 			if(it->is_loading_ && !it->updated_)
 				status = "Loading…";
@@ -183,7 +186,8 @@ void CalendarStore::change(const QString& id, T&& apply) {
 	if(!accounts) {
 		set_error(accounts.error());
 	} else {
-		if(const auto it{std::ranges::find(*accounts, id.toStdString(), &Accounts::Account::id_)}; it != accounts->end())
+		if(const auto it{std::ranges::find(*accounts, id.toStdString(), &Accounts::Account::id_)};
+			it != accounts->end())
 			apply(*accounts, it);
 		if(const auto saved{Accounts::save(*accounts)}; !saved)
 			set_error(saved.error());
@@ -227,7 +231,8 @@ void CalendarStore::check(const QString& text) {
 
 	found_ = {.id_ = Accounts::make_id(), .link_ = *link};
 	// The first color nobody has yet.
-	const auto free{std::ranges::find_if(k_colors, [&](std::string_view color) { return !std::ranges::contains(accounts_, color, &Accounts::Account::color_); })};
+	const auto free{std::ranges::find_if(k_colors,
+		[&](std::string_view color) { return !std::ranges::contains(accounts_, color, &Accounts::Account::color_); })};
 	found_.color_ = free == k_colors.end() ? k_colors[accounts_.size() % k_colors.size()] : *free;
 	step_         = Step::Checking;
 	add_problem_.clear();
@@ -238,17 +243,23 @@ void CalendarStore::check(const QString& text) {
 		auto calendar{Feed::load(address, stop)};
 		if(stop.stop_requested())
 			return;
-		QMetaObject::invokeMethod(this, [this, id, error = calendar ? Feed::Result::Ok : calendar.error(),
-											name = calendar ? calendar->name_ : std::string{}, count = calendar ? calendar->events_.size() : 0] {
-			if(id != check_ || step_ != Step::Checking)
-				return;
-			if(error != Feed::Result::Ok)
-				return fail(describe_new(error));
-			found_.name_  = Ics::clean_line(name, k_max_name);
-			found_events_ = static_cast<int>(count);
-			step_         = Step::Found;
-			emit found_changed();
-		}, Qt::QueuedConnection);
+		QMetaObject::invokeMethod(
+			this,
+			[this,
+				id,
+				error = calendar ? Feed::Result::Ok : calendar.error(),
+				name  = calendar ? calendar->name_ : std::string{},
+				count = calendar ? calendar->events_.size() : 0] {
+				if(id != check_ || step_ != Step::Checking)
+					return;
+				if(error != Feed::Result::Ok)
+					return fail(describe_new(error));
+				found_.name_  = Ics::clean_line(name, k_max_name);
+				found_events_ = static_cast<int>(count);
+				step_         = Step::Found;
+				emit found_changed();
+			},
+			Qt::QueuedConnection);
 	}};
 }
 

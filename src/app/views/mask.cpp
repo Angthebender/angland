@@ -37,9 +37,14 @@ void Mask::draw_text(string_view text, FontHandle font, float x, float middle, A
 
 void Mask::draw_dot(float x, float y, float radius) {
 	const float center_x{x * scale_}, center_y{y * scale_}, r{radius * scale_};
-	for(int row{max(0, static_cast<int>(center_y - r) - 1)}; row <= min(height_ - 1, static_cast<int>(center_y + r) + 1); ++row)
-		for(int column{max(0, static_cast<int>(center_x - r) - 1)}; column <= min(width_ - 1, static_cast<int>(center_x + r) + 1); ++column) {
-			const float distance{hypot(static_cast<float>(column) + .5f - center_x, static_cast<float>(row) + .5f - center_y)};
+	for(int row{max(0, static_cast<int>(center_y - r) - 1)};
+		row <= min(height_ - 1, static_cast<int>(center_y + r) + 1);
+		++row)
+		for(int column{max(0, static_cast<int>(center_x - r) - 1)};
+			column <= min(width_ - 1, static_cast<int>(center_x + r) + 1);
+			++column) {
+			const float distance{
+				hypot(static_cast<float>(column) + .5f - center_x, static_cast<float>(row) + .5f - center_y)};
 			at(column, row) = max(at(column, row), static_cast<uint8_t>(clamp(r - distance + .5f, 0.f, 1.f) * 255.f));
 		}
 }

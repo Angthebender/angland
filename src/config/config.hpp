@@ -76,7 +76,7 @@ struct AnglandConfig {
 	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
 	std::string resting_page{k_resting_time};
 	// Offer to connect a calendar on the calendar page. Goes off for good once the line was closed.
-	bool        calendar_hint{true};
+	bool calendar_hint{true};
 	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
 	std::string settings_appearance{k_appearance_automatic};
 	// Keys that work everywhere under Hyprland; the island binds them while it runs.

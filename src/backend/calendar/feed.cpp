@@ -17,8 +17,8 @@ namespace {
 constexpr auto k_timeout{30'000ms};
 constexpr auto k_wait{200ms}; // how long a stopped load() may go on
 
-constexpr array<string_view, 9> k_names{
-	"ok", "unchanged", "offline", "not_found", "denied", "not_calendar", "too_large", "not_secure", "failed"};
+constexpr array<string_view, 9>
+	k_names{"ok", "unchanged", "offline", "not_found", "denied", "not_calendar", "too_large", "not_secure", "failed"};
 
 }
 

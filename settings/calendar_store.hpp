@@ -1,16 +1,16 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
-#include <thread>
-#include <vector>
-
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <string>
+#include <thread>
+#include <vector>
+
 #include <QtQml/qqmlregistration.h>
 
 #include "backend/calendar/accounts.hpp"
@@ -52,15 +52,22 @@ public:
 	explicit CalendarStore(QObject* parent = nullptr);
 	~CalendarStore() override;
 
-	QVariantList       get_rows() const;
-	bool               is_full() const { return accounts_.size() >= Accounts::k_max; }
+	QVariantList get_rows() const;
+
+	bool is_full() const { return accounts_.size() >= Accounts::k_max; }
+
 	QString            get_file_problem() const;
 	static QStringList get_colors();
-	Step               get_step() const { return step_; }
-	QString            get_add_problem() const { return add_problem_; }
-	QString            get_found_name() const { return QString::fromStdString(found_.name_); }
-	QString            get_found_color() const { return QString::fromStdString(found_.color_); }
-	int                get_found_events() const { return found_events_; }
+
+	Step get_step() const { return step_; }
+
+	QString get_add_problem() const { return add_problem_; }
+
+	QString get_found_name() const { return QString::fromStdString(found_.name_); }
+
+	QString get_found_color() const { return QString::fromStdString(found_.color_); }
+
+	int get_found_events() const { return found_events_; }
 
 	/// @brief Keeps the ages on the page right, only while someone looks at it.
 	Q_INVOKABLE void set_live(bool is_live);
@@ -82,19 +89,19 @@ signals:
 	void found_changed();
 
 private:
-	std::vector<Accounts::Account>     accounts_{};
-	std::vector<Status::Entry>         status_{};
-	bool                               has_file_error_{};
-	Accounts::FileError                file_error_{};
-	QFileSystemWatcher                 watcher_{};
-	QTimer                             read_timer_{};
-	QTimer                             age_timer_{};
-	Step                               step_{Step::Paste};
-	QString                            add_problem_{};
-	Accounts::Account                  found_{};
-	int                                found_events_{};
-	uint64_t                           check_{};
-	std::jthread                       thread_{};
+	std::vector<Accounts::Account> accounts_{};
+	std::vector<Status::Entry>     status_{};
+	bool                           has_file_error_{};
+	Accounts::FileError            file_error_{};
+	QFileSystemWatcher             watcher_{};
+	QTimer                         read_timer_{};
+	QTimer                         age_timer_{};
+	Step                           step_{Step::Paste};
+	QString                        add_problem_{};
+	Accounts::Account              found_{};
+	int                            found_events_{};
+	uint64_t                       check_{};
+	std::jthread                   thread_{};
 
 	void read();
 	void set_error(Accounts::FileError error);

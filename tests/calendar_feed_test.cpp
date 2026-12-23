@@ -52,16 +52,28 @@ string link_of(string_view text) {
 }
 
 void test_links() {
-	CHECK(link_of("https://calendar.example/ical/secret/basic.ics") == "https://calendar.example/ical/secret/basic.ics");
+	CHECK(
+		link_of("https://calendar.example/ical/secret/basic.ics") == "https://calendar.example/ical/secret/basic.ics");
 	CHECK(link_of("  webcal://p01.example/published/2/abc\n") == "https://p01.example/published/2/abc");
 	CHECK(link_of("WEBCAL://P01.example/x") == "https://P01.example/x");
-	CHECK(link_of("https://me:pass%20word@cloud.example:8443/c?export") == "https://me:pass%20word@cloud.example:8443/c?export");
+	CHECK(link_of("https://me:pass%20word@cloud.example:8443/c?export") ==
+		"https://me:pass%20word@cloud.example:8443/c?export");
 	CHECK(link_of("") == "empty");
 	CHECK(link_of(" \n") == "empty");
 	CHECK(link_of("http://calendar.example/a.ics") == "not secure");
 	CHECK(link_of("http://localhost:1/a.ics") == "not secure");
-	for(const string_view bad : {"file:///etc/passwd", "ftp://x/y", "calendar.example/a.ics", "https://", "webcal://", "https:///x", "https://a b/c",
-			"https://a/b\nhttps://c/d", "javascript:alert(1)", "https://h\"/", "gopher://x", "https://me:pass@/x"})
+	for(const string_view bad : {"file:///etc/passwd",
+			"ftp://x/y",
+			"calendar.example/a.ics",
+			"https://",
+			"webcal://",
+			"https:///x",
+			"https://a b/c",
+			"https://a/b\nhttps://c/d",
+			"javascript:alert(1)",
+			"https://h\"/",
+			"gopher://x",
+			"https://me:pass@/x"})
 		check(link_of(bad) == "not a link", bad);
 	check(link_of("https://a/" + string(3000, 'x')) == "not a link", "a link of 3000 bytes");
 }
@@ -77,7 +89,7 @@ unsigned get_mode(const filesystem::path& path) {
 }
 
 void test_file() {
-	array<char, 32> folder{"/tmp/angland-calendar-XXXXXX"};
+	array<char, 32>        folder{"/tmp/angland-calendar-XXXXXX"};
 	const filesystem::path home{mkdtemp(folder.data())};
 	setenv("HOME", home.c_str(), 1);
 	const auto path{Accounts::get_path()};
@@ -86,7 +98,11 @@ void test_file() {
 
 	const vector<Accounts::Account> two{
 		{.id_ = Accounts::make_id(), .name_ = "Work \"A\" ü", .link_ = "https://a.example/s", .color_ = "#FF9F0A"},
-		{.id_ = Accounts::make_id(), .name_ = "Home", .link_ = "https://b.example/s", .color_ = "#30D158", .is_enabled_ = false},
+		{.id_            = Accounts::make_id(),
+			.name_       = "Home",
+			.link_       = "https://b.example/s",
+			.color_      = "#30D158",
+			.is_enabled_ = false},
 	};
 	CHECK(two[0].id_.size() == 16 && two[0].id_ != two[1].id_);
 	umask(0);
@@ -96,10 +112,12 @@ void test_file() {
 	CHECK(distance(filesystem::directory_iterator{path.parent_path()}, {}) == 1); // no temporary file left
 
 	// Keys of a newer version, and a file that everyone can read.
-	ofstream{path} << R"({"future": {"a": [1, 2]}, "calendars": [{"link": "https://a.example/s", "name": "A", "sync": "slow", "color": "red"}]})";
+	ofstream{path}
+		<< R"({"future": {"a": [1, 2]}, "calendars": [{"link": "https://a.example/s", "name": "A", "sync": "slow", "color": "red"}]})";
 	chmod(path.c_str(), 0644);
 	auto one{Accounts::load()};
-	CHECK(one && one->size() == 1 && one->front().color_ == "#0A84FF" && one->front().id_ == "n0" && one->front().is_enabled_);
+	CHECK(one && one->size() == 1 && one->front().color_ == "#0A84FF" && one->front().id_ == "n0" &&
+		one->front().is_enabled_);
 	CHECK(get_mode(path) == 0600);
 	one->front().name_ = "B";
 	CHECK(Accounts::save(*one).has_value());
@@ -108,7 +126,11 @@ void test_file() {
 	CHECK(Accounts::load() == *one);
 
 	// A broken file is left alone.
-	for(const string_view broken : {"{", "[]", R"({"calendars": 5})", R"({"calendars": [{"name": "no link"}]})", R"({"calendars": [{"link": 5}]})"}) {
+	for(const string_view broken : {"{",
+			"[]",
+			R"({"calendars": 5})",
+			R"({"calendars": [{"name": "no link"}]})",
+			R"({"calendars": [{"link": 5}]})"}) {
 		ofstream{path} << broken;
 		const auto result{Accounts::load()};
 		check(!result && result.error() == Accounts::FileError::Broken, broken);
@@ -183,9 +205,13 @@ private:
 			else
 				return;
 		++seen_;
-		const string path{request.substr(4, request.find(' ', 4) - 4)};
-		const auto   reply{[&](string_view status, string_view headers, string_view body) {
-			const string text{format("HTTP/1.1 {}\r\nConnection: close\r\nContent-Length: {}\r\n{}\r\n{}", status, body.size(), headers, body)};
+		const string          path{request.substr(4, request.find(' ', 4) - 4)};
+		const auto            reply{[&](string_view status, string_view headers, string_view body) {
+			const string text{format("HTTP/1.1 {}\r\nConnection: close\r\nContent-Length: {}\r\n{}\r\n{}",
+				status,
+				body.size(),
+				headers,
+				body)};
 			for(string_view rest{text}; !rest.empty();) {
 				const ssize_t n{send(client, rest.data(), rest.size(), MSG_NOSIGNAL)};
 				if(n <= 0)
@@ -193,7 +219,8 @@ private:
 				rest.remove_prefix(static_cast<size_t>(n));
 			}
 		}};
-		constexpr string_view k_calendar{"BEGIN:VCALENDAR\r\nX-WR-CALNAME:Invented\r\nBEGIN:VEVENT\r\nDTSTART:20260101T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"};
+		constexpr string_view k_calendar{"BEGIN:VCALENDAR\r\nX-WR-CALNAME:Invented\r\nBEGIN:VEVENT\r\nDTSTART:"
+										 "20260101T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"};
 		if(path == "/good")
 			request.contains("If-None-Match: \"v1\"") && request.contains("If-Modified-Since: yesterday")
 				? reply("304 Not Modified", "ETag: \"v1\"\r\n", "")
@@ -306,8 +333,10 @@ void test_status() {
 	const auto read{Status::load()};
 	CHECK(read.size() == 2);
 	if(read.size() == 2) {
-		CHECK(read[0].id_ == "a" && read[0].result_ == Feed::Result::Ok && read[0].updated_ == now && !read[0].is_loading_);
-		CHECK(read[1].id_ == "b" && read[1].result_ == Feed::Result::NotFound && !read[1].updated_ && read[1].is_loading_);
+		CHECK(read[0].id_ == "a" && read[0].result_ == Feed::Result::Ok && read[0].updated_ == now &&
+			!read[0].is_loading_);
+		CHECK(read[1].id_ == "b" && read[1].result_ == Feed::Result::NotFound && !read[1].updated_ &&
+			read[1].is_loading_);
 	}
 	ofstream{Status::get_path()} << "[{\"id\": 5";
 	CHECK(Status::load().empty());
