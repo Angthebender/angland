@@ -1080,6 +1080,11 @@ void shutdown() {
 	GpuSurface::shutdown();
 }
 
+bool has_pending_work(bool is_animating) {
+	return has_pending_redraw || has_monitor_change || ranges::any_of(outputs,
+		[is_animating](const auto& o) { return (is_animating || o->needs_frame) && is_ready(*o); });
+}
+
 bool get_wayland_redraw() {
 	return exchange(has_pending_redraw, false);
 }
