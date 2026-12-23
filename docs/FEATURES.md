@@ -1,0 +1,77 @@
+# Features
+
+Checked on 2026-12-23 against the source of `Tide-island` 1.0.53 (Quickshell, no longer maintained) and `Tide-Island-New`
+(C++ rewrite, commit 036c85e). Alcove details come from public reviews because its site could not be read; treat them as approximate.
+
+Legend: **yes** · **part** · **no** · **?** not confirmed
+
+| Feature | Old Tide | Rewrite | Alcove | Target | Phase |
+| --- | --- | --- | --- | --- | --- |
+| Clock at rest | yes | yes | n/a | Keep | 1 |
+| Drag/swipe between pages | yes | yes | yes | Keep, retune to finger-tracking | 2 |
+| Hover response | yes | yes | yes | Small swell; optional expand after delay | 2 |
+| Adjustable opacity | yes | color alpha only | ? | Transparency slider | 3 |
+| Background blur | on/off | on/off | ? | Blur slider | 3 |
+| Liquid Glass refraction | no | no | ? | Liquid slider | 3 |
+| Now Playing, artwork, seek | yes | yes | yes | Restyle, seek bar, output picker | 4 |
+| Audio visualizer | 8 white bars (cava) | 5 bars (PipeWire) | yes | 5 bars, color shows loudness | 4 |
+| Synced lyrics | yes | yes | ? | Keep | 4 |
+| Spotify like button | yes | yes | ? | Keep, optional | 4 |
+| Volume and brightness HUD | yes | yes | yes | Restyle | 5 |
+| Charging, unplugged, low battery | yes | part | yes | Complete; hide on desktops with no battery | 5 |
+| Wi-Fi list, join, forget | yes | yes | no | Finish every state | 5 |
+| Bluetooth list, pair, connect | yes | yes | ? | Finish every state, add PIN prompts | 5 |
+| Device-connected card with battery | yes | no | ? | Build | 5 |
+| Ethernet and VPN status | no | no | no | Show; VPN toggle for saved profiles | 5 |
+| Night Light | yes | toggle looks like a stub | no | Wire to `hyprsunset` | 5 |
+| Silent / Do Not Disturb | yes | toggle looks like a stub | part | Wire to our notifications | 6 |
+| Power profile | yes | no | no | `power-profiles-daemon` over D-Bus | 5 |
+| Power menu | yes | no | no | Build, with confirm | 5 |
+| Notifications and history | yes | no | yes | Build, opt-in | 6 |
+| Two activities at once | part | no | yes | Attached pill plus detached bubble | 6 |
+| Timer | yes | no | no | Build | 6 |
+| Mic, camera, screen-share dot | recording dot | no | ? | Build from PipeWire | 6 |
+| Calendar glance | yes, with notes | no | yes | Local month view and notes | 7 |
+| Weather | yes | no | no | Build, opt-in | 7 |
+| Clipboard history | yes | no | no | Via `cliphist`, opt-in | 7 |
+| File shelf | yes | no | no | Build | 7 |
+| App launcher | yes | no | no | Optional module, off by default | 7 |
+| CPU, RAM, workspaces page | yes | yes | no | Keep, sample only while visible | 7 |
+| Auto-hide, hide in fullscreen | auto-hide | no | ? | Both | 2 |
+| Choose monitor | one per screen | compositor picks | ? | Setting: active, named, all | 2 |
+| Keybinds and IPC | yes | debug stdin only | ? | `islandctl` | 1 |
+| Live settings reload | yes | restart needed | yes | inotify, instant | 1 |
+| Settings app | yes | yes | yes | Restyle, live preview | 3 |
+| Wallpaper picker | yes | no | no | Later. Ask first | n/a |
+| Workspace overview | yes | no | no | Later. Hyprland tools do this | n/a |
+| Lock screen | yes | no | widgets | Later. Security-critical, use `hyprlock` | n/a |
+
+## Acceptance details
+
+### Wi-Fi
+- Backends: NetworkManager, or iwd when it runs alone. Both already exist in `src/backend/wifi`.
+- States: no adapter, off, scanning, empty, list, joining, joined, wrong password, out of range, denied, daemon missing.
+- The list shows the joined network first, then by strength. Rows do not jump while the pointer is over the list.
+- Password field: hidden text, reveal button, Return joins, Escape goes back. Error stays inline and keeps the text.
+- WEP and 802.1X without a saved profile: say it is unsupported and offer to open `nm-connection-editor` if installed.
+- Never leave a spinner running forever. Every action has a timeout.
+
+### Bluetooth
+- Backend: BlueZ over D-Bus. Already exists in `src/backend/bluetooth`, including a pairing agent.
+- Pairing kinds: just works, confirm a 6-digit number, enter a PIN, show a passkey. Test each kind you have hardware for.
+- Rows show type icon, name, state and battery when reported.
+- Headphones connecting shows a compact card: icon left, battery ring right, about 2.5 s.
+- Scanning stops when the panel closes.
+
+### Audio
+- Volume, mute, output picker, input picker through PipeWire. Dragging must track the pointer with no lag.
+- Volume above 100% is off by default.
+
+### Notifications (opt-in)
+- Only one program can own `org.freedesktop.Notifications`. Detect mako, dunst or swaync, explain it, and never kill it.
+- Supports title, body, icon, image, urgency, actions, replace, expire. Critical ones stay until dismissed.
+- Setting to hide contents while the screen is shared.
+
+### Settings
+Every option: default value, live preview, reset. Unknown keys in the config survive a save. A broken file falls back to
+the last good settings and shows one message.

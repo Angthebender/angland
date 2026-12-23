@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Requires "type(branch): message", where branch is the branch being committed to.
+set -euo pipefail
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0   # detached HEAD, e.g. during a rebase
+subject=$(grep -v '^#' "$1" | sed '/^[[:space:]]*$/d' | head -n1 || true)
+[[ $subject == Merge\ * || $subject == Revert\ * ]] && exit 0
+
+if [[ ! $branch =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+  echo "Branch '$branch' must be one plain name such as wifi, not feat/wifi." >&2; exit 1
+fi
+if [[ ! $subject =~ ^(feat|fix|perf|refactor|test|docs|chore)\(([a-z0-9-]+)\):\ .+ || ${BASH_REMATCH[2]} != "$branch" ]]; then
+  echo "Commit must look like: feat($branch): what changed" >&2
+  echo "Types: feat fix perf refactor test docs chore" >&2; exit 1
+fi

@@ -1,0 +1,189 @@
+# Design
+
+Goal: someone who uses an iPhone or Alcove should feel at home in one second. Quiet at rest, alive when touched.
+
+Items marked **[HIG]** come from Apple's Live Activities and Materials guidelines. Everything else is this project's own
+tuning, chosen to feel similar. Apple does not publish those numbers.
+
+- https://developer.apple.com/design/human-interface-guidelines/live-activities
+- https://developer.apple.com/design/human-interface-guidelines/materials
+
+Sizes are logical pixels (1 px = 1 pt at scale 1).
+
+## 1. Principles
+1. **One object.** The island is a single shape that changes. Panels never pop up beside it. Content appears inside it.
+2. **Glance first.** Compact shows one fact. Details wait for a click.
+3. **Only speak when it matters.** Expand by itself only for things that need attention **[HIG]**.
+4. **Things stay in place.** Artwork, icon and bars move to their expanded position. They do not fade out and reappear **[HIG]**.
+5. **Leave immediately.** When an activity ends, it goes away **[HIG]**.
+6. **If in doubt, remove it.** No decorative borders, glows, gradients or labels that repeat an icon.
+
+## 2. Presentations
+| Name | Size (w x h) | Radius | Use |
+| --- | --- | --- | --- |
+| Rest | 140 x 38 | 19 | Clock |
+| Compact | 180-260 x 38 | 19 | One activity: leading icon, trailing value |
+| Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
+| HUD | 248 x 38 | 19 | Volume, brightness, power |
+| Expanded | 372 x 84-160 | 36 | Player, notification, timer |
+| Panel | 372 x up to 420 | 36 | Control Center, Wi-Fi, Bluetooth, settings-like lists |
+
+Apple lists 36.67 pt compact height and expanded sizes of 371-408 x 84-160 pt **[HIG]**. The Panel size is our addition:
+a desktop has a pointer and no separate Control Center.
+
+**Priority** when several things want the island, highest first: critical notification or pairing prompt, user-opened
+panel, HUD, notification, live activity (call, timer, music), rest. A HUD never closes a panel the user opened; it shows
+inside it. When it leaves, the island returns to what it was showing.
+
+## 3. Layout
+- Grid of 4. Expanded padding 16, compact padding 8 around round elements.
+- **Concentric corners [HIG]:** inner radius = outer radius - padding, minimum 8. Compute it; never hard-code it.
+- Equal margins on every side of a rounded element **[HIG]**. Leading and trailing sides should balance.
+- Height follows content **[HIG]**. No empty space to keep a fixed size.
+- Click targets are at least 28 x 28, 36 preferred, even when the icon is smaller.
+- Primary actions in an expanded view: 3 at most.
+
+## 4. Type and icons
+| Role | Size | Weight |
+| --- | --- | --- |
+| Large title / timer | 28 | 600 |
+| Title | 15 | 600 |
+| Body, clock | 14 | 500 |
+| Secondary | 13 | 500 |
+| Caption (use rarely) | 11 | 500 |
+
+- Inter, falling back to the system sans. Medium weight or heavier **[HIG]**. Tabular digits for anything that counts.
+- One line per label with an ellipsis. Track titles may scroll once when the player opens, then stop.
+- Icons: one set, rounded, 1.75 px stroke at 20 px. Text on material is white at 100 / 64 / 40 % for primary / secondary / disabled.
+
+## 5. Color
+| Token | Value | Use |
+| --- | --- | --- |
+| `accent` | `#0A84FF` | On state, selection, progress |
+| `green` | `#30D158` | Charging, connected, call |
+| `yellow` | `#FFD60A` | Caution, louder audio |
+| `orange` | `#FF9F0A` | Timer, mic in use, loud audio |
+| `red` | `#FF453A` | Destructive, recording, low battery, loudest audio |
+| `fill` | white 10 % | Cards and off switches |
+| `fill_hover` | white 16 % | Hover |
+
+Color carries meaning, so never use it alone: pair it with an icon, length or text.
+
+## 6. Liquid Glass
+### Rule
+Glass is for the outer island only. Inside it, use flat translucent fills. **Never stack glass on glass**, and use the
+effect sparingly **[HIG]**. A slider knob or switch may take a glass highlight only while being dragged **[HIG]**.
+
+### Presets
+| Preset | Transparency | Blur | Liquid | Notes |
+| --- | --- | --- | --- | --- |
+| **Island** | 0 | 0 | 0 | Opaque black, as on the iPhone **[HIG]** |
+| **Regular** (default) | 45 | 60 | 50 | Blurred and readable; for text-heavy views |
+| **Clear** | 65 | 15 | 80 | For rich wallpapers. Apple suggests about 35 % dark dimming on bright content **[HIG]** |
+| **Custom** | n/a | n/a | n/a | Selected automatically when a slider moves |
+
+### Sliders (each 0-100, live, no restart)
+| Slider | What it changes |
+| --- | --- |
+| **Transparency** | Tint alpha = `1 - transparency / 100` |
+| **Blur** | How soft the background is |
+| **Liquid** | Edge refraction, lens bend, rim highlight, slight color split |
+| Tint | Black, wallpaper color or custom |
+| Reduce transparency | Forces 0 transparency and turns Liquid off |
+| Increase contrast | Brighter secondary text and a 1 px outline |
+| Reduce motion | See section 7 |
+
+All three at 0 must look exactly like the Island preset and cost no more than it.
+
+### Where each effect comes from
+Refraction bends the pixels *behind* the window, and only the compositor has those. So there are three tiers, detected at
+start and shown in Settings:
+
+| Tier | Needs | Transparency | Blur slider | Liquid slider |
+| --- | --- | --- | --- | --- |
+| A: full glass | Hyprland + `hyprglass` plugin | yes | yes, island only | Real refraction |
+| B: native blur | Hyprland 0.56+ (`ext-background-effect-v1`) | yes | On/off per island. Strength is Hyprland's **global** setting | Rim light and sheen drawn by us; no bending |
+| C: none | Anything else | minimum tint 80 % | hidden | Rim light only |
+
+Settings must say this plainly, e.g. "Real refraction needs the hyprglass plugin." Never show a slider that does nothing.
+
+### Tier A starting values (tune by eye)
+With `L` = liquid / 100 and `B` = blur / 100:
+
+| hyprglass option | Value |
+| --- | --- |
+| `blur_strength` | `3.0 * B` |
+| `refraction_strength` | `0.9 * L` |
+| `lens_distortion` | `0.6 * L` |
+| `chromatic_aberration` | `0.3 * L` |
+| `specular_strength` | `0.8 * L` |
+| `fresnel_strength` | `0.6 * L` |
+
+### Rim light (tiers B and C)
+Draw inside the existing rounded-rectangle shader; no extra pass. 1 px inner edge, white 28 % at the top fading to 6 % at
+the sides and 12 % at the bottom, multiplied by `L`. Plus a soft sheen in the top 40 %, 5 % at most.
+
+### Readability floor
+White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure white window. Below that, show a small
+"Text may be hard to read on bright windows" note in Settings and draw a soft dark shadow behind text. Do not block it.
+
+## 7. Motion
+| Token | Response / damping | Stiffness, damping (mass 1) | Use |
+| --- | --- | --- | --- |
+| `expand` | 0.42 s / 0.80 | 224, 24 | Rest or compact to expanded |
+| `collapse` | 0.35 s / 1.00 | 322, 36 | Closing. No bounce |
+| `swipe` | 0.38 s / 0.86 | 273, 28 | Page change after release |
+| `press` | 0.22 s / 0.86 | 816, 49 | Press to 0.97, hover to 1.03 |
+
+- Width, height and radius move together from the same spring, anchored at the top center.
+- **Content timing:** old content fades out in the first 90 ms (blur-free, scale to 0.96). New content fades in from 70 ms
+  over 200 ms, scale 0.96 to 1. Shared elements travel instead of fading.
+- **Interruptible:** clicking mid-animation reverses it from the current position and speed.
+- Drags follow the pointer 1:1. On release use its velocity. Past the end, resist with a rubber band.
+- Nothing lasts over 2 s **[HIG]**. HUD stays 1.25 s after the last change, notifications 5 s, paused while hovered.
+- Detaching a second activity: the bubble stretches out of the pill's side and separates. Merging is the reverse.
+- **Reduce motion:** replace springs, scale and drift with a 150 ms cross-fade. The visualizer keeps color but moves at most 30 %.
+
+## 8. Audio visualizer
+Looks like the small one in the iPhone's island: a few rounded bars, always calm, clearly tied to the sound.
+
+**Shape.** 5 bars, 3 px wide, 2 px gap, fully round, growing from the middle. Height 4-18 in compact, 6-22 expanded. A slight
+center emphasis so it reads as one shape.
+
+**Height** = that band's energy. The existing per-band auto-leveling is good for this; keep it.
+
+**Color** = how loud it is. Auto-leveling removes loudness on purpose, so **do not derive color from bar height**. Add a
+separate loudness reading:
+1. RMS of each 512-sample hop, in dBFS.
+2. Map -48 dB to 0 and -8 dB to 1, clamp.
+3. Smooth: 80 ms rise, 400 ms fall.
+4. Color ramp, mixed in linear light: `0.00 #64D2FF` (quiet) · `0.35 #30D158` · `0.60 #FFD60A` · `0.80 #FF9F0A` · `1.00 #FF453A` (loudest).
+5. Each bar shifts by up to 0.08 along the ramp from its own height, so the group has life but reads as one color.
+
+| Setting | Options |
+| --- | --- |
+| Color mode | **Loudness** (default), Album art (what Apple does), White |
+| Sensitivity | 0.5x-2x |
+| Smoothness | Calm, Normal, Lively |
+
+**Limits.** Redraw at 30 fps at most, only while playing and visible. No strobing: color may not go from one end to the
+other faster than 80 ms. Paused: bars settle to dots in 250 ms, then capture and redraw stop completely.
+
+## 9. Pointer and keyboard
+| Input | Result |
+| --- | --- |
+| Hover | Swell to 1.03. Optional expand after 350 ms |
+| Click compact | Open that activity |
+| Click clock | Open Control Center |
+| Click outside or Escape | Close |
+| Horizontal drag or two-finger swipe | Change page, or skip track when music shows (setting) |
+| Scroll on the island | Volume |
+| Right-click | Settings |
+| Tab, arrows, Return | Move and activate in panels, with a visible focus ring |
+
+The island takes keyboard focus only for an open panel that needs it. Clicks outside the visible shape pass through to
+the window below.
+
+## 10. Never
+Hard drop shadows · neon glow · pulsing to get attention · bouncing on close · text under 11 px · more than one accent
+color per view · toasts next to the island · a spinner without a timeout · stretching text during a resize.
