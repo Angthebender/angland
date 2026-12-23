@@ -9,11 +9,12 @@
 // The signs at the right end of the collapsed pill: a running timer, and a dot each for the microphone and the camera.
 namespace StatusItems {
 
-/// @brief A running timer or stopwatch.
+/// @brief A running timer or stopwatch: a ring that empties, or a small stopwatch, next to the time.
 struct Clock {
 	std::string text_{};     // what is left or has passed, e.g. "4:05"
 	float       progress_{}; // ring, in [0, 1]
 	bool        is_paused_{};
+	bool        is_stopwatch_{};
 
 	bool operator==(const Clock&) const = default;
 };

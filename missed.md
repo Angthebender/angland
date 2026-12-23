@@ -32,6 +32,53 @@ Evidence:
 
 ## Open
 
+### M-068 · P3 · untested · timer on a real suspend, a stopwatch over one hour, and the sound by ear
+Found: 2026-12-23, ui-engineer (timer). The rig cannot suspend the machine; the chime was only measured from a recording.
+
+### M-067 · P3 · perf · one or two wakeups per second at rest since the camera sign was merged
+Found: 2026-12-23, ui-engineer (timer), `cost.sh` in the rig while a program was using the camera
+Evidence: `privacy` build, without timer code: 2 wakeups/s; `timer` before that merge: 0. Which descriptor wakes it was not looked up,
+nor whether it stops when the camera is free.
+
+### M-066 · P1 · bug · the island crashed when it quit while a page was fading out
+Found: 2026-12-23, ui-engineer (timer), `angland wifi` twice, then `angland quit` within 0.1 s
+Evidence: `timer` release: segmentation fault in 3 of 3 runs, `sg_destroy_view` from `Context::~Context` in `exit()`. ASan builds stop at
+`Assertion '_sg.valid'`: 4 of 8 runs of `timer`, 5 of 8 of `privacy`, which has no timer code. The release build of `privacy` exited
+normally 3 of 3 times, by luck.
+Cause: `StateManager::stop()` ended the page on show but not those fading out; their textures were freed after the renderer.
+Fixed on `timer`: `stop()` destroys what is left. Waiting for the test-engineer.
+
+### M-065 · P1 · bug · opening the timer over the Wi-Fi page could end the island (same limit as M-051)
+Found: 2026-12-23, ui-engineer (timer), ASan build switching quickly between Wi-Fi and the timer: `IMAGE_POOL_EXHAUSTED`, exit.
+Cause: a page that fades out keeps its textures. Wi-Fi has up to about 96, the timer's wheels, presets and tabs about 27, the
+pool had 128. The release build passed the same script, so this depends on timing and on how many networks are near.
+Fixed by c73d200 on `foundation` (pool of 512, no exit when full). Waiting for the test-engineer.
+
+### M-064 · P3 · process · M-052 was found and fixed twice
+Found: 2026-12-23, ui-engineer (timer), merging `foundation`: both branches had fixed `is_inside()`. The version of `foundation` is kept.
+
+### M-063 · P2 · bug · the clock can be wrong for up to a minute after the computer slept
+Found: 2026-12-23, ui-engineer, while choosing a clock for the timer
+Where: `src/backend/timer.cpp` uses CLOCK_MONOTONIC, which stands still during suspend; `clock_view.cpp` and
+`control_center.cpp` wait "until the next minute" with it.
+What happens: read in the code, not reproduced. After waking, the pill shows the old time until the rest of that minute has
+passed. The timer and the stopwatch are not affected: they have their own CLOCK_BOOTTIME timerfd.
+
+### M-062 · P2 · gap · the timer's alert cannot be seen over a fullscreen window
+Found: 2026-12-23, ui-engineer
+Cause: the island is on the `TOP` layer, below fullscreen windows. The chime still plays. Moving to `OVERLAY` for the time of an
+alert would fix it, but must not cover games or films for anything less.
+
+### M-061 · P3 · design · the signs had half of their margin on the right of the pill
+Found: 2026-12-23, ui-engineer, first screenshot with a running timer
+Where: `status_items.cpp`: the row was centered, so `k_end` was split between both sides: 5 px from the digits to the edge.
+Fixed on `timer`: the row starts at the left; 9 px behind a badge, 14 px behind digits.
+
+### M-060 · P2 · gap · Silent did not silence the timer
+Found: 2026-12-23, ui-engineer (timer): Silent had no state in the base of this branch (M-004).
+Fixed after merging `modes.hpp`: the chime asks `Modes::is_silent()` when it starts. Waiting for the test-engineer.
+Open: turning Silent on while it already rings does not stop the sound; Stop does.
+
 ### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
 Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
 What happens: 2.4-2.8 % on two monitors, the same as `look` (2.3-2.6 %) run in turns with it; 1.87 % on one (one run). While other

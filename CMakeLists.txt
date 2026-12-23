@@ -88,6 +88,8 @@ set(SRC
         src/app/API.cpp
         src/app/main_loop.cpp
         src/app/control.cpp
+        src/app/clock_math.cpp
+        src/app/clock_tools.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/settings.cpp
@@ -95,6 +97,7 @@ set(SRC
         src/app/views/swipe_view.cpp
         src/app/views/status_items.cpp
         src/app/views/timer_view.cpp
+        src/app/views/digits.cpp
         src/app/views/calendar_view.cpp
         src/app/views/lyrics_view.cpp
         src/app/views/widgets.cpp
@@ -171,6 +174,9 @@ enable_testing()
 add_executable(month_test tests/month_test.cpp)
 target_include_directories(month_test PRIVATE src/)
 add_test(NAME month COMMAND month_test)
+add_executable(clock_math_test tests/clock_math_test.cpp src/app/clock_math.cpp)
+target_include_directories(clock_math_test PRIVATE src/)
+add_test(NAME clock_math COMMAND clock_math_test)
 
 install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(ANGLAND_BUILD_VULKAN)

@@ -37,6 +37,12 @@ void hide();
 /// @brief Brings a hidden island back down, or switches a visible one to `state`.
 void show(StateType state);
 
+/// @brief Shows the timer's alert: in the pill's place, coming down from behind the screen edge, or inside an open panel.
+void raise_alert();
+
+/// @brief Returns to what the island showed before the alert.
+void end_alert();
+
 /// @brief Returns true while the user keeps the island hidden.
 [[nodiscard]] bool is_hidden();
 

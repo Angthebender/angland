@@ -14,6 +14,7 @@
 #include "app/views/clock_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
+#include "app/views/timer_view.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
@@ -42,9 +43,9 @@ const Island::IslandState* island{};
 Renderer::GpuRenderer renderer{};
 
 // The surface is one fixed size on every monitor: the widest page (640) with the room its spring and hover need,
-// and the tallest panel (452) below the largest gap the settings allow.
+// and the tallest panel (452) with a timer's alert under it, below the largest gap the settings allow.
 constexpr uint16_t k_surface_width{680};
-constexpr uint16_t k_surface_height{Config::k_anchor_top_max + 480};
+constexpr uint16_t k_surface_height{Config::k_anchor_top_max + 480 + static_cast<uint16_t>(TimerView::k_banner_height)};
 
 // Touching the screen edge has to be on purpose before a hidden island comes back.
 constexpr auto     k_reveal_dwell{milliseconds{120}};
@@ -270,6 +271,7 @@ void shutdown() {
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();
+	TimerView::shutdown();
 	SpotifyBridge::shutdown();
 	Media::shutdown();
 	Privacy::shutdown();

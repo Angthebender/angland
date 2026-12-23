@@ -9,7 +9,7 @@ namespace Object {
 namespace {
 
 [[nodiscard]] bool is_laid_out(const Node& n) {
-	return (n.flags_ & (Flag::k_visible | Flag::k_ghost)) == Flag::k_visible;
+	return (n.flags_ & (Flag::k_visible | Flag::k_ghost | Flag::k_floating)) == Flag::k_visible;
 }
 
 }
