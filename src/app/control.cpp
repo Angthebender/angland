@@ -60,6 +60,7 @@ constexpr array k_commands{
 	Command{"toggle", "hide or show it", [](string_view) {
 		StateManager::is_hidden() ? StateManager::show(StateManager::get_resting_state()) : StateManager::hide();
 	}},
+	Command{"glance", "switch the pill between the time and Glance", [](string_view) { StateManager::toggle_glance(); }},
 	Command{"music", "open or close the player", [](string_view) { toggle_page(StateType::MusicPlayer); }},
 	Command{"controls", "open or close Control Center", [](string_view) { toggle_page(StateType::ControlCenter); }},
 	Command{"wifi", "open or close the Wi-Fi page", [](string_view) { toggle_page(StateType::Wifi); }},

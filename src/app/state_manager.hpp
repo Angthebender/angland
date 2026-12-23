@@ -43,6 +43,12 @@ void show(StateType state);
 /// @brief Returns the page the island collapses to.
 [[nodiscard]] StateType get_resting_state();
 
+/// @brief Makes `page` the one the island collapses to and shows it, unless a panel is open or the island is hidden.
+void set_resting_state(StateType page);
+
+/// @brief Switches the pill between the clock and Glance, the custom page. Always shows the pill.
+void toggle_glance();
+
 /// @brief Applies changed settings; `should_rebuild` also rebuilds the resting page.
 void apply_config(bool should_rebuild);
 

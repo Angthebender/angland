@@ -86,7 +86,7 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
-| Drag it left or right | Switch between the clock, lyrics and your own page |
+| Drag it left or right | Switch between the clock, lyrics and Glance, your own page |
 | Drag it up | Hide it |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
 
