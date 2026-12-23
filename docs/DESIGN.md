@@ -166,12 +166,15 @@ separate loudness reading:
 1. RMS of each 512-sample hop, in dBFS.
 2. Map -48 dB to 0 and -8 dB to 1, clamp.
 3. Smooth: 80 ms rise, 400 ms fall.
-4. Color ramp, mixed in linear light: `0.00 #64D2FF` (quiet) · `0.35 #30D158` · `0.60 #FFD60A` · `0.80 #FF9F0A` · `1.00 #FF453A` (loudest).
-5. Each bar shifts by up to 0.08 along the ramp from its own height, so the group has life but reads as one color.
+4. Color ramp: white `#FFFFFF` up to `0.42` (-31 dB) · green `#30D158` from `0.60` to `0.88` (-24 to -13 dB) · red `#FF453A` from
+   `0.96` (-10 dB). So a quiet passage is white, a song at a streaming level is green, and only loud peaks turn red. No blue or purple.
+   Mixed in linear light with the strongest channel kept, so green turns to red through a short clear gold, not brown.
+5. Each bar shifts by up to 0.04 along the ramp from its own height, so the tallest bars turn first.
+6. Height and color change in the same frame. The same bars and colors everywhere they appear.
 
 | Setting | Options |
 | --- | --- |
-| Color mode | **Loudness** (default), Album art (what Apple does), White |
+| Color mode | **Loudness** (default), White |
 | Sensitivity | 0.5x-2x |
 | Smoothness | Calm, Normal, Lively |
 

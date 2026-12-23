@@ -24,10 +24,10 @@ Evidence:
 
 ## Open
 
-### M-036 · P3 · design · normal music may sit at orange and red
-Found: 2026-12-23, ui-engineer, visualizer levels
-What happens: the ramp ends at -8 dBFS RMS. A -10.8 dBFS noise shows `#FF5237`. Modern masters are often about -14 to -9 dBFS, so
-most songs may never show blue or green. Not checked with real songs. Tune the range in DESIGN section 8 by ear.
+### M-036 · P3 · untested · visualizer colors with real songs
+Found: 2026-12-23, ui-engineer
+What happens: the ramp was tuned with a synthetic pop loop: -32 LUFS white, -14 LUFS green with gold peaks, -7.6 LUFS red all the
+time. Streams at -14 LUFS should be green; a loud master played from a file stays red. Not checked with real songs.
 
 ### M-035 · P3 · perf · lyrics page redraws at 30 fps in silence
 Found: 2026-12-23, ui-engineer, reading the code
@@ -56,7 +56,8 @@ height follows content.
 Found: 2026-12-23, ui-engineer; the base at b270299 does it too
 Where: `src/app/API.cpp`, `sync_drag_padding()`: the surface grows, the compositor sends a leave, the drag is cancelled.
 Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s). With both paddings set to 0 in a test copy it got
-159.467 s, exactly the expected value. A fixed surface size should fix it; retest after that lands.
+159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, 158.279 s for an expected
+158.3 s. To close: the test-engineer repeats the drag.
 
 ### M-029 · P3 · perf · first launch after an install holds about 50 MB more
 Found: 2026-12-23, lead, measuring two monitors

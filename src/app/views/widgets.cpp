@@ -24,7 +24,7 @@ constexpr float k_art_radius{7.f};
 constexpr Timing k_bar_settle{250.f, Ease::OutCubic};
 constexpr Color  k_bar_rest{1.f, 1.f, 1.f, .4f};
 constexpr float  k_presence_step{.2f};  // per frame at 30 fps: dots wake up over 150 ms
-constexpr float  k_color_spread{.16f};  // a bar shifts up to half of this either way along the ramp
+constexpr float  k_color_spread{.08f};  // a bar shifts up to half of this either way along the ramp
 // A slight center emphasis, so five bars read as one shape.
 constexpr array<float, Widgets::k_bar_count> k_bar_weight{.78f, .92f, 1.f, .92f, .78f};
 
@@ -35,12 +35,12 @@ struct RampStop {
 	Color color_{};
 };
 
-// Loudness ramp: DESIGN section 8.
+// Loudness ramp, DESIGN section 8: white when quiet, green at a normal level, red only for loud peaks.
 constexpr array<RampStop, 5> k_ramp{{
-	{0.f, Color{"#64D2FF"}},
-	{.35f, Color{"#30D158"}},
-	{.6f, Color{"#FFD60A"}},
-	{.8f, Color{"#FF9F0A"}},
+	{.42f, Color{"#FFFFFF"}},
+	{.60f, Color{"#30D158"}},
+	{.88f, Color{"#30D158"}},
+	{.96f, Color{"#FF453A"}},
 	{1.f, Color{"#FF453A"}},
 }};
 
@@ -52,16 +52,22 @@ constexpr array<RampStop, 5> k_ramp{{
 	return v <= .0031308f ? v * 12.92f : 1.055f * pow(v, 1.f / 2.4f) - .055f;
 }
 
-// Mixes in linear light: in sRGB the way from green to red would pass through mud.
+// Mixes in linear light and keeps the strongest channel as strong as the ends are: halfway between green and red
+// both are dim, which looks brown. This way it passes through a clear gold.
 [[nodiscard]] Color mix(const Color& from, const Color& to, float t) {
-	const auto channel = [&](size_t i) {
-		return clamp(to_srgb(lerp(to_linear(from[i]), to_linear(to[i]), t)), 0.f, 1.f);
-	};
+	array<float, 3> a{}, b{}, c{};
+	for(size_t i{}; i < c.size(); ++i) {
+		a[i] = to_linear(from[i]);
+		b[i] = to_linear(to[i]);
+		c[i] = lerp(a[i], b[i], t);
+	}
+	const float k{lerp(ranges::max(a), ranges::max(b), t) / max(ranges::max(c), 1e-4f)};
+	const auto  channel = [&](size_t i) { return clamp(to_srgb(c[i] * k), 0.f, 1.f); };
 	return {channel(0), channel(1), channel(2), lerp(from[3], to[3], t)};
 }
 
 [[nodiscard]] Color loudness_color(float loudness) {
-	const float v{clamp(loudness, 0.f, 1.f)};
+	const float v{clamp(loudness, k_ramp.front().at_, k_ramp.back().at_)};
 	size_t      i{1};
 	while(i + 1 < k_ramp.size() && v > k_ramp[i].at_)
 		++i;
