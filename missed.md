@@ -100,7 +100,9 @@ Found: 2026-12-23, ui-engineer (controls), turning a calendar page whose days we
 Where: `src/graphics/texture.cpp`, `create()`: `Log::fatal` when sokol's image pool is full. The pool has its default size of
 128, and every text node owns one image. The Bluetooth and Wi-Fi pages create 24 rows with 3 to 4 images each.
 What should happen: a missing texture, not a dead island; or a larger `image_pool_size` in `renderer.cpp`.
-The calendar now draws a month into one texture. The fatal exit itself is still there.
+The calendar now draws a month into one texture.
+Changed 2026-12-23: the pool holds 512, and a texture without room stays empty instead of ending the island. A throwaway
+build with 24 slots opened every page, skipped 141 textures and kept running. Waiting for the test-engineer.
 
 ### M-050 · P3 · bug · the test rig can start with an empty WAYLAND_DISPLAY
 Found: 2026-12-23, ui-engineer (controls), starting the rig

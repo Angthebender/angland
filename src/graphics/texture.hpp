@@ -48,6 +48,7 @@ public:
 	/// @brief Opaque sokol view id, or 0 if invalid.
 	[[nodiscard]] uint32_t get_view_id() const;
 
+	// If the GPU has no room the texture stays empty; see is_valid().
 	/// @brief Uploads `pixels` as a new immutable texture of `width` x `height`.
 	void upload(int width, int height, Format format, std::span<const uint8_t> pixels);
 

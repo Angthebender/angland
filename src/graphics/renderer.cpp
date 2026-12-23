@@ -299,6 +299,9 @@ void init() {
 	descriptor.vulkan.copy_staging_buffer_size   = 512 * 1024;
 	descriptor.vulkan.stream_staging_buffer_size = 256 * 1024;
 	descriptor.vulkan.descriptor_buffer_size     = 256 * 1024;
+	// Every text and icon owns one image; a long list on two pages passes the default of 128.
+	descriptor.image_pool_size                   = 512;
+	descriptor.view_pool_size                    = 512;
 	sg_setup(&descriptor);
 	if(!sg_isvalid()) {
 		Log::fatal("Failed to initialize Sokol");
