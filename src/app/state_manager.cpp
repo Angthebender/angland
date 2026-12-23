@@ -45,7 +45,7 @@ StateSize size_of(StateType t) {
 		case StateType::Custom:
 			return {.width_ = SwipeView::get_width(t), .height_ = 38, .radius_ = 19};
 		case StateType::MusicPlayer:
-			return {.width_ = to_px(MusicPlayerView::k_width), .height_ = to_px(MusicPlayerView::k_height), .radius_ = 32};
+			return {.width_ = to_px(MusicPlayerView::k_width), .height_ = to_px(MusicPlayerView::k_height), .radius_ = MusicPlayerView::k_radius};
 		case StateType::ControlCenter:
 			return {.width_ = to_px(ControlCenter::k_width), .height_ = to_px(ControlCenter::get_height()), .radius_ = 28};
 		case StateType::Osd:
