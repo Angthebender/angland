@@ -45,6 +45,15 @@ string format_clock(const seconds time) {
 	return h > 0 ? format("{}:{:02}:{:02}", h, m, s) : format("{}:{:02}", m, s);
 }
 
+string format_short(const seconds time, const bool should_round_up) {
+	if(time < 10min)
+		return format_clock(time);
+	const auto whole{should_round_up ? ceil<minutes>(time) : floor<minutes>(time)};
+	if(whole < 100min)
+		return format("{}m", whole.count());
+	return format("{}h", (should_round_up ? ceil<hours>(time) : floor<hours>(time)).count());
+}
+
 string format_hundredths(const Duration time) {
 	const Duration positive{max(time, Duration::zero())};
 	const auto     whole{floor<seconds>(positive)};

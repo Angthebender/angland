@@ -73,7 +73,7 @@ optional<Duration> get_next(const Duration now) {
 	} else if(countdown.phase_ == ClockTools::Phase::Running) {
 		const Duration left{get_left(now)};
 		by(now + left);
-		if(is_seen(ClockTools::Viewer::Pill) || is_seen(ClockTools::Viewer::TimerPage))
+		if(is_seen(ClockTools::Viewer::Ball) || is_seen(ClockTools::Viewer::TimerPage))
 			by(now + ClockMath::get_until_tick_down(left));
 		if(is_seen(ClockTools::Viewer::TimerPage))
 			by(now + max<Duration>(k_frame, countdown.length_ / k_ring_steps));
@@ -81,8 +81,8 @@ optional<Duration> get_next(const Duration now) {
 	if(stopwatch.span_.is_running()) {
 		if(is_seen(ClockTools::Viewer::StopwatchPage))
 			by(now + k_frame);
-		// The pill shows the countdown if there are both.
-		if(is_seen(ClockTools::Viewer::Pill) && !is_countdown_on())
+		// The ball shows the countdown if there are both.
+		if(is_seen(ClockTools::Viewer::Ball) && !is_countdown_on())
 			by(now + ClockMath::get_until_tick_up(stopwatch.span_.get_elapsed(now)));
 	}
 	return next;

@@ -219,7 +219,7 @@ void run() {
 			// again if callbacks ran so their changes make it into this frame.
 			if(ctx.dispatch_events())
 				ctx.layout();
-			StateManager::sync_surface();
+			StateManager::sync_surface(dt_ms * island->animation_scale_);
 
 			Wayland::invalidate();
 			has_stepped = true;

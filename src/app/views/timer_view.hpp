@@ -25,7 +25,7 @@ struct Fonts {
 	FontHandle caption_{};
 };
 
-/// @brief Connects the running timers to the pill, the page, the alert and the chime.
+/// @brief Connects the running timers to the ball, the page, the alert and the chime.
 void init();
 
 /// @brief Stops the timers and the chime.
@@ -46,7 +46,7 @@ void select(Tab tab);
 /// @brief Builds the page.
 void start(Object::Context& ctx, Object::Handle page, const Fonts& fonts);
 
-/// @brief Destroys the page. Running timers go on.
+/// @brief Fades the page out. Running timers go on.
 void stop();
 
 /// @brief Moves the numbers of the wheels to where their springs are; call every frame before the layout.

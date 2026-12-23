@@ -24,10 +24,10 @@ enum class Change : uint8_t {
 	State, // something started, stopped, was reset or ended
 };
 
-/// @brief Places that show the time. The pill needs its seconds; the pages also the moving end of the ring or the
+/// @brief Places that show the time. The ball beside the pill needs its seconds; the pages also the moving end of the ring or the
 /// hundredths, at most 30 times per second.
 enum class Viewer : uint8_t {
-	Pill,
+	Ball,
 	TimerPage,
 	StopwatchPage,
 };

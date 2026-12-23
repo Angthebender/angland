@@ -67,10 +67,10 @@ void update_line(bool should_slide) {
 	if(is_sliding)
 		swap(n.line_, n.previous_);
 
-	const string fitted{Widgets::elide(shown, font, Widgets::k_page_max_width - k_chrome)};
+	const string fitted{Widgets::elide(shown, font, Widgets::get_page_max_width() - k_chrome)};
 	context->text(n.line_.h_).set_text(fitted);
 	n.line_.width_ = context->text(n.line_.h_).get_texture_width();
-	width          = clamp(ceil(n.line_.width_) + k_chrome, Widgets::k_page_min_width, Widgets::k_page_max_width);
+	width          = clamp(ceil(n.line_.width_) + k_chrome, Widgets::k_page_min_width, Widgets::get_page_max_width());
 
 	for(const Handle h : {n.line_.h_, n.previous_.h_}) {
 		context->cancel_animation(h, Prop::Y);

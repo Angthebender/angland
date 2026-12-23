@@ -2,7 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
+
+#include "utils/liquid.hpp"
+#include "utils/struct.hpp"
 
 struct wl_display;
 
@@ -53,8 +57,8 @@ void set_exclusive_zone(int32_t zone);
 /// @brief Shows the island on every monitor or only on the one in use.
 void set_all_monitors(bool is_on_all);
 
-/// @brief Sets the part of the surface that takes pointer input; the rest is click-through.
-void set_input_area(float x, float y, float width, float height);
+/// @brief Sets the parts of the surface that take pointer input; the rest is click-through.
+void set_input_areas(std::span<const Frame> areas);
 
 /// @brief Tells where the island is drawn, so the compositor repaints only that.
 void set_island_area(float x, float y, float width, float height);
@@ -65,8 +69,8 @@ void set_blur(bool is_enabled);
 /// @brief Clips blur to the shape's bounding box only, for a compositor that already follows the surface's alpha.
 void set_blur_shaped(bool is_shaped);
 
-/// @brief Sets the rectangular blur region in surface coordinates.
-void set_blur_shape(float x, float y, float width, float height, float radius);
+/// @brief Sets what to blur behind, in surface coordinates: the island, and the drop beside it if there is one.
+void set_blur_shape(const Liquid::Pair& shape);
 
 /// @brief Button reported to pointer callbacks.
 enum class PointerButton : uint8_t {

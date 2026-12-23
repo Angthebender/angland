@@ -30,6 +30,8 @@ constexpr array<float, Widgets::k_bar_count> k_bar_weight{.78f, .92f, 1.f, .92f,
 
 static_assert(Widgets::k_bar_count <= SysInfo::Spectrum::k_bands, "one spectrum band per bar");
 
+bool is_ball_reserved{};
+
 struct RampStop {
 	float at_{};
 	Color color_{};
@@ -260,6 +262,14 @@ void move_to(Object::Context& ctx, Handle h, Prop p, float value, bool should_an
 	}
 	ctx.cancel_animation(h, p);
 	ctx.set_prop(h, p, value);
+}
+
+float get_page_max_width() {
+	return is_ball_reserved ? k_page_max_width_with_ball : k_page_max_width;
+}
+
+void reserve_ball(const bool is_reserved) {
+	is_ball_reserved = is_reserved;
 }
 
 string elide(string_view text, FontHandle font, float max_width) {
