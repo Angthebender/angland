@@ -62,8 +62,8 @@ inside it. When it leaves, the island returns to what it was showing.
 | --- | --- | --- |
 | `accent` | `#0A84FF` | On state, selection, progress (not in the player, see section 8) |
 | `green` | `#30D158` | Charging, connected, call |
-| `yellow` | `#FFD60A` | Caution, louder audio |
-| `orange` | `#FF9F0A` | Timer, mic in use, loud audio |
+| `yellow` | `#FFD60A` | Caution |
+| `orange` | `#FF9F0A` | Timer, mic in use |
 | `red` | `#FF453A` | Destructive, recording, low battery, loudest audio |
 | `fill` | white 10 % | Cards and off switches |
 | `fill_hover` | white 16 % | Hover |
@@ -166,10 +166,10 @@ separate loudness reading:
 1. RMS of each 512-sample hop, in dBFS.
 2. Map -48 dB to 0 and -8 dB to 1, clamp.
 3. Smooth: 80 ms rise, 400 ms fall.
-4. Color ramp: white `#FFFFFF` up to `0.42` (-31 dB) · green `#30D158` from `0.60` to `0.88` (-24 to -13 dB) · red `#FF453A` from
-   `0.96` (-10 dB). So a quiet passage is white, a song at a streaming level is green, and only loud peaks turn red. No blue or purple.
+4. Color ramp: white `#FFFFFF` up to `0.42` (-31 dB) · green `#30D158` from `0.60` to `0.92` (-24 to -11 dB) · red `#FF453A` from
+   `0.97` (-9 dB). So a quiet passage is white, a song at a streaming level is green, and only loud peaks turn red. No blue or purple.
    Mixed in linear light with the strongest channel kept, so green turns to red through a short clear gold, not brown.
-5. Each bar shifts by up to 0.04 along the ramp from its own height, so the tallest bars turn first.
+5. Each bar shifts by up to 0.02 along the ramp from its own height: life, but the group still reads as one color.
 6. Height and color change in the same frame. The same bars and colors everywhere they appear.
 
 | Setting | Options |

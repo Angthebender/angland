@@ -32,7 +32,7 @@ costs 1.9-2.0 %; 24 fps instead of 30 costs 2.2 %. Expanding only the monitor un
 
 ### M-036 · P3 · untested · visualizer colors with real songs
 Found: 2026-12-23, ui-engineer
-What happens: the ramp was tuned with a synthetic pop loop: -32 LUFS white, -14 LUFS green with gold peaks, -7.6 LUFS red all the
+What happens: the ramp was tuned with a synthetic pop loop: -32 LUFS white, -14 LUFS green, -7.6 LUFS red all the
 time. Streams at -14 LUFS should be green; a loud master played from a file stays red. Not checked with real songs.
 
 ### M-035 · P3 · perf · lyrics page redraws at 30 fps in silence
@@ -62,8 +62,8 @@ height follows content.
 Found: 2026-12-23, ui-engineer; the base at b270299 does it too
 Where: `src/app/API.cpp`, `sync_drag_padding()`: the surface grows, the compositor sends a leave, the drag is cancelled.
 Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s). With both paddings set to 0 in a test copy it got
-159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, 158.279 s for an expected
-158.3 s. To close: the test-engineer repeats the drag.
+159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, it sent 158.279 s. The track
+measured in the screenshot (left 824, width 265) gives (1020 - 824) / 265 * 214 s = 158.279 s. To close: the test-engineer repeats the drag.
 
 ### M-045 · P2 · bug · a surface that became ready while drawing stayed empty until the next change
 Found: 2026-12-23, lead, turning "Show on all monitors" off and on from the settings app

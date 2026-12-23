@@ -24,7 +24,7 @@ constexpr float k_art_radius{7.f};
 constexpr Timing k_bar_settle{250.f, Ease::OutCubic};
 constexpr Color  k_bar_rest{1.f, 1.f, 1.f, .4f};
 constexpr float  k_presence_step{.2f};  // per frame at 30 fps: dots wake up over 150 ms
-constexpr float  k_color_spread{.08f};  // a bar shifts up to half of this either way along the ramp
+constexpr float  k_color_spread{.04f};  // a bar shifts up to half of this either way along the ramp
 // A slight center emphasis, so five bars read as one shape.
 constexpr array<float, Widgets::k_bar_count> k_bar_weight{.78f, .92f, 1.f, .92f, .78f};
 
@@ -39,8 +39,8 @@ struct RampStop {
 constexpr array<RampStop, 5> k_ramp{{
 	{.42f, Color{"#FFFFFF"}},
 	{.60f, Color{"#30D158"}},
-	{.88f, Color{"#30D158"}},
-	{.96f, Color{"#FF453A"}},
+	{.92f, Color{"#30D158"}},
+	{.97f, Color{"#FF453A"}},
 	{1.f, Color{"#FF453A"}},
 }};
 
