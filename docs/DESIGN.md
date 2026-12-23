@@ -23,7 +23,7 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 ## 2. Presentations
 | Name | Size (w x h) | Radius | Use |
 | --- | --- | --- | --- |
-| Rest | 140 x 38 | 19 | Clock |
+| Rest | 140 x 38 | 19 | Clock, or Glance (as wide as its items) |
 | Compact | 180-260 x 38 | 19 | One activity: leading icon, trailing value |
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
 | HUD | 248 x 38 | 19 | Volume, brightness, power |

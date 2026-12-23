@@ -400,7 +400,8 @@ void start() {
 	ctx.set_opacity(bg, 0.f);
 	ctx.animate(Object::TAnimDesc{
 		.h_ = bg, .to_ = 1.f, .t_ = Timings::k_quick, .delay_ = 0.f, .p_ = Prop::Opacity});
-	switch_state(StateType::Clock);
+	resting_state = Settings::get_settings().resting_page_;
+	switch_state(resting_state);
 	scale_bg(1.f, Springs::k_expand);
 }
 
@@ -564,6 +565,21 @@ bool is_hidden() {
 
 StateType get_resting_state() {
 	return resting_state;
+}
+
+void set_resting_state(const StateType page) {
+	if(resting_state == page)
+		return;
+	resting_state = page;
+	if(!is_hidden() && !is_expended(Island::get_state()))
+		switch_state(page);
+}
+
+void toggle_glance() {
+	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the lyrics.
+	const bool is_open{!is_hidden() && !is_expended(Island::get_state()) && resting_state == StateType::Custom};
+	resting_state = is_open ? StateType::Clock : StateType::Custom;
+	show(resting_state);
 }
 
 void apply_config(const bool should_rebuild) {

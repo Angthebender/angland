@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <source_location>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "utils/color.hpp"
@@ -40,6 +42,24 @@ inline constexpr int16_t k_zone_auto{-1};
 inline constexpr int16_t k_anchor_top_min{0};
 inline constexpr int16_t k_anchor_top_max{40};
 
+/// @brief One entry of `shortcuts` as it stands in the file; Shortcuts::read_entries() checks it.
+struct Shortcut {
+	std::string keys{};   // "SUPER + SHIFT + T"
+	std::string action{}; // a command of `angland`, e.g. "timer"
+	bool        replace{}; // take the keys even if the Hyprland config uses them
+
+	bool operator==(const Shortcut&) const = default;
+};
+
+/// @brief Values of `resting_page`. An unknown value means the time.
+inline constexpr std::string_view k_resting_time{"time"};
+inline constexpr std::string_view k_resting_glance{"glance"};
+
+/// @brief Values of `settings_appearance`. An unknown value means automatic.
+inline constexpr std::string_view k_appearance_automatic{"automatic"};
+inline constexpr std::string_view k_appearance_light{"light"};
+inline constexpr std::string_view k_appearance_dark{"dark"};
+
 /// @brief Configuration persisted as JSON; member names are the serialized keys, initializers the defaults.
 struct AnglandConfig {
 	// Space reserved for the island, from the screen edge. k_zone_auto leaves the same gap below the pill as above it.
@@ -53,6 +73,18 @@ struct AnglandConfig {
 	uint16_t fps{0};
 	bool     blur{true};
 	bool     twenty_four_h{false};
+	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
+	std::string resting_page{k_resting_time};
+	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
+	std::string settings_appearance{k_appearance_automatic};
+	// Keys that work everywhere under Hyprland; the island binds them while it runs.
+	std::vector<Shortcut> shortcuts{
+		{.keys = "SUPER + SHIFT + T", .action = "timer"},
+		{.keys = "SUPER + SHIFT + M", .action = "music"},
+		{.keys = "SUPER + SHIFT + C", .action = "controls"},
+		{.keys = "SUPER + SHIFT + G", .action = "glance"},
+		{.keys = "SUPER + SHIFT + F", .action = "toggle"},
+	};
 	// Custom page items, left to right.
 	std::vector<CustomItem> custom_items{CustomItem::Cpu, CustomItem::Ram, CustomItem::Battery};
 	// Seconds between custom page refreshes; every item refreshes on the same tick.

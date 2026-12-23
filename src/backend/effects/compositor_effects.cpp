@@ -44,8 +44,9 @@ void start(float tint_alpha) {
 	backend = found;
 	// Halfway into the antialiased edge, where the drawn shape's own coverage crosses one half.
 	threshold = clamp(tint_alpha, 0.f, 1.f) * .5f;
-	// A compositor without the needed effect stays on the plain blur region; nothing is left to listen for.
-	if(!apply())
+	// Without the needed effect the plain blur region stays. Reloads still matter where windows have a gap or
+	// shortcuts are bound; elsewhere nothing is left to listen for.
+	if(!apply() && !backend->get_window_gap_)
 		stop();
 }
 

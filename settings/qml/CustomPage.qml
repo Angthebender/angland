@@ -2,7 +2,23 @@ import QtQuick
 import AnglandSettings
 
 SettingsPage {
-    title: "Custom Page"
+    title: "Glance"
+
+    SettingsGroup {
+        footer: "Or drag the pill itself: left for Glance, right for the time."
+
+        SettingRow {
+            title: "Pill shows"
+            description: ConfigStore.rests_on_glance ? "What you put in the pill below" : "The clock"
+
+            Segmented {
+                name: "Pill shows"
+                options: [{label: "Time", value: false}, {label: "Glance", value: true}]
+                current: ConfigStore.rests_on_glance
+                onPicked: value => ConfigStore.rests_on_glance = value
+            }
+        }
+    }
 
     CustomItemsEditor {}
 

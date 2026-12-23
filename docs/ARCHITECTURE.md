@@ -121,6 +121,15 @@ Reject lines over 4 KiB and unknown commands. Never return passwords or notifica
 `~/.config/<app>/config.json`, one struct, written atomically (temp file, fsync, rename), watched with inotify, versioned
 with migrations. Unknown keys are preserved.
 
+## Keybinds
+`shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in
+the running Hyprland over its request socket (`src/backend/shortcuts`) and removes them on exit. No file of Hyprland is touched.
+- `j/binds` is read before every change. Keys someone else has bound are left alone unless that entry says `replace`.
+- `hl.unbind(keys)` removes every bind on the keys, in all submaps. It is only used when nobody else is on them, or for `replace`.
+- Our binds carry the description `Angland Settings: <action>`; that is how leftovers of a crash are found.
+- A config reload drops them; `configreloaded` makes them again. The settings window reads `j/binds` itself to show what works.
+- Text from the config reaches Lua only as a checked XKB key name and one of our own command names.
+
 ## Budgets
 Release build, one 1080p-1440p monitor at 60 Hz. **Phase 0 measures the untouched base first.** If the base already misses a
 number, record it and ask the user before changing the target.

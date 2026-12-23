@@ -18,6 +18,7 @@
 #include "app/views/timer_view.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
+#include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
@@ -155,6 +156,7 @@ void init() {
 	Log::logger(Log::LogLevel::Debug, "Privacy initialized successfully");
 
 	CompositorEffects::start(config.color.get_rgba()[3]);
+	Shortcuts::start(config.shortcuts);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -262,6 +264,9 @@ void apply_config() {
 	const auto& config{Config::get_config()};
 	Wayland::set_all_monitors(config.all_monitors);
 	CompositorEffects::set_tint(config.color.get_rgba()[3]);
+	Shortcuts::apply(config.shortcuts);
+	if(old.resting_page_ != now.resting_page_)
+		StateManager::set_resting_state(now.resting_page_);
 	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
 		old.custom_interval_ != now.custom_interval_ || old.custom_workspaces_ != now.custom_workspaces_ ||
 		old.custom_gap_ != now.custom_gap_);
@@ -269,6 +274,7 @@ void apply_config() {
 
 void shutdown() {
 	Control::shutdown();
+	Shortcuts::stop();
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();

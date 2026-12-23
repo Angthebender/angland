@@ -31,7 +31,8 @@ Window {
             {title: "Appearance", glyph: "appearance"},
             {title: "Position", glyph: "position"},
             {title: "Clock", glyph: "clock"},
-            {title: "Custom Page", glyph: "custom"},
+            {title: "Glance", glyph: "custom"},
+            {title: "Keybinds", glyph: "keyboard"},
             {title: "Advanced", glyph: "advanced"},
             {title: "About", glyph: "about"}
         ]
@@ -71,6 +72,9 @@ Window {
             enabled: stack.isEditable
         }
         CustomPage {
+            enabled: stack.isEditable
+        }
+        KeybindsPage {
             enabled: stack.isEditable
         }
         AdvancedPage {
