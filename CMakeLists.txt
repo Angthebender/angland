@@ -10,6 +10,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(ANGLAND_BUILD_TESTS "Build the unit tests; run them with ctest" OFF)
 option(ANGLAND_BUILD_SETTINGS "Build the Qt Quick settings app" ON)
 option(ANGLAND_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(ANGLAND_WITH_UPOWER "Read battery state from UPower, polling sysfs only when it is unavailable" ON)
@@ -82,6 +83,8 @@ set(SRC
         src/app/API.cpp
         src/app/main_loop.cpp
         src/app/control.cpp
+        src/app/clock_math.cpp
+        src/app/clock_tools.cpp
         src/app/island.cpp
         src/app/settings.cpp
         src/app/views/clock_view.cpp
@@ -155,6 +158,11 @@ endfunction()
 angland_add_executable(${ANGLAND_EXE_GLES} angland_gpu_gles)
 if(ANGLAND_BUILD_VULKAN)
     angland_add_executable(${ANGLAND_EXE_VULKAN} angland_gpu_vulkan)
+endif()
+
+if(ANGLAND_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
 
 install(TARGETS ${ANGLAND_EXE_GLES} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

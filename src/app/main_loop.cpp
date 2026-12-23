@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "app/API.hpp"
+#include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
@@ -90,6 +91,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = Control::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = signal_fd, .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = Config::watch(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = ClockTools::get_fd(), .events = POLLIN, .revents = 0});
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -169,6 +171,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if((fds[10].revents & POLLIN) && Config::reload())
 		Api::apply_config();
+
+	if(fds[11].revents & POLLIN)
+		ClockTools::process();
 
 	if(fds[1].revents & POLLIN) {
 		Timer::handle_events();
