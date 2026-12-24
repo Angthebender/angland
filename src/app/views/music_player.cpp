@@ -54,7 +54,8 @@ constexpr float k_transport_y{k_progress_y + k_digit_h * .5f + 16.f + k_glyph_h 
 static_assert(k_transport_y + k_glyph_h * .5f + k_pad == MusicPlayerView::k_height, "the height follows the content");
 
 constexpr float k_text_x{k_pad + k_art + 12.f};
-constexpr float k_text_w{k_right - Widgets::k_bars_width - 16.f - k_text_x};
+constexpr float k_bars_w{Widgets::bars_width(Widgets::k_bars_expanded)};
+constexpr float k_text_w{k_right - k_bars_w - 16.f - k_text_x};
 constexpr float k_line_step{20.f}; // title baseline to artist baseline
 
 constexpr float k_bar_rest_h{4.f};
@@ -864,8 +865,8 @@ void build_header() {
 	n.bars_   = Widgets::make_bars(*context,
 		n.player_,
 		Widgets::k_bars_expanded,
-		k_right - Widgets::k_bars_width,
-		k_header_y - Widgets::k_bars_expanded.max_ * .5f);
+		k_right - k_bars_w * .5f,
+		k_header_y);
 }
 
 void build_progress() {

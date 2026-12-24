@@ -215,8 +215,10 @@ below the play glyph. Artwork 56 with a concentric radius of 20. Play and pause 
 bar is 4 high and 8 while hovered or dragged; it is white, so the visualizer is the only color. Times keep one width per
 digit. Hovering a button shows a round `fill`, pressing it `fill_hover`.
 
-**Shape.** 5 bars, 3 px wide, 2 px gap, fully round, growing from the middle. Height 4-18 in compact, 6-22 expanded. A slight
-center emphasis so it reads as one shape.
+**Shape.** Every bar is a pill 4 px wide: a circle when silent, and never smaller. It grows from the middle in whole pixels,
+two at a time, so both ends stay sharp. Compact: 5 bars, 2 px gap, up to 18 high. Expanded: 7 bars, 3 px gap, up to 28 high.
+It is one component; compact shows the 5 in the middle. The bass is in the center and the highs are outside, with a slight
+center emphasis, so it reads as one shape.
 
 **Height** = that band's energy. The existing per-band auto-leveling is good for this; keep it.
 
@@ -238,8 +240,8 @@ separate loudness reading:
 | Smoothness | Calm, Normal, Lively |
 
 **Limits.** Redraw at 30 fps at most, only while playing and visible. No strobing: color may not go from one end to the
-other faster than 80 ms. Paused: bars settle to dots (3 x 3, white 40 %) in 250 ms, then capture and redraw stop completely.
-Playing but silent: the same dots, and redraws only follow the time, until sound returns.
+other faster than 80 ms. Paused: bars settle to circles (4 x 4, white 40 %) in 250 ms, then capture and redraw stop completely.
+Playing but silent: the same circles, and redraws only follow the time, until sound returns.
 
 ## 9. Pointer and keyboard
 | Input | Result |

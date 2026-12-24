@@ -26,25 +26,31 @@ inline constexpr float k_page_max_width_with_ball{528.f};
 /// @brief Leaves room for a ball from the next page on, or no longer.
 void reserve_ball(bool is_reserved);
 
-inline constexpr size_t k_bar_count{5};
-inline constexpr float  k_bar_width{3.f};
-inline constexpr float  k_bar_gap{2.f};
-inline constexpr float  k_bars_width{k_bar_count * k_bar_width + (k_bar_count - 1) * k_bar_gap};
-
-/// @brief Shortest and tallest a visualizer bar gets while music plays.
-struct BarRange {
-	float min_{};
-	float max_{};
+/// @brief How many bars a visualizer shows, how far apart and how tall. Every number is even, so a bar centered on
+/// a whole pixel begins and ends on one.
+struct BarStyle {
+	size_t count_{};
+	float  gap_{};
+	float  max_{};
 };
 
-inline constexpr BarRange k_bars_compact{4.f, 18.f};
-inline constexpr BarRange k_bars_expanded{6.f, 22.f};
+inline constexpr float    k_bar_width{4.f}; // also the height of a silent bar: a circle
+inline constexpr BarStyle k_bars_compact{5, 2.f, 18.f};
+inline constexpr BarStyle k_bars_expanded{7, 3.f, 28.f};
+inline constexpr size_t   k_bar_count{k_bars_expanded.count_};
+
+/// @brief Returns the width of a visualizer.
+[[nodiscard]] constexpr float bars_width(const BarStyle& style) {
+	const auto count{static_cast<float>(style.count_)};
+	return count * k_bar_width + (count - 1.f) * style.gap_;
+}
 
 /// @brief The audio visualizer: height shows each band's energy, color how loud the music is.
 struct Bars {
-	Object::Handle                          group_{};
-	std::array<Object::Handle, k_bar_count> bars_{};
-	BarRange                                range_{};
+	Object::Handle                          group_{}; // without a size, at the middle of the bars
+	std::array<Object::Handle, k_bar_count> bars_{};  // a style with fewer shows the ones in the middle
+	BarStyle                                style_{};
+	float                                   reach_{};          // tallest bar now, on its way to style_.max_
 	float                                   presence_{};       // 0 resting dots, 1 fully driven by the sound
 	bool                                    is_settled_{true}; // resting, or on the way, because nothing plays
 };
@@ -89,8 +95,12 @@ Object::Handle make_art(Object::Context& ctx, Object::Handle parent, const Frame
 /// @brief Uploads the current cover into `image`, hiding it when there is none.
 void refresh_art(Object::Context& ctx, Object::Handle image);
 
-/// @brief Creates a visualizer, resting as dots, in a box of k_bars_width x `range.max_` at (x, y).
-[[nodiscard]] Bars make_bars(Object::Context& ctx, Object::Handle parent, const BarRange& range, float x, float y);
+/// @brief Creates a visualizer, resting as dots, around (center_x, center_y).
+[[nodiscard]] Bars make_bars(
+	Object::Context& ctx, Object::Handle parent, const BarStyle& style, float center_x, float center_y);
+
+/// @brief Changes the style; animated, the bars move apart and the ones that are new grow out of the outer ones.
+void shape_bars(Object::Context& ctx, Bars& bars, const BarStyle& style, bool should_animate);
 
 /// @brief Moves the bars to the current sound, or lets them settle to dots when not active.
 /// Returns true while they need another call to keep moving; false means they are at rest.
