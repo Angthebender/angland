@@ -97,7 +97,8 @@ exception to "never use color alone". A running timer or stopwatch is not a sign
 
 - Inter, falling back to the system sans. Medium weight or heavier **[HIG]**. Tabular digits for anything that counts.
 - One line per label with an ellipsis. Track titles may scroll once when the player opens, then stop.
-- Icons: one set, rounded, 1.75 px stroke at 20 px. Text on material is white at 100 / 64 / 40 % for primary / secondary / disabled.
+- Icons: one set, rounded, 1.75 px stroke at 20 px. Icons beside numbers are drawn on their 22 px grid with a 1.5 px outline that
+  starts on a whole pixel, so they stay sharp at scale 1. The SVGs are in `src/` beside the PNGs (`rsvg-convert -w 88 -h 88`). Text on material is white at 100 / 64 / 40 % for primary / secondary / disabled.
 
 ## 5. Color
 | Token | Value | Use |
