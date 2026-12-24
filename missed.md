@@ -13,8 +13,17 @@ Everything that was missed, broken, skipped or assumed. Add an entry the moment 
 
 ## Template
 ```text
+### M-114 · P2 · bug · the glass had a visible seam between the bent rim and the flat middle
+Found: 2026-12-24, by the director. Worse on scale 1 monitors, where the same numbers bend twice as much. Fixed the same day
+in `Glass::build()`; checked at scale 1 in captures. Waiting for the test-engineer.
+
+### M-115 · P3 · gap · a monitor of another scale plugged in later keeps the old bend until the next change of look or start
+Found: 2026-12-24, lead. `Glass::apply()` reads the scale only then.
+
 ### M-113 · P1 · untested · keybinds from Settings were never tried with real key presses
 Found: 2026-12-23, lead. The test needs the director's yes. Until then there are none by default; the Keybinds page suggests five.
+Tried 2026-12-24 by the lead with the director's yes, in a nested Hyprland with a virtual keyboard: binding, reload, conflicts,
+Replace, clean-up after a kill and recording keys all passed (18 checks). Waiting for the test-engineer. Still none by default.
 
 ### M-110 · P1 · untested · Liquid Glass on the real desktop
 Found: 2026-12-23, lead. Seen only in the nested session: 4K at scale 2 and 1080p, captures, CPU equal to the black pill.

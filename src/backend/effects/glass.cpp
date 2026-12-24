@@ -1,10 +1,12 @@
 #include "backend/effects/glass.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdlib>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string_view>
 #include <system_error>
 
@@ -21,7 +23,7 @@ constexpr string_view k_tag{"Glass"};
 constexpr float k_mask_threshold{.04f};
 
 string get_stamp(const Glass::Look& look) {
-	return look.is_on_ ? format("{}/{}", look.liquid_, look.frost_) : "off";
+	return look.is_on_ ? format("{}/{}/{:.2f}", look.liquid_, look.frost_, look.scale_) : "off";
 }
 
 // The value our file left in Hyprland's Lua state; empty if it was not loaded.
@@ -78,20 +80,22 @@ string build(const Look& look) {
 
 	const float liquid{static_cast<float>(min<uint8_t>(look.liquid_, 100)) / 100.f};
 	const float frost{static_cast<float>(min<uint8_t>(look.frost_, 100)) / 100.f};
+	// The bend fades out exponentially from the rim and reaches zero about where the pill's two edges would meet, so
+	// the glass reads as one curved surface. hyprglass's physical lens
+	// (edge_height) ends at a fixed width and leaves a visible seam there.
 	// Every value is set, also those left at zero: a missing one would come from the user's own glass windows.
 	const string values{format("brightness = {:.3f}, contrast = 1.0, saturation = 1.3, vibrancy = 0.2, vibrancy_darkness = 0.0, "
 		"adaptive_dim = {:.3f}, adaptive_boost = 0.0, tint_color = 0x00000000, "
 		"refraction_strength = {:.3f}, chromatic_aberration = {:.3f}, lens_distortion = 0.0, "
-		"refraction_spread = 1.0, refraction_flow = 0.0, "
-		"edge_thickness_px = {:.1f}, edge_height = {:.1f}, fresnel_reflection = {:.3f}, "
-		"fresnel_strength = 0.0, specular_strength = 0.0, bevel_strength = {:.3f}, bevel_angle = -45.0",
+		"refraction_spread = 0.0, refraction_flow = 0.0, "
+		"edge_thickness_px = {:.1f}, edge_height = 0.0, fresnel_reflection = 0.0, "
+		"fresnel_strength = {:.3f}, specular_strength = 0.0, bevel_strength = {:.3f}, bevel_angle = -45.0",
 		.86f - .26f * frost,
 		.34f + .12f * frost,
-		2.f * liquid,
-		liquid,
-		10.f + 16.f * liquid,
-		8.f + 36.f * liquid,
-		liquid > 0.f ? .3f + .6f * liquid : 0.f,
+		.53f * liquid * look.scale_,
+		.67f * liquid,
+		4.f + 6.f * liquid,
+		.53f * liquid,
 		liquid)};
 	return text + format(R"_(if hl.plugin.hyprglass then
 	local hg = hl.plugin.hyprglass
@@ -105,7 +109,7 @@ string build(const Look& look) {
 	hg.layer("{}", {{ preset = "angland", mask_mode = "contour", mask_threshold = {:.2f} }})
 end
 )_",
-		.3f + 2.6f * frost,
+		(.15f + 1.3f * frost) * look.scale_,
 		frost < .35f ? 1 : 2,
 		values,
 		values,
@@ -121,12 +125,30 @@ State probe() {
 	return get_loaded().empty() ? State::NoLine : State::Ready;
 }
 
-void apply(const Look& look) {
-	// The file is there before the user adds the line that loads it.
+float parse_scale(string_view monitors) {
+	constexpr string_view k_key{"\"scale\":"};
+	optional<float>       least{};
+	for(size_t at{}; (at = monitors.find(k_key, at)) != string_view::npos;) {
+		at = min(monitors.find_first_not_of(' ', at + k_key.size()), monitors.size());
+		float      value{};
+		const auto result{from_chars(monitors.data() + at, monitors.data() + monitors.size(), value)};
+		if(result.ec == errc{} && value > 0.f)
+			least = min(least.value_or(value), value);
+	}
+	return clamp(least.value_or(1.f), .5f, 4.f);
+}
+
+void apply(Look look) {
+	if(look.is_on_ && !Ipc::Hyprland::get_socket_dir().empty())
+		look.scale_ = parse_scale(Ipc::Hyprland::request("j/monitors", k_tag));
+	error_code ec{};
+	const bool is_first{!filesystem::exists(get_path(), ec)};
 	if(!write(build(look)) || Ipc::Hyprland::get_socket_dir().empty())
 		return;
-	// hyprglass takes presets and layers only while the config is read.
-	if(const string loaded{get_loaded()}; !loaded.empty() && loaded != get_stamp(look))
+	// hyprglass takes presets and layers only while the config is read. A line added before the file existed has loaded
+	// nothing yet, which looks like no line; one reload finds out.
+	const string loaded{get_loaded()};
+	if(loaded.empty() ? is_first : loaded != get_stamp(look))
 		static_cast<void>(Ipc::Hyprland::request("reload config-only", k_tag));
 }
 

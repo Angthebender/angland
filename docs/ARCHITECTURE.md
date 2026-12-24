@@ -65,8 +65,10 @@ on Hyprland 0.57.2). Code: `src/backend/effects/glass.*`.
    so nothing reloads twice.
 4. `mask_mode = "contour"` follows the alpha we draw, also the liquid drop. The island therefore never goes under 8 %
    tint (`Glass::k_min_alpha`): with nothing drawn, only the buttons turn to glass.
-5. The lens is `edge_height` and `edge_thickness_px`: a real refractive index with color split and rim reflection. Every
-   value is set, for both themes, or it would come from the user's own glass windows.
+5. The bend is hyprglass's exponential model with `refraction_spread = 0`: strongest at the rim, gone about where the
+   pill's two edges would meet. Its physical lens (`edge_height`) stops at a fixed width and shows a seam. Bend and blur
+   count real pixels, so both are multiplied by the smallest monitor scale. Every value is set, for both themes, or it
+   would come from the user's own glass windows.
 6. A solid tint turns the glass off, so black pays nothing.
 
 The plugin hooks compositor internals and must match the exact Hyprland version, so it stays **optional**: without it
