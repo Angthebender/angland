@@ -55,28 +55,22 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 | ~~Layer namespace is the same as the old Quickshell island~~ Now `angland` | `wayland.hpp` |
 
 ## Glass
-Start with a **spike** (phase 3) before building any UI:
-1. Record `hyprctl version`, and whether the config is `hyprland.lua` or `hyprland.conf`.
-2. Tier B: the existing blur region code. Known Hyprland bug (#16073, reported on 0.57.2): a blur region completely outside
-   the surface blurs the whole surface for a frame. Clear the region **before** hiding or moving off-screen.
-3. Tier A: on this machine the plugin is already installed (1.2.0) and configured in `~/.config/hypr/Plugins/hyprglass.lua`,
-   but no rule names the island. Ask before adding one, then test on the island's namespace only:
-   ```lua
-   if hl.plugin.hyprglass then
-       local hg = hl.plugin.hyprglass
-       hg.config({ layers = { enabled = true } })
-       hg.preset("island", { inherits = "clear", blur_strength = 1.8, refraction_strength = 0.45 })
-       hg.layer("angland", { preset = "island", mask_mode = "contour", mask_threshold = 0.1 })
-   end
-   ```
-   Check whether `hyprctl eval` can redefine the preset at runtime. If not, find what works and update this file.
-   Check `mask_mode` `contour` against `region`: we also send a blur region.
-4. Send slider changes over Hyprland's socket, at most 30 times a second while dragging, and only the final value to disk.
-5. Reapply after a `configreloaded` event; `effects/hyprland.cpp` already listens for it.
+Only the compositor has the pixels behind the island, so refraction comes from the `hyprglass` plugin (tested with 1.2.0
+on Hyprland 0.57.2). Code: `src/backend/effects/glass.*`.
+1. The island writes its look to `~/.config/angland/glass.lua` from `liquid` and `frost` in the config. The user's
+   `hyprland.lua` loads it with `pcall(dofile, os.getenv("HOME") .. "/.config/angland/glass.lua")`, added once by hand.
+2. hyprglass takes presets and layers only while the config is read; `hyprctl eval` accepts them and nothing changes. So a
+   new look is followed by `reload config-only` (about 5 ms). A drag in Settings sends one, when it ends.
+3. The file sets the Lua global `angland_glass`. Reading it back tells whether the line is there and which look is shown,
+   so nothing reloads twice.
+4. `mask_mode = "contour"` follows the alpha we draw, also the liquid drop. The island therefore never goes under 8 %
+   tint (`Glass::k_min_alpha`): with nothing drawn, only the buttons turn to glass.
+5. The lens is `edge_height` and `edge_thickness_px`: a real refractive index with color split and rim reflection. Every
+   value is set, for both themes, or it would come from the user's own glass windows.
+6. A solid tint turns the glass off, so black pays nothing.
 
-`hyprglass` runs inside the compositor, hooks private internals and must match the exact Hyprland version. An Arch update
-can break it, and a bad plugin can crash the session. It must stay **optional**, and losing it must fall back to tier B
-without a restart. Never capture the screen to fake refraction; that costs GPU time every frame.
+The plugin hooks compositor internals and must match the exact Hyprland version, so it stays **optional**: without it
+the island shows Hyprland's blur, and switches live both ways. Never capture the screen to fake refraction.
 
 In tier B, strength means `decoration:blur:size` and `passes`, which also change terminals and every other blurred
 window. Offer it only behind a labeled opt-in, and restore the old value when turned off.
