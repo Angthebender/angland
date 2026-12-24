@@ -1,10 +1,13 @@
 pragma Singleton
 import QtQuick
+import AnglandSettings
 
 // Design tokens of the settings window. Sizes sit on a 4 px grid.
 QtObject {
-    // Follows the desktop. Without a stated preference the palette tells which one the desktop uses.
-    readonly property bool isDark: Qt.styleHints.colorScheme === Qt.ColorScheme.Dark
+    readonly property bool isDark: ConfigStore.settings_appearance === "dark"
+        || (ConfigStore.settings_appearance !== "light" && isDesktopDark)
+    // Without a stated preference the palette tells which one the desktop uses.
+    readonly property bool isDesktopDark: Qt.styleHints.colorScheme === Qt.ColorScheme.Dark
         || (Qt.styleHints.colorScheme === Qt.ColorScheme.Unknown && systemPalette.window.hslLightness < 0.5)
     readonly property SystemPalette systemPalette: SystemPalette {}
 
@@ -15,9 +18,9 @@ QtObject {
     readonly property color warning: "#FF9F0A"
     readonly property color error: isDark ? "#FF453A" : "#D70015"
 
-    readonly property color window: isDark ? "#1C1C1E" : "#F3F3F5"
-    readonly property color sidebar: isDark ? "#252527" : "#E8E8EB"
-    readonly property color card: isDark ? "#29292B" : "#FFFFFF"
+    readonly property color window: isDark ? "#000000" : "#F3F3F5"
+    readonly property color sidebar: isDark ? "#111113" : "#E8E8EB"
+    readonly property color card: isDark ? "#1C1C1E" : "#FFFFFF"
     readonly property color outline: isDark ? "#14FFFFFF" : "#14000000"
     readonly property color separator: isDark ? "#17FFFFFF" : "#17000000"
     readonly property color text: isDark ? "#F5F5F7" : "#1D1D1F"
@@ -30,6 +33,8 @@ QtObject {
     readonly property color track: isDark ? "#33FFFFFF" : "#26000000"
     readonly property color field: isDark ? "#14FFFFFF" : "#FFFFFF"
     readonly property color fieldOutline: isDark ? "#29FFFFFF" : "#33000000"
+    readonly property color keycap: isDark ? "#3A3A3C" : "#FFFFFF"
+    readonly property color keycapEdge: isDark ? "#1FFFFFFF" : "#2E000000"
     // The raised part of a segmented control, and knobs.
     readonly property color raised: isDark ? "#6B6B70" : "#FFFFFF"
     readonly property color knob: "#FFFFFF"

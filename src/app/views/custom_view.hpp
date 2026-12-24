@@ -3,7 +3,7 @@
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// Collapsed page with CPU, memory and battery readings, workspaces and the focused window.
+// Collapsed page, called Glance in what people see, with CPU, memory and battery readings, workspaces and the focused window.
 namespace CustomView {
 
 /// @brief Builds the page inside `page`, a zero-width group whose x is the page center, and starts refreshing.

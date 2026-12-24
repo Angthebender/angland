@@ -6,6 +6,7 @@
 #include "backend/effects/glass.hpp"
 #include "config/config.hpp"
 #include "utils/color.hpp"
+#include "utils/struct.hpp"
 
 namespace Settings {
 
@@ -18,6 +19,7 @@ struct AppSettings {
 	float                   anchor_top_{}; // gap above the pill, logical pixels
 	bool                    is_blur_{false};
 	bool                    is_24h_{true};
+	StateType               resting_page_{StateType::Clock}; // Clock or Custom
 	std::vector<CustomItem> custom_items_{};    // left to right, no duplicates
 	uint16_t                custom_interval_{1}; // seconds between custom page refreshes
 	uint8_t                 custom_workspaces_{5}; // most workspaces the custom page shows

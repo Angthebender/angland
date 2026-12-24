@@ -5,7 +5,7 @@
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// Collapsed island: the clock, with lyrics (drag right) and the custom page (drag left).
+// Collapsed island: the clock, with lyrics (drag right) and the custom page, called Glance (drag left).
 namespace SwipeView {
 
 /// @brief Font handles used by the collapsed pages.

@@ -28,15 +28,36 @@ SettingsPage {
 
     title: "Appearance"
 
+    SettingsGroup {
+        SettingRow {
+            title: "This window"
+            description: "The pill has its own style below"
+
+            // Room for the ring around a picture.
+            Item {
+                width: thumbnails.width + 6
+                height: thumbnails.height + 14
+
+                WindowThumbnails {
+                    id: thumbnails
+                    x: 3
+                    y: 8
+                    current: ConfigStore.settings_appearance
+                    onPicked: value => ConfigStore.settings_appearance = value
+                }
+            }
+        }
+    }
+
     IslandPreview {}
 
     SettingsGroup {
         SettingRow {
-            title: "Style"
+            title: "Pill style"
             description: page.style?.about ?? "Custom"
 
             Segmented {
-                name: "Style"
+                name: "Pill style"
                 options: page.styles
                 current: page.style?.value
                 onPicked: value => {

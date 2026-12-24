@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <source_location>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "utils/color.hpp"
@@ -40,6 +42,24 @@ inline constexpr int16_t k_zone_auto{-1};
 inline constexpr int16_t k_anchor_top_min{0};
 inline constexpr int16_t k_anchor_top_max{40};
 
+/// @brief One entry of `shortcuts` as it stands in the file; Shortcuts::read_entries() checks it.
+struct Shortcut {
+	std::string keys{};   // "SUPER + SHIFT + T"
+	std::string action{}; // a command of `angland`, e.g. "timer"
+	bool        replace{}; // take the keys even if the Hyprland config uses them
+
+	bool operator==(const Shortcut&) const = default;
+};
+
+/// @brief Values of `resting_page`. An unknown value means the time.
+inline constexpr std::string_view k_resting_time{"time"};
+inline constexpr std::string_view k_resting_glance{"glance"};
+
+/// @brief Values of `settings_appearance`. An unknown value means automatic.
+inline constexpr std::string_view k_appearance_automatic{"automatic"};
+inline constexpr std::string_view k_appearance_light{"light"};
+inline constexpr std::string_view k_appearance_dark{"dark"};
+
 /// @brief Highest `liquid` and `frost`.
 inline constexpr uint8_t k_glass_max{100};
 
@@ -59,6 +79,15 @@ struct AnglandConfig {
 	uint8_t  liquid{50};
 	uint8_t  frost{50};
 	bool     twenty_four_h{false};
+	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
+	std::string resting_page{k_resting_time};
+	// Offer to connect a calendar on the calendar page. Goes off for good once the line was closed.
+	bool calendar_hint{true};
+	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
+	std::string settings_appearance{k_appearance_automatic};
+	// Keys that work everywhere under Hyprland; the island binds them while it runs. None until the user picks some:
+	// binding keys changes the user's session.
+	std::vector<Shortcut> shortcuts{};
 	// Custom page items, left to right.
 	std::vector<CustomItem> custom_items{CustomItem::Cpu, CustomItem::Ram, CustomItem::Battery};
 	// Seconds between custom page refreshes; every item refreshes on the same tick.
@@ -71,6 +100,17 @@ struct AnglandConfig {
 	bool operator==(const AnglandConfig&) const = default;
 };
 
+/// @brief Returns the shortcuts the settings suggest.
+[[nodiscard]] inline std::vector<Shortcut> get_suggested_shortcuts() {
+	return {
+		{.keys = "SUPER + SHIFT + T", .action = "timer"},
+		{.keys = "SUPER + SHIFT + M", .action = "music"},
+		{.keys = "SUPER + SHIFT + C", .action = "controls"},
+		{.keys = "SUPER + SHIFT + G", .action = "glance"},
+		{.keys = "SUPER + SHIFT + F", .action = "toggle"},
+	};
+}
+
 /// @brief Loads the config file, writing the default config first if it is missing.
 void init();
 
@@ -79,6 +119,9 @@ void init();
 
 /// @brief Handles a readable watch() fd; returns true if the settings changed. A broken file keeps the last good ones.
 bool reload();
+
+/// @brief Returns true once if a file of this name next to the config file changed; reload() is what notices it.
+[[nodiscard]] bool take_change(std::string_view name);
 
 /// @brief Returns the config loaded by init().
 [[nodiscard]] const AnglandConfig& get_config();

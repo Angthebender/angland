@@ -43,6 +43,7 @@ void init() {
 	settings.anchor_top_ = static_cast<float>(clamp(config.anchor_top, Config::k_anchor_top_min, Config::k_anchor_top_max));
 	settings.is_blur_ = config.blur;
 	settings.is_24h_  = config.twenty_four_h;
+	settings.resting_page_ = config.resting_page == Config::k_resting_glance ? StateType::Custom : StateType::Clock;
 
 	settings.custom_interval_ =
 		clamp(config.custom_interval, Config::k_custom_interval_min, Config::k_custom_interval_max);

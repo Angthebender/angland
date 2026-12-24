@@ -9,17 +9,17 @@
 #include <iterator>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
 
 #include <fcntl.h>
+#include <glaze/json/read.hpp>
+#include <glaze/json/write.hpp>
 #include <sys/inotify.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
-#include <glaze/json/read.hpp>
-#include <glaze/json/write.hpp>
 
 #include "utils/color_json.hpp"
 #include "utils/log.hpp"
@@ -35,6 +35,7 @@ constexpr glz::opts k_read_opts{.error_on_unknown_keys = false};
 Config::AnglandConfig config{};
 int                   watch_fd{-1};
 string                target_name{};
+vector<string>        changed_names{};
 
 void report(const char* what, const string& path, const string& error, source_location location) {
 	Log::logger(Log::LogLevel::Error,
@@ -148,7 +149,9 @@ int watch() {
 	watch_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
 	// The folder, not the file: editors and the settings app may replace the file instead of writing into it.
 	if(watch_fd != -1 &&
-		inotify_add_watch(watch_fd, get_path().parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO) == -1) {
+		inotify_add_watch(watch_fd,
+			get_path().parent_path().c_str(),
+			IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE) == -1) {
 		close(watch_fd);
 		watch_fd = -1;
 	}
@@ -156,7 +159,8 @@ int watch() {
 	error_code ec{};
 	if(const auto target{filesystem::canonical(get_path(), ec)}; watch_fd != -1 && !ec) {
 		target_name = target.filename().string();
-		static_cast<void>(inotify_add_watch(watch_fd, target.parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO));
+		static_cast<void>(
+			inotify_add_watch(watch_fd, target.parent_path().c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_MASK_ADD));
 	}
 	if(watch_fd == -1)
 		Log::logger(Log::LogLevel::Warning, "Config: cannot watch for changes: {}", strerror(errno));
@@ -170,8 +174,14 @@ bool reload() {
 	for(ssize_t n; (n = ::read(watch_fd, buffer.data(), buffer.size())) > 0;) {
 		for(ssize_t at{}; at < n;) {
 			const auto* const event{reinterpret_cast<const inotify_event*>(buffer.data() + at)};
-			is_ours |= event->len > 0 && (name == event->name || target_name == event->name);
-			at      += static_cast<ssize_t>(sizeof(inotify_event) + event->len);
+			if(event->len > 0) {
+				// A deleted config file keeps the last settings.
+				is_ours |= (event->mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) != 0 &&
+					(name == event->name || target_name == event->name);
+				if(changed_names.size() < 16 && !ranges::contains(changed_names, string_view{event->name}))
+					changed_names.emplace_back(event->name);
+			}
+			at += static_cast<ssize_t>(sizeof(inotify_event) + event->len);
 		}
 	}
 	if(!is_ours)
@@ -181,6 +191,12 @@ bool reload() {
 		return false;
 	config = std::move(next);
 	return true;
+}
+
+bool take_change(string_view name) {
+	const bool has_changed{ranges::contains(changed_names, name)};
+	changed_names.clear();
+	return has_changed;
 }
 
 const AnglandConfig& get_config() {

@@ -72,6 +72,7 @@ add_subdirectory(src/utils)
 add_subdirectory(src/config)
 add_subdirectory(src/backend)
 add_subdirectory(src/backend/wminfo)
+add_subdirectory(src/backend/shortcuts)
 add_subdirectory(src/gpu)
 add_subdirectory(src/graphics)
 add_subdirectory(src/scene)
@@ -79,6 +80,7 @@ add_subdirectory(src/backend/sysinfo)
 add_subdirectory(src/backend/wifi)
 add_subdirectory(src/backend/bluetooth)
 add_subdirectory(src/backend/privacy)
+add_subdirectory(src/backend/calendar)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -90,6 +92,7 @@ set(SRC
         src/app/control.cpp
         src/app/clock_math.cpp
         src/app/clock_tools.cpp
+        src/app/calendars.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/drop.cpp
@@ -102,6 +105,8 @@ set(SRC
         src/app/views/timer_ball.cpp
         src/app/views/digits.cpp
         src/app/views/calendar_view.cpp
+        src/app/views/day_list.cpp
+        src/app/views/mask.cpp
         src/app/views/lyrics_view.cpp
         src/app/views/widgets.cpp
         src/app/views/text_field.cpp
@@ -146,6 +151,7 @@ target_link_libraries(angland_app PUBLIC
         angland_config
         angland_platform
         angland_wminfo
+        angland_shortcuts
         angland_gpu_common
         angland_gfx
         angland_scene
@@ -153,6 +159,7 @@ target_link_libraries(angland_app PUBLIC
         angland_wifi
         angland_bluetooth
         angland_privacy
+        angland_calendar
 )
 
 target_compile_options(angland_app PRIVATE
@@ -183,6 +190,20 @@ add_test(NAME clock_math COMMAND clock_math_test)
 add_executable(liquid_test tests/liquid_test.cpp src/app/drop_motion.cpp)
 target_include_directories(liquid_test PRIVATE src/)
 add_test(NAME liquid COMMAND liquid_test)
+add_executable(shortcuts_test tests/shortcuts_test.cpp)
+target_link_libraries(shortcuts_test PRIVATE angland_shortcuts)
+target_compile_options(shortcuts_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME shortcuts COMMAND shortcuts_test)
+foreach(name calendar_ics calendar_feed)
+    add_executable(${name}_test tests/${name}_test.cpp)
+    target_link_libraries(${name}_test PRIVATE angland_calendar)
+    target_compile_options(${name}_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME ${name} COMMAND ${name}_test)
+endforeach()
+add_executable(worker_test tests/worker_test.cpp)
+target_link_libraries(worker_test PRIVATE angland_utils)
+target_compile_options(worker_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME worker COMMAND worker_test)
 add_executable(glass_test tests/glass_test.cpp)
 target_link_libraries(glass_test PRIVATE angland_platform)
 target_compile_options(glass_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

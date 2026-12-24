@@ -13,6 +13,9 @@ Everything that was missed, broken, skipped or assumed. Add an entry the moment 
 
 ## Template
 ```text
+### M-113 · P1 · untested · keybinds from Settings were never tried with real key presses
+Found: 2026-12-23, lead. The test needs the director's yes. Until then there are none by default; the Keybinds page suggests five.
+
 ### M-110 · P1 · untested · Liquid Glass on the real desktop
 Found: 2026-12-23, lead. Seen only in the nested session: 4K at scale 2 and 1080p, captures, CPU equal to the black pill.
 Not measured: GPU time on the real 240 Hz screens, and with a video moving behind the island. The user has to add one line.
@@ -46,6 +49,60 @@ Evidence:
 ```
 
 ## Open
+
+### M-107 · P3 · bug · one warning for every try during an outage
+Found: 2026-12-23, calendar branch, after seven hours without the test server: 36 equal lines
+Where: `src/app/calendars.cpp`, `finish()`
+Changed: only a new kind of failure is logged. Three more tries in a row added no line. Waiting for the test-engineer.
+
+### M-106 · P2 · perf · opening the calendar often takes a resting island over 40 MB
+Found: 2026-12-23, calendar branch, 200 times open and closed in the test rig (GLES, NVIDIA)
+Where: `/dev/nvidiactl` mappings, 4 MB after the start and 16 MB from about the 100th opening on, then flat
+What happens: PSS at rest goes from 30.4 to 42.5 MB without a calendar and from 32.1 to 45.1 MB with three, so it is not the
+events. A shorter run of the build without this branch (16 openings) grew as much as this one without calendars. Private
+anonymous memory grew by 1.0 and 1.2 MB in 200 cycles; the budget says less than 1 MB. Not looked into any further; Intel
+and AMD are UNVERIFIED.
+
+### M-105 · P2 · untested · no real calendar was ever loaded
+Found: 2026-12-23, calendar branch
+Where: `src/backend/calendar/`, `settings/qml/CalendarsPage.qml`
+What is open: everything was tested with invented calendars from a local https server. UNVERIFIED: a real Google, iCloud and
+Outlook link; the wording of their settings pages, written from memory; whether they send an ETag (without one, each refresh
+downloads the whole file again); how long they take to show a new event in the file.
+
+### M-104 · P2 · bug · a helper called `read_json` was never called
+Found: 2026-12-23, calendar branch, `calendar_feed_test`
+Where: `src/backend/calendar/accounts.cpp`
+Cause: with a `glz::` type as argument the compiler also finds `glz::read_json`, which fits better and returns the error, so
+true meant failure and every calendars.json was "broken". Our own code must not reuse glaze's function names.
+Changed: it is called `read_value`; the test covers it.
+
+### M-103 · P3 · gap · the HTTP user agent changed for lyrics and covers too
+Found: 2026-12-23, calendar branch, making `Http` serve calendars
+Where: `src/lyricsmpris/detail/http.cpp`
+What happened: the shared client now calls itself "Angland/1.0" instead of "Angland-lyricsmpris/3.0". No lyrics server was
+asked with the new name, so whether one of them treats it differently is UNVERIFIED.
+
+### M-102 · P3 · gap · repeat rules that are not understood show only their first date
+Found: 2026-12-23, calendar branch, writing the parser
+Where: `src/backend/calendar/recurrence.cpp`, `ics.cpp`
+What happens: HOURLY and finer, BYWEEKNO, BYYEARDAY, BYHOUR, BYMINUTE and BYSECOND are not expanded, and an override with
+`RANGE=THISANDFUTURE` changes only its own date. Google, iCloud and Outlook do not write any of these from their own editors
+as far as known (assumption, not checked against real exports).
+
+### M-101 · P2 · bug · a group without a height forgets where it is
+Found: 2026-12-23, calendar branch, the day's events were drawn over the month's title
+Where: `src/scene/`, `create_group()` with a `Frame` that leaves out `height_`
+Cause: the default size is the largest float; `place()` adds half of it to the position and takes it away again, which
+rounds the position to 0. Nothing warns about it.
+Changed: the calendar gives a height of 0. The trap itself is still there for the next view.
+
+### M-100 · P2 · bug · a deleted file in the config folder went unnoticed
+Found: 2026-12-23, calendar branch, removing calendars.json in the test rig
+Where: `src/config/config.cpp`, `init()`
+Cause: the second `inotify_add_watch` is on the same folder unless config.json is a link, and replaces the first mask.
+Changed: `IN_MASK_ADD`. The month emptied and the status file was gone within 0.8 s of the removal. Waiting for the
+test-engineer.
 
 ### M-094 · P3 · gap · the running clock inside the pill has no caller any more
 Found: 2026-12-23, ui-engineer (liquid). `StatusItems::set_clock`, its ring, digits and stopwatch glyph are never used since the
@@ -123,6 +180,55 @@ Fixed on `timer`: the row starts at the left; 9 px behind a badge, 14 px behind 
 Found: 2026-12-23, ui-engineer (timer): Silent had no state in the base of this branch (M-004).
 Fixed after merging `modes.hpp`: the chime asks `Modes::is_silent()` when it starts. Waiting for the test-engineer.
 Open: turning Silent on while it already rings does not stop the sound; Stop does.
+### M-080 · P1 · untested · nothing of branch `shortcuts` has run in a compositor
+Found: 2026-12-23, systems-engineer. Starting the test rig was not permitted, and Hyprland has no headless mode of its own.
+What is UNVERIFIED: that Hyprland accepts the exact requests and the keys fire; binds after `configreloaded`; the shortcut inhibitor
+while recording; `angland glance`; the resting page at start and live; dragging to Glance (left, by reading `swipe_view.cpp`);
+idle CPU. Checked instead: a fake Hyprland socket (`tests/shortcuts_test.cpp`), the settings window drawn offscreen.
+To close: run `build/shots/live_check.sh` in a rig named `shortcuts`; it does all of these in one go.
+
+### M-081 · P2 · untested · keybinds with a hyprland.conf
+Found: 2026-12-23, systems-engineer
+What happens: without a Lua config the island sends `keyword bindd` and `keyword unbind`. Only the fake socket has seen them. There a
+bind of ours that shares its keys with a later foreign one cannot be removed alone, so it stays until the next reload.
+
+### M-082 · P3 · gap · binds made with a key code are not seen as a conflict
+Found: 2026-12-23, systems-engineer, writing the conflict check
+What happens: a bind on `code:28` has no key name in `j/binds`, so ours on the same key is added and both fire.
+
+### M-083 · P3 · gap · keybinds stay away if Hyprland does not answer after a reload
+Found: 2026-12-23, systems-engineer
+What happens: no answer within 150 ms changes nothing and is not tried again before the next reload, config change or start.
+
+### M-084 · P2 · design · keybind requests run on the frame loop
+Found: 2026-12-23, systems-engineer. CLAUDE.md forbids blocking calls there; the lead allowed small ones with a timeout.
+Measured with the fake socket: 0.3 ms for five binds next to 150 others; 150-160 ms once if the compositor hangs. The real
+Hyprland is not measured. It runs only at start, on exit, after a reload and when the keybinds change.
+
+### M-085 · P3 · untested · settings screenshots without blur and masks
+Found: 2026-12-23, ui-engineer
+What happens: the offscreen shots use Qt's software renderer. The wallpaper preview and the shelf icons of Glance are missing in them,
+so those were not seen in dark and light. The rest of every page was.
+
+### M-086 · P3 · bug · reloads were ignored when Hyprland refused the blur rule
+Found: 2026-12-23, systems-engineer, reading `compositor_effects.cpp`: `start()` closed the event socket when `apply()` failed.
+Then a changed window gap was missed, and keybinds would have been lost on a reload. Also `connect_unix()` set its timeouts only after
+connecting, where a full backlog can block. Both changed in 9c67d9c, not seen failing. Waiting for the test-engineer.
+
+### M-087 · P3 · design · "Pill shows" can differ from the pill
+Found: 2026-12-23, ui-engineer
+What happens: the setting says what the pill shows at start and when it is changed. Dragging the pill or `angland glance` does not write it
+back, so the page can say Time while the pill shows Glance.
+
+### M-088 · P2 · gap · a test command could have reached the real session
+Found: 2026-12-23, systems-engineer. It started the rig, sourced `env.sh` and sent binds without checking that the first two had worked.
+It was blocked before anything ran. `live_check.sh` checks before every `hyprctl` that the process behind the signature runs the rig's
+config file, and refused the real session with a forged `env.sh`.
+
+### M-089 · P3 · gap · the README's own bind lines collide with the default keybinds
+Found: 2026-12-23, systems-engineer
+What happens: README tells people to bind SUPER+SHIFT+M, C and F by hand. Whoever did sees "Your Hyprland config uses these keys" for
+three defaults (their own binds keep working). README belongs to the lead: say that the lines can go.
 
 ### M-037 · P1 · perf · playing with the player open is over 2 % on two monitors
 Found: 2026-12-23, ui-engineer, `scripts/perf.sh music 15` in the rig, GLES, 240 + 120 Hz
@@ -458,3 +564,4 @@ Closed 2026-12-23 by the performance judge: it re-measured idle, Control Center,
 - Set XDG_CACHE_HOME in private test sessions, or the driver recompiles shaders and memory reads 50 MB high.
 - Check the state on screen before trusting a measurement. Three samples in phase 0 measured the wrong state.
 - Measure growth over the full window the budget names. Short windows hide steps.
+- Chain a test command to the check that it talks to the test session, never to the hope that the step before it worked.

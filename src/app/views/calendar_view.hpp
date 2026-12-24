@@ -22,6 +22,9 @@ struct Fonts {
 /// @brief Builds the page; `on_back` runs for the back button.
 void start(Object::Context& ctx, Object::Handle page, const Fonts& fonts, void (*on_back)());
 
+/// @brief Shows what the calendars have to say now; does nothing while the page is closed.
+void refresh();
+
 /// @brief Destroys the page.
 void stop();
 

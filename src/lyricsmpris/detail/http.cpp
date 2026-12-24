@@ -1,7 +1,11 @@
 #include "http.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <format>
 #include <limits>
+#include <string>
+#include <string_view>
 #include <utility>
 
 using namespace std;
@@ -20,6 +24,14 @@ struct CurlRuntime {
 
 const CurlRuntime k_runtime{};
 
+string get_header(CURL* easy, const char* name) {
+	curl_header* header{};
+	if(curl_easy_header(easy, name, 0, CURLH_HEADER, -1, &header) != CURLHE_OK)
+		return {};
+	const string_view value{header->value};
+	return value.size() <= 512 ? string{value} : string{};
+}
+
 Error multi_error(CURLMcode code) {
 	return {ErrorCode::Network, static_cast<int>(code), curl_multi_strerror(code)};
 }
@@ -31,6 +43,8 @@ struct Http::Transfer {
 	string      body_{};
 	CURL*       easy_{curl_easy_init()};
 	size_t      max_bytes_{};
+	curl_slist* headers_{};
+	bool        is_too_large_{};
 
 	explicit Transfer(HttpRequest job, size_t limit) :
 		request_(std::move(job)),
@@ -39,6 +53,17 @@ struct Http::Transfer {
 	~Transfer() {
 		if(easy_)
 			curl_easy_cleanup(easy_);
+		curl_slist_free_all(headers_);
+	}
+
+	/// @brief Adds a request header; one without a value is left out.
+	bool add_header(string_view name, const string& value) {
+		if(value.empty())
+			return true;
+		curl_slist* const next{curl_slist_append(headers_, format("{}: {}", name, value).c_str())};
+		if(next)
+			headers_ = next;
+		return next != nullptr;
 	}
 };
 
@@ -122,8 +147,10 @@ size_t Http::write_callback(char* data, size_t size, size_t count, void* user) {
 	if(size && count > numeric_limits<size_t>::max() / size)
 		return 0;
 	const auto bytes{size * count};
-	if(bytes > transfer.max_bytes_ - transfer.body_.size())
+	if(bytes > transfer.max_bytes_ - transfer.body_.size()) {
+		transfer.is_too_large_ = true;
 		return 0;
+	}
 	try {
 		transfer.body_.append(data, bytes);
 	} catch(...) {
@@ -146,7 +173,7 @@ void Http::pump() {
 		auto transfer{make_unique<Transfer>(std::move(queue_.front()), max_bytes_)};
 		queue_.pop_front();
 		if(!transfer->easy_) {
-			failures_.push_back({transfer->request_.id_, {}, CURLE_OUT_OF_MEMORY, 0});
+			failures_.push_back({.id_ = transfer->request_.id_, .error_ = CURLE_OUT_OF_MEMORY});
 			continue;
 		}
 		CURLcode   configuration{CURLE_OK};
@@ -156,7 +183,7 @@ void Http::pump() {
 				configuration = code;
 		};
 		set(CURLOPT_URL, transfer->request_.url_.c_str());
-		set(CURLOPT_USERAGENT, "Angland-lyricsmpris/3.0");
+		set(CURLOPT_USERAGENT, "Angland/1.0");
 		set(CURLOPT_WRITEFUNCTION, &Http::write_callback);
 		set(CURLOPT_WRITEDATA, transfer.get());
 		set(CURLOPT_PRIVATE, transfer.get());
@@ -165,19 +192,30 @@ void Http::pump() {
 		set(CURLOPT_NOSIGNAL, 1L);
 		set(CURLOPT_FOLLOWLOCATION, 1L);
 		set(CURLOPT_MAXREDIRS, 3L);
-		set(CURLOPT_PROTOCOLS_STR, "http,https");
-		set(CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+		const char* const protocols{transfer->request_.is_https_only_ ? "https" : "http,https"};
+		set(CURLOPT_PROTOCOLS_STR, protocols);
+		set(CURLOPT_REDIR_PROTOCOLS_STR, protocols);
 		set(CURLOPT_ACCEPT_ENCODING, "");
 		if(!transfer->request_.referer_.empty())
 			set(CURLOPT_REFERER, transfer->request_.referer_.c_str());
+		if(!transfer->add_header("If-None-Match", transfer->request_.etag_) ||
+			!transfer->add_header("If-Modified-Since", transfer->request_.last_modified_))
+			configuration = CURLE_OUT_OF_MEMORY;
+		if(transfer->headers_)
+			set(CURLOPT_HTTPHEADER, transfer->headers_);
+#ifndef NDEBUG
+		// Test hook: a certificate authority made for a test server.
+		if(const char* const authority{getenv("ANGLAND_TEST_CA")})
+			set(CURLOPT_CAINFO, authority);
+#endif
 		// The cookie engine is deliberately never enabled, including NetEase.
 		if(configuration != CURLE_OK) {
-			failures_.push_back({transfer->request_.id_, {}, configuration, 0});
+			failures_.push_back({.id_ = transfer->request_.id_, .error_ = configuration});
 			continue;
 		}
 		const auto code{curl_multi_add_handle(multi_, transfer->easy_)};
 		if(code != CURLM_OK) {
-			failures_.push_back({transfer->request_.id_, {}, CURLE_FAILED_INIT, 0});
+			failures_.push_back({.id_ = transfer->request_.id_, .error_ = CURLE_FAILED_INIT});
 			continue;
 		}
 		active_.push_back(std::move(transfer));
@@ -224,7 +262,15 @@ expected<vector<HttpResponse>, Error> Http::process(span<const pollfd> ready, Cl
 			continue;
 		long status{};
 		curl_easy_getinfo(message->easy_handle, CURLINFO_RESPONSE_CODE, &status);
-		responses.push_back({(*at)->request_.id_, std::move((*at)->body_), message->data.result, status});
+		responses.push_back({
+			.id_            = (*at)->request_.id_,
+			.body_          = std::move((*at)->body_),
+			.error_         = message->data.result,
+			.status_        = status,
+			.etag_          = get_header(message->easy_handle, "ETag"),
+			.last_modified_ = get_header(message->easy_handle, "Last-Modified"),
+			.is_too_large_  = (*at)->is_too_large_,
+		});
 		curl_multi_remove_handle(multi_, message->easy_handle);
 		active_.erase(at);
 	}

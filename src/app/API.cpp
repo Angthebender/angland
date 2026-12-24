@@ -6,18 +6,21 @@
 #include <string_view>
 #include <utility>
 
+#include "app/calendars.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
 #include "app/island.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/calendar_view.hpp"
 #include "app/views/clock_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_view.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
+#include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
@@ -156,6 +159,8 @@ void init() {
 
 	CompositorEffects::start(Settings::get_tint()[3]);
 	Glass::apply(Settings::get_glass());
+	Shortcuts::start(config.shortcuts);
+	Calendars::init(CalendarView::refresh);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -264,6 +269,9 @@ void apply_config() {
 	Wayland::set_all_monitors(config.all_monitors);
 	CompositorEffects::set_tint(Settings::get_tint()[3]);
 	Glass::apply(Settings::get_glass());
+	Shortcuts::apply(config.shortcuts);
+	if(old.resting_page_ != now.resting_page_)
+		StateManager::set_resting_state(now.resting_page_);
 	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
 		old.custom_interval_ != now.custom_interval_ || old.custom_workspaces_ != now.custom_workspaces_ ||
 		old.custom_gap_ != now.custom_gap_);
@@ -271,6 +279,8 @@ void apply_config() {
 
 void shutdown() {
 	Control::shutdown();
+	Shortcuts::stop();
+	Calendars::shutdown();
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();

@@ -16,6 +16,9 @@ int main(int argc, char *argv[]) {
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("AnglandSettings", "Main");
+	// `angland-settings calendars` opens that page.
+	if(const QStringList arguments{QGuiApplication::arguments()}; arguments.size() > 1)
+		engine.setInitialProperties({{"startPage", arguments.at(1)}});
+	engine.loadFromModule("AnglandSettings", "Main");
     return app.exec();
 }

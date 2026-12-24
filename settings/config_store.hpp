@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include <QFileSystemWatcher>
 #include <QList>
 #include <QObject>
@@ -45,6 +47,10 @@ class ConfigStore : public QObject {
 	Q_PROPERTY(int custom_gap READ get_custom_gap WRITE set_custom_gap NOTIFY changed)
 	Q_PROPERTY(int custom_gap_min READ get_custom_gap_min CONSTANT)
 	Q_PROPERTY(int custom_gap_max READ get_custom_gap_max CONSTANT)
+	// True when the pill rests on Glance, false for the time.
+	Q_PROPERTY(bool rests_on_glance READ get_rests_on_glance WRITE set_rests_on_glance NOTIFY changed)
+	// "automatic", "light" or "dark": the look of this window.
+	Q_PROPERTY(QString settings_appearance READ get_settings_appearance WRITE set_settings_appearance NOTIFY changed)
 	Q_PROPERTY(QString resource_dir READ get_resource_dir CONSTANT)
 	// Path of the config file, with ~ for the home folder.
 	Q_PROPERTY(QString short_path READ get_short_path CONSTANT)
@@ -104,6 +110,8 @@ public:
 	int        get_custom_gap() const { return config_.custom_gap; }
 	int        get_custom_gap_min() const { return Config::k_custom_gap_min; }
 	int        get_custom_gap_max() const { return Config::k_custom_gap_max; }
+	bool       get_rests_on_glance() const { return config_.resting_page == Config::k_resting_glance; }
+	QString    get_settings_appearance() const;
 	QString    get_resource_dir() const { return QStringLiteral(ANGLAND_RESOURCE_DIR); }
 	QString    get_short_path() const;
 	QString    get_version() const { return QStringLiteral(ANGLAND_VERSION); }
@@ -125,6 +133,12 @@ public:
 	void set_custom_interval(int value);
 	void set_custom_workspaces(int value);
 	void set_custom_gap(int value);
+	void set_rests_on_glance(bool value);
+	void set_settings_appearance(const QString& value);
+
+	/// @brief The keybinds as they stand in the file; ShortcutStore makes sense of them.
+	const std::vector<Config::Shortcut>& get_shortcuts() const { return config_.shortcuts; }
+	void                                 set_shortcuts(std::vector<Config::Shortcut> value);
 
 	/// @brief Sets the parts of a style together, as one change.
 	Q_INVOKABLE void set_look(const QString& tint, int transparency, bool blur, int liquid, int frost);

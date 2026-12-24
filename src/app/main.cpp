@@ -16,7 +16,7 @@ using namespace std;
 int main(int argc, char** argv) {
 	const string_view command{argc > 1 ? argv[1] : ""};
 	if(command == "settings") {
-		Control::open_settings();
+		Control::open_settings(argc > 2 ? argv[2] : "");
 		return 0;
 	}
 	if(command.empty() || command == "start") {

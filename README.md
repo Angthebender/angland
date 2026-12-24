@@ -31,7 +31,7 @@ I also wanted to find out what Claude can do. This is what it got me.
   red when it gets loud.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
-- **Calendar.** Click the date in Control Center.
+- **Calendar.** Click the date in Control Center. Connect Google, iCloud or Outlook in Settings > Calendars to see your events.
 - **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
@@ -42,7 +42,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Every monitor.** Each one draws at its own refresh rate and scale.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** your own calendar (Google, iCloud, Outlook), keybinds from Settings, notifications.
+**On the way:** keybinds from Settings that work everywhere, notifications.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
@@ -92,7 +92,7 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
-| Drag it left or right | Switch between the clock, lyrics and your own page |
+| Drag it left or right | Switch between the clock, lyrics and Glance, your own page |
 | Drag it up | Hide it |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
 

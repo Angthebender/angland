@@ -115,6 +115,29 @@ Reject lines over 4 KiB and unknown commands. Never return passwords or notifica
 `~/.config/<app>/config.json`, one struct, written atomically (temp file, fsync, rename), watched with inotify, versioned
 with migrations. Unknown keys are preserved.
 
+## Calendars
+Read-only, by private iCal links. No account, no login. `src/backend/calendar` parses and loads and knows no window; it is
+shared by the island (`src/app/calendars.cpp`) and the settings app.
+- **Links are secrets.** They are only in `~/.config/angland/calendars.json` (0600, replaced in one step, never through a
+  symbolic link), never in config.json, a log, a message or the control socket. The settings page does not show one again.
+- https only, also after a redirect; certificates are checked; 10 MB, 30 s and 3 redirects at most. Debug builds have two hooks
+  for tests, `ANGLAND_TEST_HTTP` and `ANGLAND_TEST_CA`; release builds do not contain them.
+- **When it loads:** 3 s after the start, when the page opens and the events are older than 10 minutes, when the file changes, and
+  every 30 minutes by one timer that exists only while a calendar is on (sooner after being offline: 1, 2, 4... minutes).
+  Unchanged calendars answer with 304. curl runs in `MainLoop` and is closed between loads.
+- Parsing and working out a month (repeats, zones) happen on a worker thread that ends when there is nothing left to do. Limits:
+  20,000 events per calendar, 10,000 dates per month. Events are only in memory.
+- `$XDG_RUNTIME_DIR/angland-<display>-calendars.json` tells the settings app how each calendar is doing: id, result and time.
+
+## Keybinds
+`shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in
+the running Hyprland over its request socket (`src/backend/shortcuts`) and removes them on exit. No file of Hyprland is touched.
+- `j/binds` is read before every change. Keys someone else has bound are left alone unless that entry says `replace`.
+- `hl.unbind(keys)` removes every bind on the keys, in all submaps. It is only used when nobody else is on them, or for `replace`.
+- Our binds carry the description `Angland Settings: <action>`; that is how leftovers of a crash are found.
+- A config reload drops them; `configreloaded` makes them again. The settings window reads `j/binds` itself to show what works.
+- Text from the config reaches Lua only as a checked XKB key name and one of our own command names.
+
 ## Budgets
 Release build, one 1080p-1440p monitor at 60 Hz. **Phase 0 measures the untouched base first.** If the base already misses a
 number, record it and ask the user before changing the target.

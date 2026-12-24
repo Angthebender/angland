@@ -275,3 +275,21 @@ void ConfigStore::set_custom_workspaces(int value) {
 void ConfigStore::set_custom_gap(int value) {
 	update(config_.custom_gap, std::clamp(value, int{Config::k_custom_gap_min}, int{Config::k_custom_gap_max}));
 }
+
+void ConfigStore::set_rests_on_glance(bool value) {
+	update(config_.resting_page, value ? Config::k_resting_glance : Config::k_resting_time);
+}
+
+QString ConfigStore::get_settings_appearance() const {
+	const auto& value{config_.settings_appearance};
+	const bool  is_known{value == Config::k_appearance_light || value == Config::k_appearance_dark};
+	return QString::fromStdString(is_known ? value : std::string{Config::k_appearance_automatic});
+}
+
+void ConfigStore::set_settings_appearance(const QString& value) {
+	update(config_.settings_appearance, value.toStdString());
+}
+
+void ConfigStore::set_shortcuts(std::vector<Config::Shortcut> value) {
+	update(config_.shortcuts, std::move(value));
+}

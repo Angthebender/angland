@@ -31,7 +31,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Two activities at once | part | no | yes | Attached pill plus detached bubble | 6 |
 | Timer | yes | no | no | Build | 6 |
 | Mic, camera, screen-share dot | recording dot | no | ? | Build from PipeWire | 6 |
-| Calendar glance | yes, with notes | no | yes | Local month view and notes | 7 |
+| Calendar glance | yes, with notes | no | yes | Month view with the events of Google, iCloud, Outlook and other iCal links; read-only | 7 |
 | Weather | yes | no | no | Build, opt-in | 7 |
 | Clipboard history | yes | no | no | Via `cliphist`, opt-in | 7 |
 | File shelf | yes | no | no | Build | 7 |
