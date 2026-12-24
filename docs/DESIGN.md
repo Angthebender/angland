@@ -55,7 +55,11 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Weather:** picture 48 px and temperature 44 px on the left, condition and high and low on the right; two capsules for feels
   like and rain; six hours below. The header says how old it is. Control Center has its picture beside the date.
 - **Weather in Glance:** picture and temperature, off by default. While music plays, the music page takes its place and leaves
-  8 s after the music; a swipe back to Glance wins until the music stops.
+  8 s after the music; a swipe back to Glance wins until the music stops. With the music in Glance itself, Glance stays.
+- **Glance** reads like the Mac's menu bar: "Thu Dec 24  9:41 am", then icon and value, white, one weight. If the row
+  does not fit, the date goes first. CPU and memory have room for two digits, so the pill keeps its width. Volume keeps
+  all its waves and dims the silent ones, so the number never moves; muted is a cross and dimmed. Music is the cover
+  (26, radius 9) and the bars, no title, and is gone while there is no player.
 - **Calendar:** 40 px rows, weekends in secondary white, today in a red circle. Months lie under each other, so the buttons
   point up and down and scrolling moves the same way. The title goes back to today. The locale decides the first weekday.
 - **Events:** up to three 4 px dots under a day, one per calendar in its color, white on today's circle. The chosen day has a
@@ -101,8 +105,8 @@ exception to "never use color alone". A running timer or stopwatch is not a sign
 
 - Inter, falling back to the system sans. Medium weight or heavier **[HIG]**. Tabular digits for anything that counts.
 - One line per label with an ellipsis. Track titles may scroll once when the player opens, then stop.
-- Icons: one set, rounded, 1.75 px stroke at 20 px. Icons beside numbers are drawn on their 22 px grid with a 1.5 px outline that
-  starts on a whole pixel, so they stay sharp at scale 1. The SVGs are in `src/` beside the PNGs (`rsvg-convert -w 88 -h 88`). Text on material is white at 100 / 64 / 40 % for primary / secondary / disabled.
+- Icons: one set, rounded, 1.75 px stroke at 20 px. Icons beside numbers are drawn on their 22 px grid. The chips (CPU,
+  memory) have a 1 px body and pins on whole pixels around a solid core, so they stay sharp at scale 1; the rest has 1.5 px strokes. The SVGs are in `src/` beside the PNGs (`rsvg-convert -w 88 -h 88`). Text on material is white at 100 / 64 / 40 % for primary / secondary / disabled.
 
 ## 5. Color
 | Token | Value | Use |

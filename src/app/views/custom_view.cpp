@@ -15,6 +15,7 @@
 #include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
+#include "app/views/music_parts.hpp"
 #include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
 #include "app/weather.hpp"
@@ -25,6 +26,7 @@
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
 #include "graphics/text.hpp"
+#include "music/media.hpp"
 
 using namespace std;
 using namespace std::chrono;
@@ -37,6 +39,20 @@ constexpr float k_battery_icon{28.f}; // the battery is wide and flat, so it nee
 constexpr float k_icon_gap{5.f};
 constexpr float k_padding{19.f};
 constexpr float k_width_step{8.f};
+
+// The cover and the bars, as large as on the music page.
+constexpr float k_cover{MusicParts::k_pill_art};
+constexpr float k_cover_gap{8.f};
+constexpr float k_music_width{k_cover + k_cover_gap + Widgets::bars_width(Widgets::k_bars_compact)};
+
+// All waves are always there and the silent ones dimmed, so the number beside them stays where it is.
+constexpr array<string_view, 4> k_volume_waves{
+	"custom-icons/volume-0.png",
+	"custom-icons/volume-1.png",
+	"custom-icons/volume-2.png",
+	"custom-icons/volume-3.png",
+};
+constexpr string_view k_volume_muted{"custom-icons/volume-mute.png"};
 
 constexpr uint8_t k_busy_warning{80};
 constexpr uint8_t k_busy_error{95};
@@ -86,6 +102,8 @@ struct Item {
 	string_view sprite_{};
 	float       size_{k_icon};
 	Handle      group_{}, icon_{}, value_{};
+	Handle      cell_{}; // around the value of a reading that changes all the time
+	float       cell_width_{};
 	Level       level_{};
 };
 
@@ -110,6 +128,20 @@ struct WindowItem {
 	bool   is_shown_{};
 };
 
+struct ClockItem {
+	Handle text_{};
+	string shown_{};
+	float  date_width_{}; // what leaving the date out saves
+	bool   is_short_{};   // only the time, because the row is too long for the island
+};
+
+struct Music {
+	Handle            root_{};
+	MusicParts::Cover cover_{};
+	Widgets::Bars     bars_{};
+	bool              is_listening_{};
+};
+
 struct CachedApp {
 	string app_id_{};
 	string name_{};
@@ -118,9 +150,11 @@ struct CachedApp {
 Object::Context*  context{};
 FontHandle        font{};
 Handle            row{};
-Item              cpu{}, memory{}, battery{}, weather{};
+Item              cpu{}, memory{}, battery{}, weather{}, volume{};
 string            weather_sprite{}; // what weather.sprite_ points to
 Workspaces        workspaces{};
+ClockItem         clock_item{};
+Music             music{};
 WindowItem        window{};
 vector<CachedApp> app_cache{}; // the most recently looked up apps, oldest first
 
@@ -200,6 +234,27 @@ Item make_item(string_view sprite, float size = k_icon) {
 	context->set_size_mode(item.icon_, Object::Axis::Vertical, Object::SizeMode::Fixed);
 	item.value_ = Widgets::make_text(*context, item.group_, font, Color::k_white);
 	load_icon(item);
+	return item;
+}
+
+// Room for any two digits: a reading that goes from 9 to 10 % would otherwise resize the island every second.
+float busy_cell_width() {
+	float digit{};
+	for(const char c : string_view{"0123456789"})
+		digit = max(digit, Text::draw({&c, 1}, font).advance_x_);
+	return ceil(digit * 2.f + Text::draw("%", font).advance_x_);
+}
+
+Item make_busy_item(string_view sprite) {
+	Item item{make_item(sprite)};
+	item.cell_width_ = busy_cell_width();
+	item.cell_       = context->create_group(
+		item.group_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = item.cell_width_, .height_ = Widgets::k_page_height});
+	Object::LayoutData layout{Widgets::row(0.f)};
+	layout.justify_ = Object::Justify::Start;
+	context->set_layout(item.cell_, layout);
+	context->detach(item.value_);
+	context->attach(item.value_, item.cell_);
 	return item;
 }
 
@@ -288,6 +343,10 @@ void show(Item& item, string_view text, Level level) {
 	if(!item.group_)
 		return;
 	context->text(item.value_).set_text(text.empty() ? "--" : text);
+	if(item.cell_)
+		context->set_size(item.cell_,
+			max(item.cell_width_, context->text(item.value_).get_texture_width()),
+			Widgets::k_page_height);
 	if(item.level_ == level)
 		return;
 	item.level_ = level;
@@ -331,12 +390,83 @@ void show_weather() {
 	show(weather, format("{} · {}", temperature, since), Level::Faded);
 }
 
+size_t wave_count(float level) {
+	constexpr size_t k_most{k_volume_waves.size() - 1};
+	return min(static_cast<size_t>(ceil(max(level, 0.f) * static_cast<float>(k_most))), k_most);
+}
+
+void show_volume() {
+	if(!volume.group_)
+		return;
+	const auto v{SysInfo::get_volume()};
+	context->set_visible(volume.group_, v.has_value());
+	if(!v)
+		return;
+	const string_view sprite{v->is_muted_ ? k_volume_muted : k_volume_waves[wave_count(v->level_)]};
+	if(volume.sprite_ != sprite) {
+		volume.sprite_ = sprite;
+		load_icon(volume);
+	}
+	show(volume, format("{}%", lround(v->level_ * 100.f)), v->is_muted_ ? Level::Faded : Level::Normal);
+}
+
+// "Thu Dec 24  9:41 am", in the order of the Mac's menu bar.
+void show_clock() {
+	if(!clock_item.text_)
+		return;
+	const auto   now{floor<seconds>(current_zone()->to_local(system_clock::now()))};
+	const auto   today{floor<days>(now)};
+	const string date{format("{:%a %b} {}  ", today, static_cast<unsigned>(year_month_day{today}.day()))};
+	string       text{(clock_item.is_short_ ? string{} : date) + Widgets::format_time(now)};
+	if(text == clock_item.shown_)
+		return;
+	clock_item.date_width_ = Text::draw(date, font).advance_x_;
+	clock_item.shown_      = std::move(text);
+	context->text(clock_item.text_).set_text(clock_item.shown_);
+}
+
+void show_music() {
+	const auto* state{Media::get_state()};
+	context->set_visible(music.root_, state && state->has_player_);
+}
+
+void make_music() {
+	music.root_ = context->create_group(
+		row, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = k_music_width, .height_ = Widgets::k_page_height});
+	music.cover_ = MusicParts::make_cover(*context, music.root_);
+	context->set_pos(music.cover_.group_, 0.f, MusicParts::k_pill.art_.y_);
+	for(const Handle h : {music.cover_.tile_, music.cover_.art_}) {
+		context->set_size(h, k_cover, k_cover);
+		context->set_prop(h, Prop::Radius, MusicParts::k_pill.art_radius_);
+	}
+	context->set_size(music.cover_.note_, MusicParts::k_pill.note_, MusicParts::k_pill.note_);
+	music.bars_ = Widgets::make_bars(*context, music.root_, Widgets::k_bars_compact,
+		k_music_width - Widgets::bars_width(Widgets::k_bars_compact) * .5f, MusicParts::k_pill.bars_y_);
+	MusicParts::refresh_cover(*context, music.cover_);
+	show_music();
+}
+
+// Measures the row; if it is too long for the island, the date is the first thing to go.
+float measure() {
+	context->layout();
+	const float content{context->get_frame(row).width_};
+	if(!clock_item.text_)
+		return content;
+	const float full{content + (clock_item.is_short_ ? clock_item.date_width_ : 0.f)};
+	const bool  should_shorten{full + k_padding * 2.f > Widgets::get_page_max_width()};
+	if(should_shorten == clock_item.is_short_)
+		return content;
+	clock_item.is_short_ = should_shorten;
+	show_clock();
+	context->layout();
+	return context->get_frame(row).width_;
+}
+
 // Measures the row now instead of next frame, re-centers it and reports a width change.
 void relayout() {
 	if(!row)
 		return;
-	context->layout();
-	const float content{context->get_frame(row).width_};
+	const float content{measure()};
 	context->set_pos(row, -content * .5f, 0.f);
 
 	const float stepped{ceil((content + k_padding * 2.f) / k_width_step) * k_width_step};
@@ -496,6 +626,8 @@ void show_all() {
 	show(memory, SysInfo::Usage::get_memory_text(), busy_level(SysInfo::Usage::get_memory()));
 	show_battery();
 	show_weather();
+	show_volume();
+	show_clock();
 }
 
 void on_tick();
@@ -512,7 +644,13 @@ void on_tick() {
 	show_all();
 	relayout();
 	Island::request_redraw(true);
-	schedule_tick(duration_cast<microseconds>(seconds{Settings::get_settings().custom_interval_}));
+	microseconds after{seconds{Settings::get_settings().custom_interval_}};
+	if(clock_item.text_) {
+		// However seldom the readings are updated, the time changes with the minute.
+		const auto now{system_clock::now()};
+		after = min(after, ceil<microseconds>(floor<minutes>(now) + minutes{1} - now));
+	}
+	schedule_tick(after);
 }
 
 }
@@ -541,11 +679,11 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 		switch(item) {
 			case Settings::CustomItem::Cpu:
 				SysInfo::Usage::start();
-				cpu = make_item("custom-icons/cpu.png");
+				cpu = make_busy_item("custom-icons/cpu.png");
 				break;
 			case Settings::CustomItem::Ram:
 				SysInfo::Usage::start();
-				memory = make_item("custom-icons/ram.png");
+				memory = make_busy_item("custom-icons/ram.png");
 				break;
 
 			case Settings::CustomItem::Workspaces: {
@@ -581,6 +719,18 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 				if(const auto p{SysInfo::get_power()}; p && p->battery_)
 					battery = make_item("charging-icons/static/battery.png", k_battery_icon);
 				break;
+
+			case Settings::CustomItem::Clock:
+				clock_item.text_ = Widgets::make_text(ctx, row, font, Color::k_white);
+				break;
+
+			case Settings::CustomItem::Volume:
+				volume = make_item(k_volume_waves.back());
+				break;
+
+			case Settings::CustomItem::Music:
+				make_music();
+				break;
 		}
 	}
 
@@ -598,6 +748,7 @@ void stop() {
 	ticker    = {};
 	on_resize = {};
 	SysInfo::Usage::stop();
+	Widgets::hold_spectrum(music.is_listening_, false);
 	WmInfo::set_listener(nullptr);
 	WmInfo::stop();
 	context->destroy(row);
@@ -606,9 +757,12 @@ void stop() {
 	memory     = {};
 	battery    = {};
 	weather    = {};
+	volume     = {};
+	music      = {};
 	workspaces = {};
 	// Moved out so their strings are freed; assigning {} would keep the buffers.
 	static_cast<void>(exchange(window, {}));
+	static_cast<void>(exchange(clock_item, {}));
 	vector<CachedApp>{}.swap(app_cache);
 	string{}.swap(weather_sprite);
 }
@@ -619,6 +773,27 @@ void refresh_weather() {
 	show_weather();
 	relayout();
 	Island::request_redraw(true);
+}
+
+void refresh_music(bool has_new_cover) {
+	if(!music.root_)
+		return;
+	if(has_new_cover)
+		MusicParts::refresh_cover(*context, music.cover_);
+	show_music();
+	relayout();
+	Island::request_redraw(true);
+}
+
+void update_bars(bool is_active) {
+	if(!music.root_)
+		return;
+	Widgets::hold_spectrum(music.is_listening_, is_active);
+	Widgets::set_bars(*context, music.bars_, is_active);
+}
+
+bool has_music() {
+	return static_cast<bool>(music.root_);
 }
 
 bool has_weather() {

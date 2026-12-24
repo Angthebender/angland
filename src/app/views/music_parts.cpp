@@ -13,9 +13,9 @@ using Object::Handle;
 namespace {
 
 struct Nodes {
-	Handle        root_{};
-	Handle        cover_{}, tile_{}, note_{}, art_{};
-	Widgets::Bars bars_{};
+	Handle            root_{};
+	MusicParts::Cover cover_{};
+	Widgets::Bars     bars_{};
 };
 
 Object::Context* context{};
@@ -37,15 +37,15 @@ void place(Handle h, Prop p, float to, bool should_animate) {
 }
 
 void place_all(const MusicParts::Layout& l, bool should_animate) {
-	place(n.cover_, Prop::X, l.art_.x_, should_animate);
-	place(n.cover_, Prop::Y, l.art_.y_, should_animate);
-	for(const Handle h : {n.tile_, n.art_}) {
+	place(n.cover_.group_, Prop::X, l.art_.x_, should_animate);
+	place(n.cover_.group_, Prop::Y, l.art_.y_, should_animate);
+	for(const Handle h : {n.cover_.tile_, n.cover_.art_}) {
 		place(h, Prop::W, l.art_.width_, should_animate);
 		place(h, Prop::H, l.art_.height_, should_animate);
 		place(h, Prop::Radius, l.art_radius_, should_animate);
 	}
-	place(n.note_, Prop::W, l.note_, should_animate);
-	place(n.note_, Prop::H, l.note_, should_animate);
+	place(n.cover_.note_, Prop::W, l.note_, should_animate);
+	place(n.cover_.note_, Prop::H, l.note_, should_animate);
 	place(n.bars_.group_, Prop::X, l.bars_x_, should_animate);
 	place(n.bars_.group_, Prop::Y, l.bars_y_, should_animate);
 	Widgets::shape_bars(*context, n.bars_, l.bars_, should_animate);
@@ -55,19 +55,30 @@ void place_all(const MusicParts::Layout& l, bool should_animate) {
 
 void build() {
 	n.root_  = context->create_group({}, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = 0.f});
-	n.cover_ = context->create_group(n.root_, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = 0.f});
-	n.tile_  = context->create_rect(n.cover_, {.frame_ = {0.f, 0.f, 0.f, 0.f}, .color_ = Panel::k_fill, .radius_ = 0.f});
-	context->set_layout(n.tile_, Widgets::row(0.f));
-	n.note_ = MusicPlayerView::make_note(*context, n.tile_);
-	n.art_  = context->create_image(n.cover_, {.frame_ = {0.f, 0.f, 0.f, 0.f}, .texture_ = {}, .radius_ = 0.f});
-	context->set_size_mode(n.art_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
-	context->set_size_mode(n.art_, Object::Axis::Vertical, Object::SizeMode::Fixed);
-	n.bars_ = Widgets::make_bars(*context, n.root_, Widgets::k_bars_compact, 0.f, 0.f);
+	n.cover_ = MusicParts::make_cover(*context, n.root_);
+	n.bars_  = Widgets::make_bars(*context, n.root_, Widgets::k_bars_compact, 0.f, 0.f);
 }
 
 }
 
 namespace MusicParts {
+
+Cover make_cover(Object::Context& ctx, Handle parent) {
+	Cover c{};
+	c.group_ = ctx.create_group(parent, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = 0.f});
+	c.tile_  = ctx.create_rect(c.group_, {.frame_ = {0.f, 0.f, 0.f, 0.f}, .color_ = Panel::k_fill, .radius_ = 0.f});
+	ctx.set_layout(c.tile_, Widgets::row(0.f));
+	c.note_ = MusicPlayerView::make_note(ctx, c.tile_);
+	c.art_  = ctx.create_image(c.group_, {.frame_ = {0.f, 0.f, 0.f, 0.f}, .texture_ = {}, .radius_ = 0.f});
+	ctx.set_size_mode(c.art_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
+	ctx.set_size_mode(c.art_, Object::Axis::Vertical, Object::SizeMode::Fixed);
+	return c;
+}
+
+void refresh_cover(Object::Context& ctx, const Cover& cover) {
+	Widgets::refresh_art(ctx, cover.art_);
+	ctx.set_visible(cover.tile_, !Media::get_artwork());
+}
 
 bool pick_up() {
 	if(!is_alive())
@@ -130,12 +141,11 @@ Handle get_root() {
 }
 
 float get_art_lag() {
-	return context->get_frame(n.cover_).x_ + context->get_frame(n.art_).width_ - art_right;
+	return context->get_frame(n.cover_.group_).x_ + context->get_frame(n.cover_.art_).width_ - art_right;
 }
 
 void refresh_artwork() {
-	Widgets::refresh_art(*context, n.art_);
-	context->set_visible(n.tile_, !Media::get_artwork());
+	refresh_cover(*context, n.cover_);
 }
 
 void show(bool is_shown, bool should_animate) {

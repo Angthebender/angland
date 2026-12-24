@@ -59,6 +59,28 @@ Evidence:
 
 ## Open
 
+### M-124 · P3 · gap · the cover in Glance fades when the player opens, it does not travel
+Found: 2026-12-24, lead. Glance has its own cover and bars; only the music page hands its pair to the player (`MusicParts`).
+DESIGN section 1 wants shared elements to travel.
+
+### M-126 · P2 · perf · music in Glance is over the CPU budget on two monitors
+Found: 2026-12-24, lead, `scripts/perf.sh music 12` in the rig, GLES, 240 + 120 Hz, on a desktop in use.
+What happens: 2.75 % with all seven items, 1.67 % for the music page with the same song, budget 2 %. Paused 0.20 %. Memory
+45.2 to 46.5 MB in all three, budget 45 (see M-007). Cause: each of the 30 frames per second draws the whole row, twice (M-037).
+
+### M-127 · P2 · perf · Glance resized the island nearly every second
+Found: 2026-12-24, lead, measuring M-126: 3.80 % with paused music, 0.10 % without CPU and memory.
+Cause: 9 % and 10 % are not equally wide, so the pill sprang to a new width at 240 Hz on every such change.
+Changed: both readings stand in a cell for two digits. No new width in 20 s, 0.20 % paused. Waiting for the test-engineer.
+
+### M-128 · P3 · assumption · 1354 bytes are leaked once, inside libdbus and the graphics driver
+Found: 2026-12-24, lead, ASan build. The build of `weather` leaks the same five blocks, so they are older than Glance's new items.
+The caller of `dbus_pending_call_block` is not identified: the trace ends in the library.
+
+### M-125 · P2 · untested · Glance with a real player, and no judge has seen the new items
+Found: 2026-12-24, lead. Date and time, volume and music were watched in the nested session with a fake player and a test song.
+Not seen: midnight, a real browser or Spotify, the glass of the real desktop behind them.
+
 ### M-122 · P2 · untested · the weather after waking from sleep
 Found: 2026-12-24, lead. The kernel cancels the timer on resume and the island loads 5 s later. The computer was not put to
 sleep for the test, so this path is UNVERIFIED on a real suspend. Everything else was watched in the nested session.

@@ -54,7 +54,8 @@ Item {
         down: {stroke: "M5.5 7.75l4.5 4.5l4.5 -4.5", fill: ""},
         plus: {stroke: "M10 4.5v11M4.5 10h11", fill: ""},
         check: {stroke: "M4.5 10.5l3.75 3.75l7.25 -8.5", fill: ""},
-        workspaces: {stroke: "M4.5 13v2.5M10 4.5v11M15.5 9v6.5", fill: ""}
+        workspaces: {stroke: "M4.5 13v2.5M10 4.5v11M15.5 9v6.5", fill: ""},
+        bars: {stroke: "M4.5 8.5v3M10 4.5v11M15.5 7v6", fill: ""}
     })
     readonly property var path: paths[name] ?? {stroke: "", fill: ""}
     property real strokeWidth: 1.6
