@@ -1,0 +1,160 @@
+#include "app/views/music_parts.hpp"
+
+#include <optional>
+#include <utility>
+
+#include "app/views/music_player.hpp"
+#include "app/views/panel.hpp"
+#include "music/media.hpp"
+
+using namespace std;
+using Object::Handle;
+
+namespace {
+
+struct Nodes {
+	Handle        root_{};
+	Handle        cover_{}, tile_{}, note_{}, art_{};
+	Widgets::Bars bars_{};
+};
+
+Object::Context* context{};
+Nodes            n{};
+const Spring*    spring{&Springs::k_expand}; // the one the island itself uses for this change
+float            home_x{};
+float            art_side{};
+float            art_right{}; // where its right edge belongs
+bool             is_listening{};
+optional<Frame>  picked_up_at{};
+
+void place(Handle h, Prop p, float to, bool should_animate) {
+	if(should_animate) {
+		context->animate(Object::SAnimDesc{.h_ = h, .to_ = to, .s_ = *spring, .delay_ = 0.f, .p_ = p});
+		return;
+	}
+	context->cancel_animation(h, p);
+	context->set_prop(h, p, to);
+}
+
+void place_all(const MusicParts::Layout& l, bool should_animate) {
+	place(n.cover_, Prop::X, l.art_.x_, should_animate);
+	place(n.cover_, Prop::Y, l.art_.y_, should_animate);
+	for(const Handle h : {n.tile_, n.art_}) {
+		place(h, Prop::W, l.art_.width_, should_animate);
+		place(h, Prop::H, l.art_.height_, should_animate);
+		place(h, Prop::Radius, l.art_radius_, should_animate);
+	}
+	place(n.note_, Prop::W, l.note_, should_animate);
+	place(n.note_, Prop::H, l.note_, should_animate);
+	place(n.bars_.group_, Prop::X, l.bars_x_, should_animate);
+	place(n.bars_.group_, Prop::Y, l.bars_y_, should_animate);
+	Widgets::shape_bars(*context, n.bars_, l.bars_, should_animate);
+	art_side  = l.art_.width_;
+	art_right = l.art_.x_ + l.art_.width_;
+}
+
+void build() {
+	n.root_  = context->create_group({}, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = 0.f});
+	n.cover_ = context->create_group(n.root_, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = 0.f});
+	n.tile_  = context->create_rect(n.cover_, {.frame_ = {0.f, 0.f, 0.f, 0.f}, .color_ = Panel::k_fill, .radius_ = 0.f});
+	context->set_layout(n.tile_, Widgets::row(0.f));
+	n.note_ = MusicPlayerView::make_note(*context, n.tile_);
+	n.art_  = context->create_image(n.cover_, {.frame_ = {0.f, 0.f, 0.f, 0.f}, .texture_ = {}, .radius_ = 0.f});
+	context->set_size_mode(n.art_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
+	context->set_size_mode(n.art_, Object::Axis::Vertical, Object::SizeMode::Fixed);
+	n.bars_ = Widgets::make_bars(*context, n.root_, Widgets::k_bars_compact, 0.f, 0.f);
+}
+
+}
+
+namespace MusicParts {
+
+bool pick_up() {
+	if(!is_alive())
+		return false;
+	picked_up_at = context->get_absolute_frame(n.root_);
+	context->detach(n.root_);
+	return true;
+}
+
+void start(Object::Context& ctx, Handle parent, float center_x, const Layout& layout) {
+	context = &ctx;
+	home_x  = center_x;
+	if(picked_up_at) {
+		spring = layout.art_.width_ > art_side ? &Springs::k_expand : &Springs::k_collapse;
+		context->attach(n.root_, parent);
+		place_all(layout, true);
+		show(true, true); // the player hides them when nothing plays
+		return;
+	}
+	stop();
+	build();
+	context->attach(n.root_, parent);
+	context->set_pos(n.root_, home_x, 0.f);
+	place_all(layout, false);
+	refresh_artwork();
+}
+
+void land() {
+	if(!picked_up_at)
+		return;
+	const Frame from{*exchange(picked_up_at, nullopt)};
+	if(!context->parent(n.root_)) {
+		stop(); // the new view did not take them
+		return;
+	}
+	context->cancel_animation(n.root_, Prop::X);
+	context->set_pos(n.root_, home_x, 0.f);
+	context->layout();
+	const Frame to{context->get_absolute_frame(n.root_)};
+	context->set_pos(n.root_, home_x + from.x_ - to.x_, from.y_ - to.y_);
+	place(n.root_, Prop::X, home_x, true);
+	place(n.root_, Prop::Y, 0.f, true);
+}
+
+void stop() {
+	if(picked_up_at)
+		return;
+	listen(false);
+	if(is_alive())
+		context->destroy(n.root_);
+	n = {};
+}
+
+bool is_alive() {
+	return context && context->is_alive(n.root_);
+}
+
+Handle get_root() {
+	return n.root_;
+}
+
+float get_art_lag() {
+	return context->get_frame(n.cover_).x_ + context->get_frame(n.art_).width_ - art_right;
+}
+
+void refresh_artwork() {
+	Widgets::refresh_art(*context, n.art_);
+	context->set_visible(n.tile_, !Media::get_artwork());
+}
+
+void show(bool is_shown, bool should_animate) {
+	const float to{is_shown ? 1.f : 0.f};
+	if(should_animate) {
+		context->animate(Object::TAnimDesc{
+			.h_ = n.root_, .to_ = to, .t_ = Timings::k_content_in, .delay_ = 0.f, .p_ = Prop::Opacity});
+		return;
+	}
+	context->cancel_animation(n.root_, Prop::Opacity);
+	context->set_opacity(n.root_, to);
+}
+
+void listen(bool should_listen) {
+	Widgets::hold_spectrum(is_listening, should_listen);
+}
+
+bool update_bars(bool is_active) {
+	return Widgets::set_bars(*context, n.bars_, is_active);
+}
+
+}

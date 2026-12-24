@@ -44,7 +44,7 @@ struct Font {
 /// @brief Kind of content shown in an island state.
 enum class StateType : uint8_t {
 	Clock,
-	Lyrics,
+	Music,
 	MusicPlayer,
 	ControlCenter,
 	Custom,

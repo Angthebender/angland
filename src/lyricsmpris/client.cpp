@@ -162,7 +162,8 @@ struct Client::Impl {
 			mark(changes, Changes::Playback);
 		if(!are_capabilities_equal(state_.capabilities_, incoming.capabilities_))
 			mark(changes, Changes::Capabilities);
-		if(state_.position_ != incoming.position_ || state_.sampled_at_ != incoming.sampled_at_)
+		if(state_.position_ != incoming.position_ || state_.sampled_at_ != incoming.sampled_at_ ||
+			state_.has_position_ != incoming.has_position_)
 			mark(changes, Changes::Position);
 		const auto revision{state_.track_revision_ + (is_new_track ? 1 : 0)};
 		const auto search{state_.lyrics_search_};

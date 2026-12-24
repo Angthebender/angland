@@ -35,7 +35,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
-- **Lyrics.** Drag the pill sideways while a song plays.
+- **Music in the pill.** Drag it to the right: the cover and the bars, and a click opens them into the player.
 - **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
   plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
@@ -92,7 +92,7 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
-| Drag it left or right | Switch between the clock, lyrics and Glance, your own page |
+| Drag it left or right | Switch between the clock, music and Glance, your own page |
 | Drag it up | Hide it |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
 

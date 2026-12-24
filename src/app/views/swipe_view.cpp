@@ -10,7 +10,7 @@
 #include "app/island.hpp"
 #include "app/views/clock_view.hpp"
 #include "app/views/custom_view.hpp"
-#include "app/views/lyrics_view.hpp"
+#include "app/views/music_parts.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/timer.hpp"
@@ -41,12 +41,12 @@ constexpr auto   k_tick{milliseconds{33}};
 
 struct Nodes {
 	Handle content_{};
-	Handle clock_{}, lyrics_{}, custom_{};
+	Handle clock_{}, music_{}, custom_{};
 };
 
 struct Pose {
-	float clock_x_{},     lyrics_x_{},     custom_x_{};
-	float clock_alpha_{}, lyrics_alpha_{}, custom_alpha_{};
+	float clock_x_{},     music_x_{},      custom_x_{};
+	float clock_alpha_{}, music_alpha_{},  custom_alpha_{};
 	float width_{};
 };
 
@@ -69,22 +69,20 @@ struct Session {
 	Handle    room_{};
 	Nodes     n_{};
 	StateType page_{StateType::Clock};
-	float     progress_{}; // -1 custom, 0 clock, 1 lyrics
+	float     progress_{}; // -1 custom, 0 clock, 1 music
 
 	optional<Drag>  drag_{};
 	optional<float> lift_from_{}; // pointer y where an upward drag started
 
 	Timer::EventHandle ticker_{};
 	Timer::EventHandle cull_timer_{};
-
-	bool is_holding_spectrum_{};
 };
 
 optional<Session> s{};
 
-// The bars only move while the lyrics page can be seen.
-bool is_lyrics_shown() {
-	return s->drag_ || s->page_ == StateType::Lyrics;
+// The bars only move while the music page can be seen.
+bool is_music_shown() {
+	return s->drag_ || s->page_ == StateType::Music;
 }
 
 bool is_playing() {
@@ -95,7 +93,7 @@ bool is_playing() {
 float progress_of(StateType t, source_location l = source_location::current()) {
 	if(t == StateType::Clock)
 		return 0.f;
-	if(t == StateType::Lyrics)
+	if(t == StateType::Music)
 		return 1.f;
 	if(t == StateType::Custom)
 		return -1.f;
@@ -107,7 +105,7 @@ StateType page_of(float p, source_location l = source_location::current()) {
 	if(p == 0.f)
 		return StateType::Clock;
 	if(p == 1.f)
-		return StateType::Lyrics;
+		return StateType::Music;
 	if(p == -1.f)
 		return StateType::Custom;
 
@@ -115,22 +113,22 @@ StateType page_of(float p, source_location l = source_location::current()) {
 }
 
 float width_of(float p) {
-	const float other{p >= 0.f ? LyricsView::get_width() : CustomView::get_width()};
+	const float other{p >= 0.f ? MusicParts::k_pill_width : CustomView::get_width()};
 	return k_clock_w + (other - k_clock_w) * abs(p);
 }
 
 float distance_of(float side) {
-	return (k_clock_w + (side >= 0.f ? LyricsView::get_width() : CustomView::get_width())) * .5f + k_hidden_gap;
+	return (k_clock_w + (side >= 0.f ? MusicParts::k_pill_width : CustomView::get_width())) * .5f + k_hidden_gap;
 }
 
 Pose pose_of(float p) {
 	const float clock_center{p * distance_of(p)};
 	return {
 		.clock_x_      = clock_center - k_clock_w * .5f,
-		.lyrics_x_     = clock_center - distance_of(1.f),
+		.music_x_      = clock_center - distance_of(1.f),
 		.custom_x_     = clock_center + distance_of(-1.f),
 		.clock_alpha_  = 1.f - abs(p),
-		.lyrics_alpha_ = max(p, 0.f),
+		.music_alpha_  = max(p, 0.f),
 		.custom_alpha_ = max(-p, 0.f),
 		.width_        = width_of(p),
 	};
@@ -140,10 +138,10 @@ void place_pages(float p) {
 	const Pose   pose{pose_of(p)};
 	const Nodes& n{s->n_};
 	context->set_prop(n.clock_, Prop::X, pose.clock_x_);
-	context->set_prop(n.lyrics_, Prop::X, pose.lyrics_x_);
+	context->set_prop(n.music_, Prop::X, pose.music_x_);
 	context->set_prop(n.custom_, Prop::X, pose.custom_x_);
 	context->set_opacity(n.clock_, pose.clock_alpha_);
-	context->set_opacity(n.lyrics_, pose.lyrics_alpha_);
+	context->set_opacity(n.music_, pose.music_alpha_);
 	context->set_opacity(n.custom_, pose.custom_alpha_);
 }
 
@@ -166,16 +164,16 @@ void animate_pages(float p) {
 	};
 	StatusItems::set_clock_share(pose.clock_alpha_, &k_settle);
 	to(n.clock_, Prop::X, pose.clock_x_);
-	to(n.lyrics_, Prop::X, pose.lyrics_x_);
+	to(n.music_, Prop::X, pose.music_x_);
 	to(n.custom_, Prop::X, pose.custom_x_);
 	to(n.clock_, Prop::Opacity, pose.clock_alpha_);
-	to(n.lyrics_, Prop::Opacity, pose.lyrics_alpha_);
+	to(n.music_, Prop::Opacity, pose.music_alpha_);
 	to(n.custom_, Prop::Opacity, pose.custom_alpha_);
 }
 
 void update_bars() {
-	if(LyricsView::is_alive())
-		LyricsView::update_bars(is_playing());
+	if(MusicParts::is_alive())
+		MusicParts::update_bars(is_playing());
 }
 
 // Only the pages that can be seen are alive, like the other views: a hidden page is stopped, not just made transparent.
@@ -198,12 +196,9 @@ void show_custom() {
 		CustomView::start(*context, s->n_.custom_, fonts.clock_, on_custom_resize);
 }
 
-void show_lyrics() {
-	if(LyricsView::is_alive())
-		return;
-	LyricsView::start(*context, s->n_.lyrics_, fonts.text_);
-	LyricsView::refresh_artwork();
-	LyricsView::refresh(false, false);
+void show_music() {
+	if(context->parent(MusicParts::get_root()) != s->n_.music_)
+		MusicParts::start(*context, s->n_.music_, 0.f, MusicParts::k_pill);
 	update_bars();
 }
 
@@ -213,8 +208,8 @@ void drop_hidden() {
 		return;
 	if(s->page_ != StateType::Clock)
 		ClockView::stop();
-	if(s->page_ != StateType::Lyrics)
-		LyricsView::stop();
+	if(s->page_ != StateType::Music)
+		MusicParts::stop();
 	if(s->page_ != StateType::Custom)
 		CustomView::stop();
 }
@@ -232,8 +227,8 @@ void on_tick() {
 	if(!s)
 		return;
 	s->ticker_ = {};
-	if(!is_lyrics_shown() || !is_playing()) {
-		Widgets::hold_spectrum(s->is_holding_spectrum_, false);
+	if(!is_music_shown() || !is_playing()) {
+		MusicParts::listen(false);
 		return;
 	}
 	update_bars();
@@ -242,40 +237,27 @@ void on_tick() {
 }
 
 void schedule_tick() {
-	const bool should_tick{is_lyrics_shown() && is_playing()};
-	Widgets::hold_spectrum(s->is_holding_spectrum_, should_tick);
+	const bool should_tick{is_music_shown() && is_playing()};
+	MusicParts::listen(should_tick);
 	if(!should_tick || Timer::is_pending(s->ticker_))
 		return;
 	s->ticker_ = Api::push_event(duration_cast<microseconds>(k_tick), on_tick, 0);
 }
 
-void refresh(bool should_animate) {
-	if(!LyricsView::is_alive())
-		return;
-	const float old_width{LyricsView::get_width()};
-	LyricsView::refresh(should_animate && !s->drag_ && s->progress_ > 0.92f, should_animate);
-	update_bars();
-	schedule_tick();
-
-	if(s->drag_)
-		follow_pointer();
-	else if(s->page_ == StateType::Lyrics && old_width != LyricsView::get_width())
-		on_page(s->page_);
-}
-
 void on_media(Media::Update u) {
-	if(!s || !LyricsView::is_alive())
+	if(!s || !MusicParts::is_alive())
 		return;
 	if(Media::has_flag(u, Media::Update::Artwork))
-		LyricsView::refresh_artwork();
-	refresh(true);
+		MusicParts::refresh_artwork();
+	update_bars();
+	schedule_tick();
 	Island::request_redraw(true);
 }
 
 void begin_drag(const Object::Event& e) {
 	const Nodes& n{s->n_};
 	// A settle may still be running: continue from where the pages are, not where they head.
-	s->progress_ = context->get_prop(n.lyrics_, Prop::Opacity).value_or(0.f) -
+	s->progress_ = context->get_prop(n.music_, Prop::Opacity).value_or(0.f) -
 		context->get_prop(n.custom_, Prop::Opacity).value_or(0.f);
 	s->drag_ = Drag{
 		.start_progress_ = s->progress_,
@@ -288,12 +270,12 @@ void begin_drag(const Object::Event& e) {
 	Api::cancel_event(s->cull_timer_);
 	s->cull_timer_ = {};
 	show_clock();
-	show_lyrics();
+	show_music();
 	show_custom();
 
 	// Blocks the OSD and hover resizes until the swipe settles.
 	Island::set_priority(Island::k_priority_expended);
-	for(const Handle h : {n.clock_, n.lyrics_, n.custom_}) {
+	for(const Handle h : {n.clock_, n.music_, n.custom_}) {
 		context->cancel_animation(h, Prop::X);
 		context->cancel_animation(h, Prop::Opacity);
 	}
@@ -303,9 +285,8 @@ void begin_drag(const Object::Event& e) {
 	context->set_size(bg, context->get_frame(bg).width_, k_height);
 	context->rect(bg).set_radius(k_radius);
 
-	Media::resync_position();
-	LyricsView::refresh_artwork();
-	refresh(false);
+	schedule_tick();
+	follow_pointer();
 }
 
 void update_drag(const Object::Event& e) {
@@ -412,7 +393,7 @@ void build() {
 	n.content_ = context->create_group(s->room_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.clock_   = context->create_group(n.content_,
 		Frame{.x_ = -k_clock_w * .5f, .y_ = 0.f, .width_ = k_clock_w, .height_ = k_height});
-	n.lyrics_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
+	n.music_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.custom_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 }
 
@@ -437,8 +418,8 @@ void start(Handle bg, StateType page) {
 
 	if(page == StateType::Clock)
 		show_clock();
-	else if(page == StateType::Lyrics)
-		show_lyrics();
+	else if(page == StateType::Music)
+		show_music();
 	else if(page == StateType::Custom)
 		show_custom();
 	place_pages(s->progress_);
@@ -446,8 +427,6 @@ void start(Handle bg, StateType page) {
 
 	context->on(bg, Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd, on_drag);
 	Media::set_listener(on_media);
-	if(page == StateType::Lyrics)
-		Media::resync_position();
 }
 
 void stop() {
@@ -456,9 +435,8 @@ void stop() {
 	Media::set_listener(nullptr);
 	Api::cancel_event(s->ticker_);
 	Api::cancel_event(s->cull_timer_);
-	Widgets::hold_spectrum(s->is_holding_spectrum_, false);
 	ClockView::stop();
-	LyricsView::stop();
+	MusicParts::stop();
 	CustomView::stop();
 
 	const Handle bg{s->bg_};
@@ -474,8 +452,8 @@ void stop() {
 
 uint32_t get_width(StateType state) {
 	float width{k_clock_w};
-	if(state == StateType::Lyrics)
-		width = LyricsView::get_width();
+	if(state == StateType::Music)
+		width = MusicParts::k_pill_width;
 	else if(state == StateType::Custom)
 		width = CustomView::get_width();
 	return static_cast<uint32_t>(ceil(width + signs_width(state == StateType::Clock ? 1.f : 0.f)));

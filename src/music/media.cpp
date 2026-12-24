@@ -129,7 +129,11 @@ namespace Media {
 void init() {
 	if(client)
 		return;
-	auto created{LyricsMpris::Client::create()};
+	// Nothing shows lyrics, so nothing asks the internet or the disk for them.
+	LyricsMpris::Options options{};
+	options.providers_.clear();
+	options.should_use_local_lyrics_ = false;
+	auto created{LyricsMpris::Client::create(std::move(options))};
 	if(!created) {
 		Log::logger(Log::LogLevel::Warning, "MPRIS unavailable: {}", created.error().message_);
 		return;
@@ -152,10 +156,6 @@ bool is_available() {
 
 const LyricsMpris::State* get_state() {
 	return client ? &client->get_state() : nullptr;
-}
-
-string_view get_current_lyric() {
-	return client ? client->get_current_lyric() : string_view{};
 }
 
 LyricsMpris::Milliseconds get_position() {
@@ -248,13 +248,10 @@ void process(span<const pollfd> ready) {
 	using LyricsMpris::Changes;
 	constexpr auto k_state_changes = Changes::Player | Changes::Track | Changes::Playback | Changes::Position |
 		Changes::Capabilities | Changes::Error;
-	constexpr auto k_lyric_changes{Changes::Lyrics | Changes::Line | Changes::Search};
 
 	Update update{Update::None};
 	if(LyricsMpris::has_flag(*changes, k_state_changes))
 		update = update | Update::State;
-	if(LyricsMpris::has_flag(*changes, k_lyric_changes))
-		update = update | Update::Lyrics;
 
 	if(const auto& s = client->get_state(); fetch_artwork(s.has_player_ ? s.artwork_url_ : string{}))
 		update = update | Update::Artwork;

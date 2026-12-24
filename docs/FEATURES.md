@@ -15,7 +15,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Liquid Glass refraction | no | no | ? | Liquid slider | 3 |
 | Now Playing, artwork, seek | yes | yes | yes | Restyle, seek bar, output picker | 4 |
 | Audio visualizer | 8 white bars (cava) | 5 bars (PipeWire) | yes | 5 or 7 bars, color shows loudness | 4 |
-| Synced lyrics | yes | yes | ? | Keep | 4 |
+| Synced lyrics | yes | yes | ? | No: the pill shows no text (director, 2026-12-24) | - |
 | Spotify like button | yes | yes | ? | Keep, optional | 4 |
 | Volume and brightness HUD | yes | yes | yes | Restyle | 5 |
 | Charging, unplugged, low battery | yes | part | yes | Complete; hide on desktops with no battery | 5 |

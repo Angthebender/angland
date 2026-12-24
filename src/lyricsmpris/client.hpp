@@ -92,6 +92,8 @@ struct State {
 	// Snapshot at sampled_at_. Use Client::position() for current progress.
 	Milliseconds          position_{};
 	Clock::time_point     sampled_at_{};
+	// False when the player plays but keeps reporting 0, as browsers do for some pages: position_ means nothing then.
+	bool                  has_position_{true};
 	SearchState           lyrics_search_{SearchState::Idle};
 	std::optional<size_t> current_line_{};
 	std::optional<Error>  last_error_{};

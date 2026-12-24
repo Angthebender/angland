@@ -15,6 +15,7 @@
 
 #include "app/API.hpp"
 #include "app/island.hpp"
+#include "app/views/music_parts.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/sysinfo/spectrum.hpp"
 #include "backend/timer.hpp"
@@ -77,7 +78,20 @@ constexpr float k_empty_tile_radius{16.f};
 constexpr float k_empty_gap{14.f};
 constexpr float k_note_size{28.f};
 
+constexpr MusicParts::Layout k_parts{
+	.art_        = {k_pad - k_center_x, k_pad, k_art, k_art},
+	.art_radius_ = k_art_radius,
+	.note_       = k_note_size,
+	.bars_       = Widgets::k_bars_expanded,
+	.bars_x_     = k_right - k_bars_w * .5f - k_center_x,
+	.bars_y_     = k_header_y,
+};
+
 constexpr auto k_tick{milliseconds{34}}; // just under 30 fps
+constexpr auto k_reading_interval{1s}; // MPRIS announces jumps, but never that time goes by
+constexpr auto k_length_delay{300ms};  // browsers send a new track first without its length
+
+constexpr string_view k_unknown_time{"--:--"};
 
 enum class Glyph : uint8_t {
 	Play,
@@ -106,10 +120,8 @@ struct Button {
 
 struct Nodes {
 	Handle          player_{}, empty_{}; // one of the two shows
-	Handle          tile_{}, note_{}, art_{};
-	Handle          title_{}, artist_{};
-	Widgets::Bars   bars_{};
-	Widgets::Digits elapsed_{}, remaining_{};
+	Handle          lines_{}, title_{}, artist_{};
+	Widgets::Digits elapsed_{}, total_{};
 	Handle          scrub_{}, track_{}, fill_{};
 	Button          previous_{}, play_{}, next_{}, heart_{};
 };
@@ -119,10 +131,10 @@ MusicPlayerView::Fonts fonts{};
 Nodes                  n{};
 Handle                 bg{};
 Handle                 content{};
+Handle                 rest{}; // everything but the parts shared with the pill
 bool                   is_running{};
 bool                   is_playing{};
 bool                   is_idle{};
-bool                   is_holding_spectrum{};
 bool                   is_bars_moving{};
 Timer::EventHandle     ticker{};
 
@@ -130,9 +142,11 @@ bool     is_scrubbing{};
 bool     is_bar_hovered{};
 float    scrub_fraction{};
 uint64_t shown_track{};
+steady_clock::time_point track_since{};
+steady_clock::time_point next_reading{};
 
 string shown_title{}, shown_artist{};
-string shown_time_shape{}; // e.g. "00:00", what the time labels leave room for
+string shown_time_shape{}; // e.g. "00:00 0:00", what the time labels leave room for
 float  track_w{};
 
 // Optimistic play/pause: the UI flips on click and holds that until the player
@@ -164,20 +178,16 @@ void fade(Handle h, float to, const Timing& t = Timings::k_quick) {
 
 // Splits the row between the times and the bar. Room is kept for the longest time of the track, so the
 // bar holds still while the digits count.
-void fit_progress(string_view longest, bool has_end) {
-	string shape{longest};
+void fit_progress(string_view longest, string_view total) {
+	string shape{format("{} {}", longest, total)};
 	ranges::replace_if(shape, [](char c) { return c >= '0' && c <= '9'; }, '0');
-	if(!has_end)
-		shape += '+';
 	if(shape == shown_time_shape)
 		return;
 	shown_time_shape = shape;
 
 	const float left{k_pad + Widgets::digits_width(n.elapsed_, longest) + k_time_gap};
-	const float right{
-		has_end ? k_right - Widgets::digits_width(n.remaining_, format("-{}", longest)) - k_time_gap : k_right};
+	const float right{k_right - Widgets::digits_width(n.total_, total) - k_time_gap};
 	track_w = right - left;
-	context->set_visible(n.remaining_.group_, has_end);
 	context->set_pos(n.scrub_, left - k_scrub_beside, k_progress_y + k_scrub_below - k_scrub_h);
 	context->set_size(n.scrub_, track_w + 2.f * k_scrub_beside, k_scrub_h);
 	context->set_size(n.track_, track_w, context->get_frame(n.track_).height_);
@@ -192,26 +202,35 @@ void fit_progress(string_view longest, bool has_end) {
 	return predicted_playing == false ? predicted_position : Media::get_position();
 }
 
+[[nodiscard]] bool has_position() {
+	const auto* s{Media::get_state()};
+	return s && s->has_position_;
+}
+
+// Until then the bar keeps what it shows: it would jump to a track without an end and back.
+[[nodiscard]] bool is_waiting_for_length() {
+	return get_length() <= 0ms && steady_clock::now() - track_since < k_length_delay;
+}
+
 void update_progress() {
+	if(is_waiting_for_length())
+		return;
 	const milliseconds length{get_length()};
 	const bool         has_end{length > 0ms};
-	const auto         as_fraction = [&](milliseconds t) {
-		return has_end ? clamp(static_cast<float>(t.count()) / static_cast<float>(length.count()), 0.f, 1.f) : 0.f;
-	};
-	const float  fraction{is_scrubbing ? scrub_fraction : as_fraction(get_position())};
-	milliseconds position{get_position()};
+	const bool         is_known{has_position() || is_scrubbing};
+	milliseconds       position{is_known ? get_position() : 0ms};
 	if(is_scrubbing)
-		position = milliseconds{llround(static_cast<double>(length.count()) * fraction)};
+		position = milliseconds{llround(static_cast<double>(length.count()) * scrub_fraction)};
 	if(has_end)
 		position = min(position, length);
+	const float fraction{has_end ? static_cast<float>(position.count()) / static_cast<float>(length.count()) : 0.f};
 
-	// Both labels count from the same whole second, so they change together.
 	const seconds passed{duration_cast<seconds>(position)};
-	const seconds total{duration_cast<seconds>(length)};
-	fit_progress(format_time(max(passed, total)), has_end);
-	Widgets::set_digits(*context, n.elapsed_, format_time(passed));
-	if(has_end)
-		Widgets::set_digits(*context, n.remaining_, format("-{}", format_time(total - passed)));
+	const seconds end{duration_cast<seconds>(length)};
+	const string  total{has_end ? format_time(end) : string{k_unknown_time}};
+	fit_progress(is_known ? format_time(max(passed, end)) : k_unknown_time, total);
+	Widgets::set_digits(*context, n.elapsed_, is_known ? format_time(passed) : k_unknown_time);
+	Widgets::set_digits(*context, n.total_, total);
 
 	// Quarter pixels are finer than the eye and spare a layout for every smaller step.
 	context->set_size(n.fill_, round(track_w * fraction * 4.f) * .25f, context->get_frame(n.fill_).height_);
@@ -219,7 +238,8 @@ void update_progress() {
 
 [[nodiscard]] bool can_seek_now() {
 	const auto* s{Media::get_state()};
-	return s && s->has_player_ && get_length() > 0ms && s->capabilities_.can_control_ && s->capabilities_.can_seek_;
+	return s && s->has_player_ && get_length() > 0ms && !s->track_id_.empty() && s->capabilities_.can_control_ &&
+		s->capabilities_.can_seek_;
 }
 
 // The bar thickens and the times brighten while the pointer can move them.
@@ -231,7 +251,7 @@ void update_touch() {
 	Widgets::move_to(*context, n.track_, Prop::H, h, true);
 	Widgets::move_to(*context, n.fill_, Prop::H, h, true);
 	fade(n.elapsed_.group_, is_touched ? k_primary : k_secondary);
-	fade(n.remaining_.group_, is_touched ? k_primary : k_secondary);
+	fade(n.total_.group_, is_touched ? k_primary : k_secondary);
 }
 
 void on_tick();
@@ -240,6 +260,8 @@ void on_tick();
 [[nodiscard]] milliseconds next_tick() {
 	if(is_bars_moving)
 		return k_tick;
+	if(is_waiting_for_length())
+		return k_length_delay;
 	milliseconds wait{1000 - get_position().count() % 1000 + 2};
 	if(const milliseconds length{get_length()}; length > 0ms && track_w > 0.f)
 		wait = min(wait, milliseconds{static_cast<long>(static_cast<float>(length.count()) / (2.f * track_w))});
@@ -247,17 +269,23 @@ void on_tick();
 }
 
 void schedule_tick() {
-	const bool should_tick{is_running && is_playing};
-	Widgets::hold_spectrum(is_holding_spectrum, should_tick);
+	const bool should_tick{is_running && (is_playing || is_waiting_for_length())};
+	MusicParts::listen(is_running && is_playing);
 	Api::cancel_event(ticker);
 	ticker = should_tick ? Api::push_event(next_tick(), on_tick, 0) : Timer::EventHandle{};
 }
 
 void on_tick() {
 	ticker = {};
-	if(!is_running || !is_playing)
+	if(!is_running)
 		return;
-	is_bars_moving = Widgets::set_bars(*context, n.bars_, true);
+	if(is_playing) {
+		is_bars_moving = MusicParts::update_bars(true);
+		if(const auto now{steady_clock::now()}; now >= next_reading) {
+			next_reading = now + k_reading_interval;
+			Media::resync_position();
+		}
+	}
 	update_progress();
 	Island::request_redraw(true);
 	schedule_tick();
@@ -411,11 +439,14 @@ void show_empty(bool should_show, bool should_animate) {
 	};
 	set(n.empty_, is_idle ? 1.f : 0.f);
 	set(n.player_, is_idle ? 0.f : 1.f);
+	MusicParts::show(!is_idle, true);
 }
 
 void refresh_track(const LyricsMpris::State& s) {
-	if(shown_track != s.track_revision_)
+	if(shown_track != s.track_revision_) {
 		is_scrubbing = false; // the pointer was choosing a place in another track
+		track_since  = steady_clock::now();
+	}
 	shown_track = s.track_revision_;
 
 	string artists{};
@@ -452,7 +483,7 @@ void refresh(bool should_animate) {
 		is_playing     = is_now_playing;
 		is_bars_moving = is_playing;
 		if(!is_playing)
-			Widgets::set_bars(*context, n.bars_, false);
+			MusicParts::update_bars(false);
 	}
 	schedule_tick();
 }
@@ -465,9 +496,7 @@ void refresh_artwork() {
 	const bool has_art{Media::get_artwork() != nullptr};
 	if(!has_art && is_idle)
 		return; // the old cover fades out with the rest
-	Widgets::refresh_art(*context, n.art_);
-	context->set_visible(n.note_, !has_art);
-	context->set_visible(n.tile_, !has_art);
+	MusicParts::refresh_artwork();
 }
 
 void on_media(Media::Update u) {
@@ -850,33 +879,19 @@ constexpr float k_aa{1.f};
 }
 
 void build_header() {
-	constexpr Frame k_frame{k_pad, k_pad, k_art, k_art};
-	n.tile_ = context->create_rect(n.player_, {.frame_ = k_frame, .color_ = k_fill, .radius_ = k_art_radius});
-	const Handle note_box{context->create_group(n.player_, k_frame)};
-	context->set_layout(note_box, Widgets::row(0.f));
-	n.note_ = make_icon(note_box, Glyph::Note).h_;
-	context->text(n.note_).set_color(k_faint);
-	n.art_ = context->create_image(n.player_, {.frame_ = k_frame, .texture_ = {}, .radius_ = k_art_radius});
-	context->set_size_mode(n.art_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
-	context->set_size_mode(n.art_, Object::Axis::Vertical, Object::SizeMode::Fixed);
-
-	n.title_  = Widgets::make_text(*context, n.player_, fonts.title_, Color::k_white);
-	n.artist_ = Widgets::make_text(*context, n.player_, fonts.artist_, {1.f, 1.f, 1.f, k_secondary});
-	n.bars_   = Widgets::make_bars(*context,
-		n.player_,
-		Widgets::k_bars_expanded,
-		k_right - k_bars_w * .5f,
-		k_header_y);
+	n.lines_  = context->create_group(n.player_, {0.f, 0.f, 0.f, 0.f});
+	n.title_  = Widgets::make_text(*context, n.lines_, fonts.title_, Color::k_white);
+	n.artist_ = Widgets::make_text(*context, n.lines_, fonts.artist_, {1.f, 1.f, 1.f, k_secondary});
 }
 
 void build_progress() {
 	const float y{k_progress_y - digit_center()};
-	n.elapsed_   = Widgets::make_digits(*context, n.player_, fonts.time_, false);
-	n.remaining_ = Widgets::make_digits(*context, n.player_, fonts.time_, true);
+	n.elapsed_ = Widgets::make_digits(*context, n.player_, fonts.time_, false);
+	n.total_   = Widgets::make_digits(*context, n.player_, fonts.time_, true);
 	context->set_pos(n.elapsed_.group_, k_pad, y);
-	context->set_pos(n.remaining_.group_, k_right, y);
+	context->set_pos(n.total_.group_, k_right, y);
 	context->set_opacity(n.elapsed_.group_, k_secondary);
-	context->set_opacity(n.remaining_.group_, k_secondary);
+	context->set_opacity(n.total_.group_, k_secondary);
 
 	// The click target reaches further up than down: the buttons are below.
 	n.scrub_ = context->create_group(n.player_, {0.f, 0.f, 0.f, k_scrub_h});
@@ -914,7 +929,7 @@ void build_empty() {
 			.radius_ = k_empty_tile_radius,
 		})};
 	context->set_layout(tile, Widgets::row(0.f));
-	context->text(make_icon(tile, Glyph::Note).h_).set_color(k_faint);
+	MusicPlayerView::make_note(*context, tile);
 
 	const auto line = [&](string_view text, FontHandle font, float opacity, float baseline) {
 		const Handle h{Widgets::make_text(*context, n.empty_, font, {1.f, 1.f, 1.f, opacity})};
@@ -937,8 +952,10 @@ void build() {
 
 	constexpr Frame k_all{0.f, 0.f, MusicPlayerView::k_width, MusicPlayerView::k_height};
 	content   = context->create_group(bg, k_all);
-	n.empty_  = context->create_group(content, k_all);
-	n.player_ = context->create_group(content, k_all);
+	rest      = context->create_group(content, k_all);
+	n.empty_  = context->create_group(rest, k_all);
+	n.player_ = context->create_group(rest, k_all);
+	MusicParts::start(*context, content, k_center_x, k_parts);
 	context->set_opacity(n.empty_, 0.f);
 
 	build_empty();
@@ -971,10 +988,28 @@ void start(Object::Context& arg_ctx, Handle arg_bg, const Fonts& arg_fonts) {
 	refresh(false);
 	refresh_artwork();
 
+	// The lines come in at the artwork's side while it travels here from the pill, not underneath it.
+	if(const float lag{MusicParts::get_art_lag()}; lag > 0.f) {
+		context->set_pos(n.lines_, lag, 0.f);
+		context->animate(Object::SAnimDesc{
+			.h_ = n.lines_, .to_ = 0.f, .s_ = Springs::k_expand, .delay_ = 0.f, .p_ = Prop::X});
+	}
+
 	Media::set_listener(on_media);
 	SpotifyBridge::set_listener(on_bridge);
 	SysInfo::Spectrum::set_sound_listener(on_sound);
 	Media::resync_position(); // the local estimate may have drifted while hidden
+}
+
+Handle get_rest() {
+	return rest;
+}
+
+Handle make_note(Object::Context& ctx, Handle parent) {
+	context = &ctx;
+	const Handle note{make_icon(parent, Glyph::Note).h_};
+	ctx.text(note).set_color(k_faint);
+	return note;
 }
 
 void stop() {
@@ -985,7 +1020,7 @@ void stop() {
 	SysInfo::Spectrum::set_sound_listener(nullptr);
 	clear_prediction();
 	Api::cancel_event(ticker);
-	Widgets::hold_spectrum(is_holding_spectrum, false);
+	MusicParts::stop();
 
 	if(context->parent(content) == bg)
 		context->destroy(content);
@@ -994,6 +1029,9 @@ void stop() {
 
 	n              = {};
 	content        = {};
+	rest           = {};
+	next_reading   = {};
+	track_since    = {};
 	bg             = {};
 	ticker         = {};
 	is_running     = false;

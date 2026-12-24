@@ -107,7 +107,7 @@ set(SRC
         src/app/views/calendar_view.cpp
         src/app/views/day_list.cpp
         src/app/views/mask.cpp
-        src/app/views/lyrics_view.cpp
+        src/app/views/music_parts.cpp
         src/app/views/widgets.cpp
         src/app/views/text_field.cpp
         src/app/views/text_field.hpp
@@ -200,6 +200,10 @@ foreach(name calendar_ics calendar_feed)
     target_compile_options(${name}_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME ${name} COMMAND ${name}_test)
 endforeach()
+add_executable(position_test tests/position_test.cpp)
+target_link_libraries(position_test PRIVATE LyricsMpris::LyricsMpris PkgConfig::SYSTEMD)
+target_compile_options(position_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME position COMMAND position_test)
 add_executable(worker_test tests/worker_test.cpp)
 target_link_libraries(worker_test PRIVATE angland_utils)
 target_compile_options(worker_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

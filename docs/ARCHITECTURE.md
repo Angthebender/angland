@@ -82,6 +82,11 @@ Reuse the PipeWire capture. Add `get_loudness()` beside `get_levels()`, computed
 Check whether the captured monitor is before or after the volume control on this machine. If it is after, color follows
 the volume knob: note which it is and correct for sink volume if so. Interpolate between readings in the view.
 
+## Track position
+MPRIS announces jumps (`Seeked`) but never that time goes by. `Client::position()` extrapolates; while the open player plays it
+also asks for `Position` once a second. `take_position()` keeps the estimate when a whole-second answer agrees with it, and
+clears `has_position_` when a playing player keeps saying 0. Lyrics lookups are off (`Media::init()`): nothing shows them.
+
 ## Camera and microphone signs
 `src/backend/privacy` reports `{camera on, mic on, mic muted}` to `StatusItems`. `detect.*` holds the decisions without any I/O.
 
