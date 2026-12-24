@@ -59,6 +59,25 @@ Evidence:
 
 ## Open
 
+### M-116 · P1 · bug · the player shows no progress for some browser pages
+Found: 2026-12-24, by the director; cause found by the lead before any fix.
+Not the units: Position, `mpris:length` and `Seeked` are all microseconds and converted right, and a normal track advances.
+Cause: Firefox 161 reports `Position 0` and leaves out `mpris:length` while a page has two media elements playing, plays an
+endless stream, or cleared its position state (all three reproduced in the rig with test pages; one element is fine). The
+director's own Firefox was in that state. The player then draws 0:00 without a fill, and starts again at 0:00 each time it is
+opened. MPRIS has no other source for the number, so it has to say "unknown" and not 0:00.
+
+### M-117 · P2 · gap · Position is read once per opening, so a wrong estimate stays wrong
+Found: 2026-12-24, lead. `position_resync_interval_` is 0. Firefox also floors Position to whole seconds, so a plain re-read
+would pull the bar back by up to a second.
+
+### M-118 · P3 · bug · a skip in Firefox drops the length for 50 to 85 ms
+Found: 2026-12-24, lead, watching the bus. The metadata comes at least twice, first without `mpris:length`; the bar must not
+lay itself out for a track without an end in between.
+
+### M-119 · P3 · untested · no judge has reviewed music, visualizer, icons, weather and devices
+Found: 2026-12-24, lead. The judges run as subagents and nobody asked for those; the lead checked the work alone.
+
 ### M-107 · P3 · bug · one warning for every try during an outage
 Found: 2026-12-23, calendar branch, after seven hours without the test server: 36 equal lines
 Where: `src/app/calendars.cpp`, `finish()`

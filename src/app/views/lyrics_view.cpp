@@ -20,7 +20,7 @@ constexpr float k_cover{24.f};
 constexpr float k_spacing{35.f};
 constexpr float k_text_left{k_pad + k_cover + k_spacing};
 
-constexpr float k_bars_w{Widgets::k_bars_width};
+constexpr float k_bars_w{Widgets::bars_width(Widgets::k_bars_compact)};
 constexpr float k_chrome{k_text_left + k_spacing + k_bars_w + k_pad}; // everything but the text
 
 constexpr float  k_slide_in{12.f};
@@ -98,7 +98,7 @@ void arrange(bool should_animate) {
 	const float half{width * .5f};
 	const float text_w{width - k_chrome};
 	Widgets::move_to(*context, n.cover_, Prop::X, -half + k_pad, should_animate);
-	Widgets::move_to(*context, n.bars_.group_, Prop::X, half - k_pad - k_bars_w, should_animate);
+	Widgets::move_to(*context, n.bars_.group_, Prop::X, half - k_pad - k_bars_w * .5f, should_animate);
 	Widgets::move_to(*context, n.viewport_, Prop::X, -half + k_text_left, should_animate);
 	Widgets::move_to(*context, n.viewport_, Prop::W, text_w, should_animate);
 	for(const Line& line : {n.line_, n.previous_})
@@ -132,7 +132,7 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font) {
 		page,
 		Widgets::k_bars_compact,
 		0.f,
-		(Widgets::k_page_height - Widgets::k_bars_compact.max_) * .5f);
+		Widgets::k_page_height * .5f);
 }
 
 void stop() {
