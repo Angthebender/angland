@@ -15,6 +15,7 @@
 #include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/modes.hpp"
+#include "app/weather.hpp"
 #include "backend/timer.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
@@ -87,6 +88,7 @@ struct Nodes {
 	Handle header_{};
 	Handle time_{},         date_{};
 	Handle battery_ring_{}, battery_bolt_{}, battery_num_{};
+	Handle weather_{},      weather_icon_{};
 
 	array<Switch, k_switch_count> switches_{};
 };
@@ -429,8 +431,9 @@ void build_header() {
 	n.header_ = Panel::make_box(*context, n.content_, {.justify_ = Object::Justify::SpaceBetween});
 	context->set_size_mode(n.header_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 
+	const Handle left{Panel::make_box(*context, n.header_, {.spacing_ = Panel::k_gap_small})};
 	const Handle date{Panel::make_button(*context,
-		n.header_,
+		left,
 		{.height_ = Panel::k_button},
 		Panel::k_button / 2.f,
 		Panel::Style::Filled,
@@ -442,6 +445,15 @@ void build_header() {
 	context->set_size_mode(date, Object::Axis::Horizontal, Object::SizeMode::Fit);
 	n.time_ = Widgets::make_text(*context, date, fonts.major_font, Color::k_white);
 	n.date_ = Widgets::make_text(*context, date, fonts.caption_font, Panel::k_secondary);
+
+	n.weather_ = Panel::make_button(*context,
+		left,
+		{.width_ = Panel::k_button, .height_ = Panel::k_button},
+		Panel::k_button / 2.f,
+		Panel::Style::Filled,
+		[](const Object::Event&) { callbacks.on_weather_clicked(); });
+	n.weather_icon_ = Panel::make_image(*context, n.weather_, k_glyph);
+	ControlCenter::refresh_weather();
 
 	const Handle right{Panel::make_box(*context, n.header_, {.spacing_ = Panel::k_gap_small})};
 	n.battery_ring_ = context->create_ring(right,
@@ -526,6 +538,20 @@ void ControlCenter::start(Object::Context& ctx, Handle page, Fonts arg_fonts, Ca
 	build_sliders();
 
 	on_tick();
+}
+
+void ControlCenter::refresh_weather() {
+	if(!n.weather_)
+		return;
+	const OpenMeteo::Forecast* const forecast{Weather::get_forecast()};
+	context->set_visible(n.weather_, forecast != nullptr);
+	if(!forecast)
+		return;
+	Panel::upload(*context,
+		n.weather_icon_,
+		format("weather-icons/{}", OpenMeteo::get_icon(forecast->code_, forecast->is_day_)),
+		k_glyph);
+	Island::request_redraw(true);
 }
 
 void ControlCenter::stop() {

@@ -38,6 +38,8 @@ constexpr float k_shortest_move{.001f};
 
 constexpr Timing k_settle{.duration_ = 220.f, .ease_ = Ease::OutCubic};
 constexpr auto   k_tick{milliseconds{33}};
+constexpr auto   k_notice{milliseconds{600}}; // before music that plays already takes the weather's place
+constexpr auto   k_linger{seconds{8}};        // the pause between two songs is shorter
 
 struct Nodes {
 	Handle content_{};
@@ -76,9 +78,14 @@ struct Session {
 
 	Timer::EventHandle ticker_{};
 	Timer::EventHandle cull_timer_{};
+	Timer::EventHandle yield_timer_{};
 };
 
 optional<Session> s{};
+
+// Glance with the weather makes room for music and comes back after it, unless the user swiped meanwhile.
+bool is_covered{};   // the music page is there instead of Glance
+bool is_dismissed{}; // the user wants Glance, although music plays
 
 // The bars only move while the music page can be seen.
 bool is_music_shown() {
@@ -244,8 +251,42 @@ void schedule_tick() {
 	s->ticker_ = Api::push_event(duration_cast<microseconds>(k_tick), on_tick, 0);
 }
 
+void go_to(StateType page);
+
+void on_yield() {
+	if(!s)
+		return;
+	s->yield_timer_ = {};
+	if(s->drag_)
+		return;
+	if(is_playing()) {
+		if(is_dismissed || s->page_ != StateType::Custom || !CustomView::has_weather())
+			return;
+		go_to(StateType::Music);
+		is_covered = true;
+	} else {
+		is_dismissed = false;
+		if(exchange(is_covered, false) && s->page_ == StateType::Music)
+			go_to(StateType::Custom);
+	}
+}
+
+void plan_yield(milliseconds notice) {
+	const bool is_music{is_playing()};
+	if(!is_music && Timer::is_pending(s->yield_timer_))
+		return;
+	Api::cancel_event(s->yield_timer_);
+	s->yield_timer_ = {};
+	if(is_music ? !is_dismissed && s->page_ == StateType::Custom && CustomView::has_weather() : is_covered || is_dismissed)
+		s->yield_timer_ = Api::push_event(is_music ? notice : milliseconds{k_linger}, on_yield, 0);
+}
+
 void on_media(Media::Update u) {
-	if(!s || !MusicParts::is_alive())
+	if(!s)
+		return;
+	if(Media::has_flag(u, Media::Update::State))
+		plan_yield({});
+	if(!MusicParts::is_alive())
 		return;
 	if(Media::has_flag(u, Media::Update::Artwork))
 		MusicParts::refresh_artwork();
@@ -321,6 +362,17 @@ float resolve(float from, float to) {
 	return to <= -k_enter_threshold ? -1.f : 0.f;
 }
 
+void settle();
+
+void go_to(StateType page) {
+	if(page == StateType::Music)
+		show_music();
+	else
+		show_custom();
+	s->progress_ = progress_of(page);
+	settle();
+}
+
 void end_drag() {
 	const float start_progress{s->drag_->start_progress_};
 	// A flick lands where it was heading, not where the pointer let go, but never two pages on.
@@ -332,7 +384,12 @@ void end_drag() {
 	}
 	s->drag_.reset();
 	s->progress_ = resolve(start_progress, s->progress_);
-	s->page_     = page_of(s->progress_);
+	SwipeView::choose(page_of(s->progress_));
+	settle();
+}
+
+void settle() {
+	s->page_ = page_of(s->progress_);
 	animate_pages(s->progress_);
 	on_page(s->page_);
 	schedule_tick();
@@ -425,6 +482,8 @@ void start(Handle bg, StateType page) {
 	place_pages(s->progress_);
 	schedule_tick();
 
+	plan_yield(k_notice);
+
 	context->on(bg, Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd, on_drag);
 	Media::set_listener(on_media);
 }
@@ -435,6 +494,7 @@ void stop() {
 	Media::set_listener(nullptr);
 	Api::cancel_event(s->ticker_);
 	Api::cancel_event(s->cull_timer_);
+	Api::cancel_event(s->yield_timer_);
 	ClockView::stop();
 	MusicParts::stop();
 	CustomView::stop();
@@ -448,6 +508,15 @@ void stop() {
 	context->set_clip(bg, false);
 
 	s.reset();
+}
+
+void choose(StateType page) {
+	is_covered   = false;
+	is_dismissed = page == StateType::Custom && is_playing();
+}
+
+bool is_weather_at(float x) {
+	return s && s->page_ == StateType::Custom && CustomView::is_weather_at(x);
 }
 
 uint32_t get_width(StateType state) {

@@ -27,6 +27,12 @@ void start(Object::Handle bg, StateType page);
 /// @brief Destroys the pages and unbinds the drag handlers.
 void stop();
 
+/// @brief Notes that the user went to `page`: Glance then stays there although music plays.
+void choose(StateType page);
+
+/// @brief Returns true if Glance is there and shows the weather at this x of the surface.
+[[nodiscard]] bool is_weather_at(float x);
+
 /// @brief Returns the island width in pixels for a collapsed page.
 [[nodiscard]] uint32_t get_width(StateType state);
 

@@ -23,10 +23,14 @@ struct Callbacks {
 	void (*on_wifi_clicked)();
 	void (*on_bt_clicked)();
 	void (*on_date_clicked)();
+	void (*on_weather_clicked)();
 	void (*on_settings_clicked)();
 };
 
 void start(Object::Context& ctx, Object::Handle page, Fonts fonts, Callbacks callbacks);
+
+/// @brief Shows the weather as it is known now on its button; does nothing while the page is closed.
+void refresh_weather();
 
 void stop();
 

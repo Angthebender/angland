@@ -32,7 +32,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Timer | yes | no | no | Build | 6 |
 | Mic, camera, screen-share dot | recording dot | no | ? | Build from PipeWire | 6 |
 | Calendar glance | yes, with notes | no | yes | Month view with the events of Google, iCloud, Outlook and other iCal links; read-only | 7 |
-| Weather | yes | no | no | Build, opt-in | 7 |
+| Weather | yes | no | no | Now, high and low, rain, next hours; in Glance if wanted; off until a city is set | 7 |
 | Clipboard history | yes | no | no | Via `cliphist`, opt-in | 7 |
 | File shelf | yes | no | no | Build | 7 |
 | App launcher | yes | no | no | Optional module, off by default | 7 |

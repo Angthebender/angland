@@ -44,6 +44,9 @@ inline constexpr size_t k_max_bytes{size_t{10} * 1024 * 1024};
 /// @brief Says how a download went; Ok means that the body may be parsed.
 [[nodiscard]] Result judge(const LyricsMpris::Detail::HttpResponse& response);
 
+/// @brief Downloads one document and returns when that is done. Not for the frame loop.
+[[nodiscard]] std::expected<std::string, Result> download(const std::string& link, std::stop_token stop);
+
 /// @brief Loads and reads one calendar and returns when that is done. Not for the frame loop.
 [[nodiscard]] std::expected<Ics::Calendar, Result> load(const std::string& link, std::stop_token stop);
 

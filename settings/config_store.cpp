@@ -280,6 +280,19 @@ void ConfigStore::set_rests_on_glance(bool value) {
 	update(config_.resting_page, value ? Config::k_resting_glance : Config::k_resting_time);
 }
 
+void ConfigStore::set_weather_fahrenheit(bool value) {
+	update(config_.weather_fahrenheit, value);
+}
+
+void ConfigStore::set_weather_place(const QString& city, double latitude, double longitude) {
+	// In one go: the island must not ask for a place that is half the old and half the new one.
+	config_.weather_city      = city.toStdString();
+	config_.weather_latitude  = latitude;
+	config_.weather_longitude = longitude;
+	request_save();
+	emit changed();
+}
+
 QString ConfigStore::get_settings_appearance() const {
 	const auto& value{config_.settings_appearance};
 	const bool  is_known{value == Config::k_appearance_light || value == Config::k_appearance_dark};

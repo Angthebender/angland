@@ -22,6 +22,7 @@ enum class Action : uint8_t {
 	Stopwatch,
 	Controls,
 	Calendar,
+	Weather,
 	Wifi,
 	Bluetooth,
 	Glance,
@@ -31,8 +32,9 @@ enum class Action : uint8_t {
 };
 
 /// @brief Command names, in the order of Action. To add an action, add it to both.
-inline constexpr std::array<std::string_view, 11> k_commands{
-	"music", "timer", "stopwatch", "controls", "calendar", "wifi", "bluetooth", "glance", "toggle", "mic", "settings"};
+inline constexpr std::array<std::string_view, 12> k_commands{
+	"music", "timer", "stopwatch", "controls", "calendar", "weather", "wifi", "bluetooth", "glance", "toggle", "mic",
+	"settings"};
 
 /// @brief Most entries read from the config, and the longest text of one; anything past them is ignored.
 inline constexpr std::size_t k_max_entries{32};

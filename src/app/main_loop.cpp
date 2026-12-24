@@ -19,6 +19,7 @@
 #include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
+#include "app/weather.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/calendar/accounts.hpp"
 #include "backend/effects/compositor_effects.hpp"
@@ -103,6 +104,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	SpotifyBridge::append_poll_fds(fds);
 	const size_t bridge_end{fds.size()};
 	Calendars::append_poll_fds(fds);
+	const size_t calendars_end{fds.size()};
+	Weather::append_poll_fds(fds);
 
 	optional<nanoseconds> timeout{};
 	if(is_animating)
@@ -112,7 +115,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 		timeout = max(frame_delay, nanoseconds{0ns});
 	const auto media_deadline{Media::get_next_deadline()};
 	const auto calendar_deadline{Calendars::get_next_deadline()};
-	for(const auto& deadline : {media_deadline, calendar_deadline}) {
+	const auto weather_deadline{Weather::get_next_deadline()};
+	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline}) {
 		if(!deadline)
 			continue;
 		const nanoseconds left{max(nanoseconds{*deadline - steady_clock::now()}, 0ns)};
@@ -158,10 +162,18 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	}
 
 	{
-		const span<const pollfd> calendar_fds{fds.begin() + static_cast<ptrdiff_t>(bridge_end), fds.end()};
+		const span<const pollfd> calendar_fds{
+			fds.begin() + static_cast<ptrdiff_t>(bridge_end), fds.begin() + static_cast<ptrdiff_t>(calendars_end)};
 		if(ranges::any_of(calendar_fds, [](const pollfd& p) { return p.revents != 0; }) ||
 			(calendar_deadline && steady_clock::now() >= *calendar_deadline))
 			Calendars::process(calendar_fds);
+	}
+
+	{
+		const span<const pollfd> weather_fds{fds.begin() + static_cast<ptrdiff_t>(calendars_end), fds.end()};
+		if(ranges::any_of(weather_fds, [](const pollfd& p) { return p.revents != 0; }) ||
+			(weather_deadline && steady_clock::now() >= *weather_deadline))
+			Weather::process(weather_fds);
 	}
 
 	if(fds[3].revents & POLLIN)

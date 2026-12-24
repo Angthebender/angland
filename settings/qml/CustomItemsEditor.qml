@@ -15,16 +15,20 @@ Column {
         {itemId: 2, name: "Battery", icon: "charging-icons/static/battery.png", sample: "80%"},
         // Window counts of workspaces 1 to 5, and the active workspace.
         {itemId: 3, name: "Workspaces", icon: "", sample: "", bars: [2, 1, 3, 0, 1], active: 3},
-        {itemId: 4, name: "Window", icon: "custom-icons/window.png", sample: "Ghostty"}
+        {itemId: 4, name: "Window", icon: "custom-icons/window.png", sample: "Ghostty"},
+        {itemId: 5, name: "Weather", icon: "weather-icons/partly-day.png", sample: "21°"}
     ]
     readonly property int workspacesId: 3
     readonly property int windowId: 4
+    readonly property int weatherId: 5
     // What the island can show on this compositor; an item without support is not offered.
     readonly property bool hasWorkspaces: ConfigStore.workspace_support !== 0
     readonly property bool hasWindowCounts: ConfigStore.workspace_support === 2
+    readonly property bool hasWeather: ConfigStore.weather_city.length > 0
     readonly property bool hasFocusedWindow: ConfigStore.focused_window_support
     readonly property var definitions: allDefinitions.filter(d => (d.itemId !== workspacesId || hasWorkspaces)
-        && (d.itemId !== windowId || hasFocusedWindow))
+        && (d.itemId !== windowId || hasFocusedWindow)
+        && (d.itemId !== weatherId || hasWeather))
 
     // Same gap as the island leaves between items.
     readonly property real gap: ConfigStore.custom_gap
@@ -48,6 +52,7 @@ Column {
     }
 
     Component.onCompleted: load()
+    onHasWeatherChanged: load()
 
     Connections {
         target: ConfigStore

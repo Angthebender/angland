@@ -136,6 +136,17 @@ shared by the island (`src/app/calendars.cpp`) and the settings app.
   20,000 events per calendar, 10,000 dates per month. Events are only in memory.
 - `$XDG_RUNTIME_DIR/angland-<display>-calendars.json` tells the settings app how each calendar is doing: id, result and time.
 
+## Weather
+From open-meteo.com, without a key. `src/backend/weather` makes the links, parses, caches and finds cities; the settings app
+shares it. `src/app/weather.cpp` loads for the island.
+- **Off until a city is chosen.** The service then gets the place rounded to 0.01° (about a kilometer) and nothing else; a
+  city search sends what was typed, when the user presses Search. The user agent is `Angland/1.0`.
+- **One sleeping timer.** A `timerfd` on the wall clock with `TFD_TIMER_CANCEL_ON_SET`: it fires after 30 minutes, and the
+  kernel cancels it when the computer wakes up or the clock is set, which loads again 5 s later. Offline: 1, 2, 4... minutes.
+- **The last answer stays** in `~/.cache/angland/weather.json` (0600). It is shown with its age however old it is; past 90
+  minutes Glance dims it and adds the age. Hours that are over and a rain chance nobody sent are left out, never guessed.
+- Everything is in °C; only text is converted, so the unit changes without loading.
+
 ## Keybinds
 `shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in
 the running Hyprland over its request socket (`src/backend/shortcuts`) and removes them on exit. No file of Hyprland is touched.
