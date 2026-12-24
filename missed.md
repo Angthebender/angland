@@ -59,6 +59,13 @@ Evidence:
 
 ## Open
 
+### M-122 · P2 · untested · the weather after waking from sleep
+Found: 2026-12-24, lead. The kernel cancels the timer on resume and the island loads 5 s later. The computer was not put to
+sleep for the test, so this path is UNVERIFIED on a real suspend. Everything else was watched in the nested session.
+
+### M-123 · P3 · gap · the weather does not notice that the network came back
+Found: 2026-12-24, lead. After being offline it tries again after 1, 2, 4... up to 30 minutes, or when its page opens.
+
 ### M-120 · P3 · design · lyrics are shown nowhere, but their code is still built
 Found: 2026-12-24, lead. The director wants no text in the pill, and that was the only place for them. Lookups are switched off;
 the providers in `src/lyricsmpris` stay until the director says whether lyrics come back somewhere.

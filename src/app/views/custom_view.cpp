@@ -15,7 +15,9 @@
 #include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
+#include "app/weather.hpp"
 #include "backend/app_info.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/sysinfo/usage.hpp"
@@ -77,6 +79,7 @@ enum class Level : uint8_t {
 	Normal,
 	Warning,
 	Error,
+	Faded, // out of date
 };
 
 struct Item {
@@ -115,7 +118,8 @@ struct CachedApp {
 Object::Context*  context{};
 FontHandle        font{};
 Handle            row{};
-Item              cpu{}, memory{}, battery{};
+Item              cpu{}, memory{}, battery{}, weather{};
+string            weather_sprite{}; // what weather.sprite_ points to
 Workspaces        workspaces{};
 WindowItem        window{};
 vector<CachedApp> app_cache{}; // the most recently looked up apps, oldest first
@@ -134,6 +138,8 @@ Color color_of(Level l) {
 			return {1.f, .62f, .04f, 1.f};
 		case Level::Error:
 			return {1.f, .27f, .23f, 1.f};
+		case Level::Faded:
+			return Panel::k_secondary;
 	}
 	unreachable();
 }
@@ -302,6 +308,29 @@ void show_battery() {
 	show(battery, format("{}%", *p->battery_), battery_level(static_cast<uint8_t>(*p->battery_), p->is_plugged_));
 }
 
+// The picture and the temperature; one from hours ago is dimmed and says how old it is.
+void show_weather() {
+	if(!weather.group_)
+		return;
+	context->set_visible(weather.group_, Weather::has_place());
+	const OpenMeteo::Forecast* const forecast{Weather::get_forecast()};
+	if(!forecast)
+		return show(weather, {}, Level::Normal);
+	if(string sprite{format("weather-icons/{}.png", OpenMeteo::get_icon(forecast->code_, forecast->is_day_))};
+		sprite != weather_sprite) {
+		weather_sprite  = std::move(sprite);
+		weather.sprite_ = weather_sprite;
+		load_icon(weather);
+	}
+	const string temperature{Weather::format_temperature(forecast->temperature_)};
+	if(!Weather::is_stale())
+		return show(weather, temperature, Level::Normal);
+	const seconds age{Weather::get_age()};
+	const string  since{age < days{1} ? format("{}h", max<int64_t>(round<hours>(age).count(), 1))
+		: format("{}d", floor<days>(age).count())};
+	show(weather, format("{} · {}", temperature, since), Level::Faded);
+}
+
 // Measures the row now instead of next frame, re-centers it and reports a width change.
 void relayout() {
 	if(!row)
@@ -466,6 +495,7 @@ void show_all() {
 	show(cpu, SysInfo::Usage::get_cpu_text(), busy_level(SysInfo::Usage::get_cpu()));
 	show(memory, SysInfo::Usage::get_memory_text(), busy_level(SysInfo::Usage::get_memory()));
 	show_battery();
+	show_weather();
 }
 
 void on_tick();
@@ -542,6 +572,11 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 				apply_window();
 				break;
 
+			case Settings::CustomItem::Weather:
+				weather_sprite = "weather-icons/cloudy.png";
+				weather        = make_item(weather_sprite);
+				break;
+
 			case Settings::CustomItem::Battery:
 				if(const auto p{SysInfo::get_power()}; p && p->battery_)
 					battery = make_item("charging-icons/static/battery.png", k_battery_icon);
@@ -570,10 +605,32 @@ void stop() {
 	cpu        = {};
 	memory     = {};
 	battery    = {};
+	weather    = {};
 	workspaces = {};
 	// Moved out so their strings are freed; assigning {} would keep the buffers.
 	static_cast<void>(exchange(window, {}));
 	vector<CachedApp>{}.swap(app_cache);
+	string{}.swap(weather_sprite);
+}
+
+void refresh_weather() {
+	if(!weather.group_)
+		return;
+	show_weather();
+	relayout();
+	Island::request_redraw(true);
+}
+
+bool has_weather() {
+	return weather.group_ && Weather::has_place();
+}
+
+bool is_weather_at(float x) {
+	if(!has_weather())
+		return false;
+	const Frame area{context->get_absolute_frame(weather.group_)};
+	const float margin{Settings::get_settings().custom_gap_ * .5f};
+	return x >= area.x_ - margin && x < area.x_ + area.width_ + margin;
 }
 
 bool is_alive() {

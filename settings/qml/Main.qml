@@ -36,6 +36,7 @@ Window {
             {title: "Position", glyph: "position"},
             {title: "Clock", glyph: "clock"},
             {title: "Glance", glyph: "custom"},
+            {title: "Weather", glyph: "weather"},
             {title: "Calendars", glyph: "calendar"},
             {title: "Keybinds", glyph: "keyboard"},
             {title: "Advanced", glyph: "advanced"},
@@ -77,6 +78,9 @@ Window {
             enabled: stack.isEditable
         }
         CustomPage {
+            enabled: stack.isEditable
+        }
+        WeatherPage {
             enabled: stack.isEditable
         }
         CalendarsPage {}

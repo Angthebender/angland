@@ -15,7 +15,7 @@ using namespace std::chrono;
 namespace {
 
 constexpr auto k_timeout{30'000ms};
-constexpr auto k_wait{200ms}; // how long a stopped load() may go on
+constexpr auto k_wait{200ms}; // how long a stopped download() may go on
 
 constexpr array<string_view, 9>
 	k_names{"ok", "unchanged", "offline", "not_found", "denied", "not_calendar", "too_large", "not_secure", "failed"};
@@ -77,7 +77,7 @@ Result judge(const LyricsMpris::Detail::HttpResponse& response) {
 	}
 }
 
-expected<Ics::Calendar, Result> load(const string& link, stop_token stop) {
+expected<string, Result> download(const string& link, stop_token stop) {
 	const auto client{make_client()};
 	if(!client || !client->enqueue(make_request(1, link)))
 		return unexpected(Result::Failed);
@@ -90,19 +90,26 @@ expected<Ics::Calendar, Result> load(const string& link, stop_token stop) {
 			wait = clamp(ceil<milliseconds>(*deadline - steady_clock::now()), 0ms, wait);
 		if(poll(fds.data(), fds.size(), static_cast<int>(wait.count())) == -1 && errno != EINTR)
 			return unexpected(Result::Failed);
-		const auto responses{client->process(fds, steady_clock::now())};
+		auto responses{client->process(fds, steady_clock::now())};
 		if(!responses)
 			return unexpected(Result::Failed);
 		if(responses->empty())
 			continue;
 		if(const Result result{judge(responses->front())}; result != Result::Ok)
 			return unexpected(result);
-		auto calendar{Ics::parse(responses->front().body_, stop)};
-		if(!calendar)
-			return unexpected(Result::NotCalendar);
-		return std::move(*calendar);
+		return std::move(responses->front().body_);
 	}
 	return unexpected(Result::Failed);
+}
+
+expected<Ics::Calendar, Result> load(const string& link, stop_token stop) {
+	const auto body{download(link, stop)};
+	if(!body)
+		return unexpected(body.error());
+	auto calendar{Ics::parse(*body, stop)};
+	if(!calendar)
+		return unexpected(Result::NotCalendar);
+	return std::move(*calendar);
 }
 
 string_view to_string(Result result) {

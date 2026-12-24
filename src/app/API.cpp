@@ -15,9 +15,13 @@
 #include "app/state_manager.hpp"
 #include "app/views/calendar_view.hpp"
 #include "app/views/clock_view.hpp"
+#include "app/views/control_center.hpp"
+#include "app/views/custom_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_view.hpp"
+#include "app/views/weather_view.hpp"
+#include "app/weather.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
@@ -116,6 +120,12 @@ void start_privacy() {
 	Privacy::init(std::move(paths));
 }
 
+void refresh_weather() {
+	WeatherView::refresh();
+	ControlCenter::refresh_weather();
+	CustomView::refresh_weather();
+}
+
 void on_pointer_leave() {
 	Timer::cancel(reveal_timer);
 	reveal_timer = {};
@@ -161,6 +171,7 @@ void init() {
 	Glass::apply(Settings::get_glass());
 	Shortcuts::start(config.shortcuts);
 	Calendars::init(CalendarView::refresh);
+	Weather::init(refresh_weather);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -270,6 +281,7 @@ void apply_config() {
 	CompositorEffects::set_tint(Settings::get_tint()[3]);
 	Glass::apply(Settings::get_glass());
 	Shortcuts::apply(config.shortcuts);
+	Weather::apply_config();
 	if(old.resting_page_ != now.resting_page_)
 		StateManager::set_resting_state(now.resting_page_);
 	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
@@ -281,6 +293,7 @@ void shutdown() {
 	Control::shutdown();
 	Shortcuts::stop();
 	Calendars::shutdown();
+	Weather::shutdown();
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();

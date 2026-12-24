@@ -18,10 +18,11 @@ enum class CustomItem : uint8_t {
 	Battery,
 	Workspaces,
 	Window, // the focused window's app
+	Weather,
 };
 
 /// @brief Number of CustomItem values; anything at or above it is invalid.
-inline constexpr uint8_t k_custom_item_count{5};
+inline constexpr uint8_t k_custom_item_count{6};
 
 /// @brief Allowed range of the custom page refresh interval, in seconds.
 inline constexpr uint16_t k_custom_interval_min{1};
@@ -83,6 +84,11 @@ struct AnglandConfig {
 	std::string resting_page{k_resting_time};
 	// Offer to connect a calendar on the calendar page. Goes off for good once the line was closed.
 	bool calendar_hint{true};
+	// City of the weather, as shown, and where it is. Without a name there is no weather and nothing is loaded.
+	std::string weather_city{};
+	double      weather_latitude{};
+	double      weather_longitude{};
+	bool        weather_fahrenheit{false};
 	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
 	std::string settings_appearance{k_appearance_automatic};
 	// Keys that work everywhere under Hyprland; the island binds them while it runs. None until the user picks some:

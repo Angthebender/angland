@@ -52,6 +52,10 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Control Center**, top to bottom: time and date in one capsule (opens the calendar), battery ring, Silent, Night Mode and
   settings; Wi-Fi and Bluetooth capsules, whose circle switches the radio and whose rest opens its page; one bar per slider.
 - **Sliders** are 40 px capsules that fill from the left, with the glyph inside. No knob, title or number.
+- **Weather:** picture 48 px and temperature 44 px on the left, condition and high and low on the right; two capsules for feels
+  like and rain; six hours below. The header says how old it is. Control Center has its picture beside the date.
+- **Weather in Glance:** picture and temperature, off by default. While music plays, the music page takes its place and leaves
+  8 s after the music; a swipe back to Glance wins until the music stops.
 - **Calendar:** 40 px rows, weekends in secondary white, today in a red circle. Months lie under each other, so the buttons
   point up and down and scrolling moves the same way. The title goes back to today. The locale decides the first weekday.
 - **Events:** up to three 4 px dots under a day, one per calendar in its color, white on today's circle. The chosen day has a

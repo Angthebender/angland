@@ -38,6 +38,7 @@ set(ANGLAND_SETTINGS_QML
         qml/Theme.qml
         qml/TintSwatches.qml
         qml/ToggleSwitch.qml
+        qml/WeatherPage.qml
         qml/WindowThumbnails.qml
 )
 
@@ -52,6 +53,7 @@ qt_add_qml_module(angland_settings
         VERSION 1.0
         QML_FILES ${ANGLAND_SETTINGS_QML}
         SOURCES calendar_store.hpp calendar_store.cpp config_store.hpp config_store.cpp shortcut_store.hpp shortcut_store.cpp
+                weather_store.hpp weather_store.cpp
         RESOURCES angland-settings.png
 )
 
@@ -62,7 +64,7 @@ target_compile_definitions(angland_settings PRIVATE
         ANGLAND_VERSION="${PROJECT_VERSION}"
 )
 target_link_libraries(angland_settings PRIVATE Qt6::Quick Qt6::QuickControls2 angland_config angland_platform angland_wminfo_detect
-        angland_shortcuts angland_calendar PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
+        angland_shortcuts angland_calendar angland_weather PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
 
 set_target_properties(angland_settings PROPERTIES OUTPUT_NAME angland-settings)
 install(TARGETS angland_settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

@@ -14,6 +14,15 @@ void start(Object::Context& ctx, Object::Handle page, FontHandle font, void (*on
 /// @brief Stops refreshing and destroys the page's nodes.
 void stop();
 
+/// @brief Shows the weather as it is known now; does nothing without that item.
+void refresh_weather();
+
+/// @brief Returns true while the page shows the weather.
+[[nodiscard]] bool has_weather();
+
+/// @brief Returns true if the weather is at this x of the surface.
+[[nodiscard]] bool is_weather_at(float x);
+
 /// @brief Returns true between start and stop.
 [[nodiscard]] bool is_alive();
 

@@ -24,6 +24,7 @@
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_ball.hpp"
 #include "app/views/timer_view.hpp"
+#include "app/views/weather_view.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/wayland.hpp"
@@ -63,6 +64,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
 		case StateType::Calendar:
 			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
+		case StateType::Weather:
+			return {.width_ = to_px(WeatherView::k_width), .height_ = to_px(WeatherView::get_height()), .radius_ = WeatherView::k_radius};
 	}
 	return {.width_ = Island::k_rest_width, .height_ = Island::k_rest_height, .radius_ = Island::k_rest_radius};
 }
@@ -109,6 +112,7 @@ bool is_expended(StateType type) {
 		case StateType::Wifi:
 		case StateType::Bluetooth:
 		case StateType::Calendar:
+		case StateType::Weather:
 			return true;
 	}
 
@@ -140,7 +144,9 @@ void start_banner(StateType type) {
 
 void on_bg_click(const Object::Event& e) {
 	if(e.button_ == Object::Button::Left) {
-		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : StateType::MusicPlayer);
+		// The pill opens what it shows: the weather where that is, else the player.
+		const StateType page{SwipeView::is_weather_at(e.x_) ? StateType::Weather : StateType::MusicPlayer};
+		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : page);
 	} else if(e.button_ == Object::Button::Right) {
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : StateType::ControlCenter);
 	}
@@ -282,6 +288,8 @@ void on_wifi_clicked();
 void on_bt_clicked();
 
 void on_date_clicked();
+
+void on_weather_clicked();
 
 void on_settings_clicked();
 
@@ -591,6 +599,7 @@ void toggle_glance() {
 	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the music.
 	const bool is_open{!is_hidden() && !is_expended(Island::get_state()) && resting_state == StateType::Custom};
 	resting_state = is_open ? StateType::Clock : StateType::Custom;
+	SwipeView::choose(resting_state);
 	show(resting_state);
 }
 
@@ -666,6 +675,7 @@ void start_view(const StateType state, const float delay) {
 					.on_wifi_clicked = on_wifi_clicked,
 					.on_bt_clicked   = on_bt_clicked,
 					.on_date_clicked = on_date_clicked,
+					.on_weather_clicked = on_weather_clicked,
 					.on_settings_clicked = on_settings_clicked,
 				}
 				);
@@ -701,6 +711,13 @@ void start_view(const StateType state, const float delay) {
 
 		case StateType::Calendar:
 			CalendarView::start(ctx,
+				bg,
+				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_},
+				on_control_center_back);
+			break;
+
+		case StateType::Weather:
+			WeatherView::start(ctx,
 				bg,
 				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_},
 				on_control_center_back);
@@ -772,6 +789,9 @@ void stop() {
 		case StateType::Calendar:
 			CalendarView::stop();
 			break;
+		case StateType::Weather:
+			WeatherView::stop();
+			break;
 
 		default:
 			break;
@@ -795,6 +815,10 @@ void on_bt_clicked() {
 
 void on_date_clicked() {
 	StateManager::switch_state(StateType::Calendar);
+}
+
+void on_weather_clicked() {
+	StateManager::switch_state(StateType::Weather);
 }
 
 void on_settings_clicked() {

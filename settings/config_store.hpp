@@ -49,6 +49,8 @@ class ConfigStore : public QObject {
 	Q_PROPERTY(int custom_gap_max READ get_custom_gap_max CONSTANT)
 	// True when the pill rests on Glance, false for the time.
 	Q_PROPERTY(bool rests_on_glance READ get_rests_on_glance WRITE set_rests_on_glance NOTIFY changed)
+	Q_PROPERTY(QString weather_city READ get_weather_city NOTIFY changed)
+	Q_PROPERTY(bool weather_fahrenheit READ get_weather_fahrenheit WRITE set_weather_fahrenheit NOTIFY changed)
 	// "automatic", "light" or "dark": the look of this window.
 	Q_PROPERTY(QString settings_appearance READ get_settings_appearance WRITE set_settings_appearance NOTIFY changed)
 	Q_PROPERTY(QString resource_dir READ get_resource_dir CONSTANT)
@@ -111,6 +113,14 @@ public:
 	int        get_custom_gap_min() const { return Config::k_custom_gap_min; }
 	int        get_custom_gap_max() const { return Config::k_custom_gap_max; }
 	bool       get_rests_on_glance() const { return config_.resting_page == Config::k_resting_glance; }
+	QString get_weather_city() const { return QString::fromStdString(config_.weather_city); }
+
+	bool get_weather_fahrenheit() const { return config_.weather_fahrenheit; }
+
+	void set_weather_fahrenheit(bool value);
+	/// @brief Chooses where the weather is from; without a name there is none.
+	Q_INVOKABLE void set_weather_place(const QString& city, double latitude, double longitude);
+
 	QString    get_settings_appearance() const;
 	QString    get_resource_dir() const { return QStringLiteral(ANGLAND_RESOURCE_DIR); }
 	QString    get_short_path() const;
