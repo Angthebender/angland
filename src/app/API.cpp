@@ -157,7 +157,8 @@ void init() {
 	start_privacy();
 	Log::logger(Log::LogLevel::Debug, "Privacy initialized successfully");
 
-	CompositorEffects::start(config.color.get_rgba()[3]);
+	CompositorEffects::start(Settings::get_tint()[3]);
+	Glass::apply(Settings::get_glass());
 	Shortcuts::start(config.shortcuts);
 	Calendars::init(CalendarView::refresh);
 
@@ -266,7 +267,8 @@ void apply_config() {
 	const auto& now{Settings::get_settings()};
 	const auto& config{Config::get_config()};
 	Wayland::set_all_monitors(config.all_monitors);
-	CompositorEffects::set_tint(config.color.get_rgba()[3]);
+	CompositorEffects::set_tint(Settings::get_tint()[3]);
+	Glass::apply(Settings::get_glass());
 	Shortcuts::apply(config.shortcuts);
 	if(old.resting_page_ != now.resting_page_)
 		StateManager::set_resting_state(now.resting_page_);

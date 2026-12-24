@@ -175,7 +175,7 @@ QVariantList ShortcutStore::get_rows() const {
 }
 
 bool ShortcutStore::is_default() const {
-	return config_.get_shortcuts() == Config::AnglandConfig{}.shortcuts;
+	return config_.get_shortcuts() == Config::get_suggested_shortcuts();
 }
 
 void ShortcutStore::set_keys(const QString& action, const QString& keys) {
@@ -222,7 +222,7 @@ void ShortcutStore::replace(const QString& action) {
 }
 
 void ShortcutStore::restore_defaults() {
-	config_.set_shortcuts(Config::AnglandConfig{}.shortcuts);
+	config_.set_shortcuts(Config::get_suggested_shortcuts());
 }
 
 void ShortcutStore::capture(bool is_on) {

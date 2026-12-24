@@ -95,7 +95,7 @@ SettingsPage {
 
     PushButton {
         anchors.right: parent.right
-        text: "Restore Defaults"
+        text: "Use Suggested Keybinds"
         enabled: !ShortcutStore.is_default
         opacity: enabled ? 1 : 0.4
         onClicked: ShortcutStore.restore_defaults()

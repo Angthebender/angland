@@ -108,7 +108,7 @@ void test_entries() {
 		{.chord = {k_super, "T"}, .action = Action::Timer},
 		{.chord = {k_super, "G"}, .action = Action::Glance, .can_replace = true},
 	});
-	CHECK(read_entries(Config::AnglandConfig{}.shortcuts).size() == 5);
+	CHECK(read_entries(Config::get_suggested_shortcuts()).size() == 5);
 }
 
 void test_quoting() {
@@ -323,7 +323,7 @@ void test_session(const filesystem::path& dir) {
 		hyprland.add({.modmask = 65, .key = "M", .description = "Mail"});
 		hyprland.add({.modmask = 64, .key = "Q", .description = "Angland Settings: wifi"}); // left by a crash
 
-		auto shortcuts{Config::AnglandConfig{}.shortcuts};
+		auto shortcuts{Config::get_suggested_shortcuts()};
 		Shortcuts::start(shortcuts);
 		auto binds{hyprland.get_binds()};
 		CHECK(count_ours(binds) == 4 && binds.size() == 5); // all but music, and the person's own
@@ -360,7 +360,7 @@ void test_speed(const filesystem::path& dir) {
 	FakeHyprland hyprland{dir};
 	for(int i{}; i < 150; ++i)
 		hyprland.add({.modmask = 64, .key = format("F{}", i), .description = "Something the person has bound"});
-	const auto shortcuts{Config::AnglandConfig{}.shortcuts};
+	const auto shortcuts{Config::get_suggested_shortcuts()};
 	auto       began{Clock::now()};
 	Shortcuts::start(shortcuts);
 	println("5 binds next to 150 others: {:.2f} ms", ms(Clock::now() - began));

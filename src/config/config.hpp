@@ -60,6 +60,9 @@ inline constexpr std::string_view k_appearance_automatic{"automatic"};
 inline constexpr std::string_view k_appearance_light{"light"};
 inline constexpr std::string_view k_appearance_dark{"dark"};
 
+/// @brief Highest `liquid` and `frost`.
+inline constexpr uint8_t k_glass_max{100};
+
 /// @brief Configuration persisted as JSON; member names are the serialized keys, initializers the defaults.
 struct AnglandConfig {
 	// Space reserved for the island, from the screen edge. k_zone_auto leaves the same gap below the pill as above it.
@@ -72,6 +75,9 @@ struct AnglandConfig {
 	bool     all_monitors{true};
 	uint16_t fps{0};
 	bool     blur{true};
+	// Liquid Glass, where Hyprland runs hyprglass: how much the rim bends and how soft the middle is, 0 to 100.
+	uint8_t  liquid{50};
+	uint8_t  frost{50};
 	bool     twenty_four_h{false};
 	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
 	std::string resting_page{k_resting_time};
@@ -79,14 +85,9 @@ struct AnglandConfig {
 	bool calendar_hint{true};
 	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
 	std::string settings_appearance{k_appearance_automatic};
-	// Keys that work everywhere under Hyprland; the island binds them while it runs.
-	std::vector<Shortcut> shortcuts{
-		{.keys = "SUPER + SHIFT + T", .action = "timer"},
-		{.keys = "SUPER + SHIFT + M", .action = "music"},
-		{.keys = "SUPER + SHIFT + C", .action = "controls"},
-		{.keys = "SUPER + SHIFT + G", .action = "glance"},
-		{.keys = "SUPER + SHIFT + F", .action = "toggle"},
-	};
+	// Keys that work everywhere under Hyprland; the island binds them while it runs. None until the user picks some:
+	// binding keys changes the user's session.
+	std::vector<Shortcut> shortcuts{};
 	// Custom page items, left to right.
 	std::vector<CustomItem> custom_items{CustomItem::Cpu, CustomItem::Ram, CustomItem::Battery};
 	// Seconds between custom page refreshes; every item refreshes on the same tick.
@@ -98,6 +99,17 @@ struct AnglandConfig {
 
 	bool operator==(const AnglandConfig&) const = default;
 };
+
+/// @brief Returns the shortcuts the settings suggest.
+[[nodiscard]] inline std::vector<Shortcut> get_suggested_shortcuts() {
+	return {
+		{.keys = "SUPER + SHIFT + T", .action = "timer"},
+		{.keys = "SUPER + SHIFT + M", .action = "music"},
+		{.keys = "SUPER + SHIFT + C", .action = "controls"},
+		{.keys = "SUPER + SHIFT + G", .action = "glance"},
+		{.keys = "SUPER + SHIFT + F", .action = "toggle"},
+	};
+}
 
 /// @brief Loads the config file, writing the default config first if it is missing.
 void init();

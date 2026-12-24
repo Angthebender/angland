@@ -3,7 +3,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "backend/effects/glass.hpp"
 #include "config/config.hpp"
+#include "utils/color.hpp"
 #include "utils/struct.hpp"
 
 namespace Settings {
@@ -26,6 +28,12 @@ struct AppSettings {
 
 /// @brief Returns the loaded application settings.
 [[nodiscard]] const AppSettings& get_settings();
+
+/// @brief Returns the island's color, never so clear that glass would find no shape to fill.
+[[nodiscard]] Color get_tint();
+
+/// @brief Returns the look of the glass behind the island.
+[[nodiscard]] Glass::Look get_glass();
 
 /// @brief Applies the loaded config to the settings.
 void init();

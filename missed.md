@@ -13,6 +13,20 @@ Everything that was missed, broken, skipped or assumed. Add an entry the moment 
 
 ## Template
 ```text
+### M-113 · P1 · untested · keybinds from Settings were never tried with real key presses
+Found: 2026-12-23, lead. The test needs the director's yes. Until then there are none by default; the Keybinds page suggests five.
+
+### M-110 · P1 · untested · Liquid Glass on the real desktop
+Found: 2026-12-23, lead. Seen only in the nested session: 4K at scale 2 and 1080p, captures, CPU equal to the black pill.
+Not measured: GPU time on the real 240 Hz screens, and with a video moving behind the island. The user has to add one line.
+
+### M-111 · P2 · gap · the island cannot show dark text on a bright window
+Found: 2026-12-23, lead. Apple's glass flips its text; ours dims the glass (white text about 4:1 in Clear, 6:1 in Regular,
+computed from the shader, secondary text less).
+
+### M-112 · P3 · gap · the preview in Settings draws no bent edge
+Found: 2026-12-23, lead. It shows tint and blur only; the real pill at the top of the screen changes live.
+
 ### M-095 · P2 · perf · the open page of a timer under six minutes redrew at 30 fps
 Found: 2026-12-23, lead, measuring after the merge: 2 % and 122 wakeups/s with 5 min left, 5 wakeups/s with 20 min
 Where: `clock_tools.cpp`, `get_next()`: whole seconds divided by 360 gave 0. Fixed the same day; waiting for the test-engineer.
@@ -514,6 +528,7 @@ ARCHITECTURE says to report NVIDIA separately; ask the user whether the budgets 
 ### M-006 · P2 · assumption · hyprglass can be tuned live for one layer
 Found: planning, from its README only
 What should happen: slider changes reach the island's preset through `hyprctl eval`. Not tested. Settle in the phase 3 spike.
+Settled 2026-12-23 by the lead: `eval` does not apply presets, a config reload does. See ARCHITECTURE, Glass. Waiting for the test-engineer.
 
 ### M-005 · P2 · gap · visualizer cannot show loudness
 Where: `src/backend/sysinfo/spectrum.cpp`

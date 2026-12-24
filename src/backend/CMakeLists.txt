@@ -4,6 +4,7 @@ add_library(angland_platform STATIC
         timer.cpp
         wayland.cpp
         effects/compositor_effects.cpp
+        effects/glass.cpp
         effects/hyprland.cpp
         effects/swayfx.cpp
         ${PROJECT_SOURCE_DIR}/third_party/wayland/wlr-layer-shell-unstable-v1-protocol.c

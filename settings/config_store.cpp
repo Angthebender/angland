@@ -6,11 +6,14 @@
 #include <optional>
 #include <utility>
 
+#include <QClipboard>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QUrl>
 
+#include "backend/effects/glass.hpp"
 #include "backend/wminfo/probe.hpp"
 #include "config/config.hpp"
 
@@ -42,6 +45,8 @@ ConfigStore::ConfigStore(QObject* parent) : QObject{parent} {
 	config_                      = Config::get_config();
 	workspace_support_           = static_cast<int>(WmInfo::probe_support());
 	is_focused_window_supported_ = WmInfo::probe_focused_window();
+
+	check_glass();
 
 	save_timer_.setSingleShot(true);
 	save_timer_.setInterval(k_save_interval_ms);
@@ -178,12 +183,18 @@ void ConfigStore::set_transparency(int value) {
 	set_color(color);
 }
 
-void ConfigStore::set_look(const QString& tint, int transparency, bool blur) {
+void ConfigStore::set_look(const QString& tint, int transparency, bool blur, int liquid, int frost) {
 	const auto color{to_color(tint, to_alpha(transparency))};
-	if(!color || (color->to_string() == config_.color.to_string() && blur == config_.blur))
+	if(!color)
 		return;
-	config_.color = *color;
-	config_.blur  = blur;
+	auto next{config_};
+	next.color  = *color;
+	next.blur   = blur;
+	next.liquid = static_cast<uint8_t>(std::clamp(liquid, 0, int{Config::k_glass_max}));
+	next.frost  = static_cast<uint8_t>(std::clamp(frost, 0, int{Config::k_glass_max}));
+	if(next == config_)
+		return;
+	config_ = std::move(next);
 	request_save();
 	emit changed();
 }
@@ -206,6 +217,30 @@ void ConfigStore::set_fps(int value) {
 
 void ConfigStore::set_blur(bool value) {
 	update(config_.blur, value);
+}
+
+void ConfigStore::set_liquid(int value) {
+	update(config_.liquid, std::clamp(value, 0, int{Config::k_glass_max}));
+}
+
+void ConfigStore::set_frost(int value) {
+	update(config_.frost, std::clamp(value, 0, int{Config::k_glass_max}));
+}
+
+QString ConfigStore::get_glass_line() const {
+	return QStringLiteral("pcall(dofile, os.getenv(\"HOME\") .. \"/.config/angland/glass.lua\")");
+}
+
+void ConfigStore::check_glass() {
+	const auto state{static_cast<GlassState>(Glass::probe())};
+	if(state == glass_state_)
+		return;
+	glass_state_ = state;
+	emit glass_state_changed();
+}
+
+void ConfigStore::copy(const QString& text) {
+	QGuiApplication::clipboard()->setText(text);
 }
 
 void ConfigStore::set_twenty_four_h(bool value) {
