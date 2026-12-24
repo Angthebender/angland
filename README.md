@@ -42,7 +42,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Every monitor.** Each one draws at its own refresh rate and scale.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** keybinds from Settings that work everywhere, notifications.
+**On the way:** notifications, battery and charging, AirPods-style popups.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
@@ -97,6 +97,9 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
 
 ## Keybinds
+
+Use **Settings > Keybinds**: click an action and press the keys. They work while Angland runs and never touch your config.
+If you would rather write them yourself:
 
 Every page is also a command, so any key can open it. For Hyprland:
 
