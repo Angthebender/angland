@@ -19,7 +19,6 @@ enum class Update : uint8_t {
 	None    = 0,
 	State   = 1, // track, playback, position, capabilities, errors
 	Artwork = 2, // get_artwork() changed (possibly to none)
-	Lyrics  = 4, // lyrics document / current line / search state
 };
 
 /// @brief Combines two update flags.
@@ -43,9 +42,6 @@ void shutdown();
 
 /// @brief Returns the current player state snapshot, or nullptr.
 [[nodiscard]] const LyricsMpris::State* get_state();
-
-/// @brief Returns the active lyric line, or an empty view. Valid until the next process().
-[[nodiscard]] std::string_view get_current_lyric();
 
 /// @brief Returns the estimated playback position.
 [[nodiscard]] LyricsMpris::Milliseconds get_position();

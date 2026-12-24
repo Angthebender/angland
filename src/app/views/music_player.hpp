@@ -21,6 +21,12 @@ struct Fonts {
 /// @brief Builds and starts the music player view on the given background.
 void start(Object::Context& ctx, Object::Handle bg, const Fonts& fonts);
 
+/// @brief Returns the part of the content that is not shared with the pill, or an empty handle.
+[[nodiscard]] Object::Handle get_rest();
+
+/// @brief Creates the note that stands in for artwork, 28 px a side.
+Object::Handle make_note(Object::Context& ctx, Object::Handle parent);
+
 /// @brief Stops the music player. Destroys its content only while that still belongs to the background,
 /// so a caller may take the content away first, e.g. to fade it out.
 void stop();

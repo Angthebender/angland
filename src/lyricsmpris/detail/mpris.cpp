@@ -52,6 +52,26 @@ Milliseconds estimated_position(const State& state, Clock::time_point now) {
 	return Milliseconds{static_cast<int64_t>(value)};
 }
 
+void take_position(State& state, Reading& last, Milliseconds reported, Clock::time_point now) {
+	using chrono::operator""s;
+	constexpr auto k_stuck_after{1.5s}; // longer than the second between two readings
+	reported = max(reported, Milliseconds{});
+	if(reported != last.value_) {
+		if(last.value_ >= Milliseconds{})
+			state.has_position_ = true;
+		last = {reported, now};
+	} else if(reported == Milliseconds{} && state.playback_ == Playback::Playing && now - last.since_ >= k_stuck_after) {
+		state.has_position_ = false;
+	}
+	// Some players cut the position to whole seconds. Where that agrees with the estimate, the estimate knows more,
+	// and following the player would pull the time back.
+	const auto estimate{estimated_position(state, now)};
+	if(reported % 1s == Milliseconds{} && estimate >= reported && estimate - reported < 1s)
+		return;
+	state.position_   = reported;
+	state.sampled_at_ = now;
+}
+
 struct Mpris::Pending {
 	Mpris*       self_{};
 	Call         kind_{};
@@ -338,8 +358,8 @@ int Mpris::read_properties(sd_bus_message* message, Player& player) {
 	const auto old_rate{state.playback_rate_};
 	state.position_   = estimated_position(state, now);
 	state.sampled_at_ = now;
-	bool has_position{};
-	int  result{sd_bus_message_enter_container(message, 'a', "{sv}")};
+	optional<Milliseconds> reported{};
+	int                    result{sd_bus_message_enter_container(message, 'a', "{sv}")};
 	if(result < 0)
 		return result;
 	while((result = sd_bus_message_enter_container(message, 'e', "sv")) > 0) {
@@ -370,8 +390,7 @@ int Mpris::read_properties(sd_bus_message* message, Player& player) {
 			int64_t position{};
 			if((result = sd_bus_message_read(message, "x", &position)) < 0)
 				return result;
-			state.position_ = Milliseconds{max<int64_t>(position / 1000, 0)};
-			has_position    = true;
+			reported = Milliseconds{position / 1000};
 		} else if(strcmp(signature, "b") == 0) {
 			int value{};
 			if((result = sd_bus_message_read(message, "b", &value)) < 0)
@@ -403,9 +422,12 @@ int Mpris::read_properties(sd_bus_message* message, Player& player) {
 		old_track != state.track_id_ || old_title != state.title_ || old_url != state.media_url_};
 	if(has_track_changed) {
 		++player.track_revision_;
-		if(!has_position)
-			state.position_ = Milliseconds{};
+		state.position_ = Milliseconds{};
 	}
+	if(has_track_changed || old_playback != state.playback_)
+		player.reading_.since_ = now;
+	if(reported)
+		take_position(state, player.reading_, *reported, now);
 	player.is_valid_  = true;
 	state.has_player_ = true;
 	++player.properties_revision_;
@@ -413,7 +435,7 @@ int Mpris::read_properties(sd_bus_message* message, Player& player) {
 	if(state.playback_ == Playback::Playing &&
 		(old_playback != Playback::Playing || has_track_changed || !player.last_active_))
 		player.last_active_ = ++activity_;
-	if(!has_position && (has_track_changed || old_playback != state.playback_ || old_rate != state.playback_rate_))
+	if(!reported && (has_track_changed || old_playback != state.playback_ || old_rate != state.playback_rate_))
 		request_position(state.service_);
 	return 0;
 }
@@ -468,9 +490,11 @@ void Mpris::reply(sd_bus_message* message, Pending& pending) {
 		if(result >= 0)
 			result = sd_bus_message_read(message, "x", &value);
 		if(result >= 0) {
-			player->state_.position_   = Milliseconds{max<int64_t>(0, value / 1000)};
-			player->state_.sampled_at_ = Clock::now();
-			++revision_;
+			const auto before{player->state_.sampled_at_};
+			const bool had_position{player->state_.has_position_};
+			take_position(player->state_, player->reading_, Milliseconds{value / 1000}, Clock::now());
+			if(before != player->state_.sampled_at_ || had_position != player->state_.has_position_)
+				++revision_;
 		}
 	}
 	if(result < 0)
@@ -538,8 +562,10 @@ void Mpris::player_signal(sd_bus_message* message, Player& selected) {
 			error_ = bus_error(result);
 			return;
 		}
-		player->state_.position_   = Milliseconds{max<int64_t>(0, position / 1000)};
-		player->state_.sampled_at_ = Clock::now();
+		player->state_.position_     = Milliseconds{max<int64_t>(0, position / 1000)};
+		player->state_.sampled_at_   = Clock::now();
+		player->state_.has_position_ = true;
+		player->reading_             = {player->state_.position_, player->state_.sampled_at_};
 		// Invalidate an older Get(Position) response arriving after this signal.
 		++player->properties_revision_;
 		++revision_;
@@ -672,6 +698,7 @@ expected<void, Error> Mpris::set_position(string_view service, string_view track
 	pending_.push_back(std::move(call));
 	player->state_.position_   = Milliseconds{max<int64_t>(0, position.count())};
 	player->state_.sampled_at_ = Clock::now();
+	player->reading_           = {player->state_.position_, player->state_.sampled_at_};
 	++player->properties_revision_;
 	++revision_;
 	return {};

@@ -89,9 +89,6 @@ void set_digits(Object::Context& ctx, Digits& digits, std::string_view text);
 /// @brief Returns the width `text` takes in `digits`; every digit counts the same.
 [[nodiscard]] float digits_width(const Digits& digits, std::string_view text);
 
-/// @brief Creates a rounded cover box and returns the image node inside it.
-Object::Handle make_art(Object::Context& ctx, Object::Handle parent, const Frame& frame, const Color& placeholder);
-
 /// @brief Uploads the current cover into `image`, hiding it when there is none.
 void refresh_art(Object::Context& ctx, Object::Handle image);
 

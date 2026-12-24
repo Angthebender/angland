@@ -19,8 +19,6 @@ using Object::Handle;
 
 namespace {
 
-constexpr float k_art_radius{7.f};
-
 constexpr Timing k_bar_settle{250.f, Ease::OutCubic};
 constexpr Color  k_bar_rest{1.f, 1.f, 1.f, .4f};
 constexpr float  k_presence_step{.2f};  // per frame at 30 fps: dots wake up over 150 ms
@@ -190,21 +188,6 @@ void set_digits(Object::Context& ctx, Digits& digits, string_view text) {
 
 float digits_width(const Digits& digits, string_view text) {
 	return accumulate(text.begin(), text.end(), 0.f, [&](float w, char c) { return w + cell_width(digits, c); });
-}
-
-Handle make_art(Object::Context& ctx, Handle parent, const Frame& frame, const Color& placeholder) {
-	const Handle box{
-		ctx.create_rect(parent, Object::RectDesc{.frame_ = frame, .color_ = placeholder, .radius_ = k_art_radius}),};
-	const Handle art{ctx.create_image(box,
-			Object::ImageDesc{
-				.frame_   = {.x_ = 0.f, .y_ = 0.f, .width_ = frame.width_, .height_ = frame.height_},
-				.texture_ = {},
-				.radius_  = k_art_radius,
-			}),
-	};
-	ctx.set_size_mode(art, Object::Axis::Horizontal, Object::SizeMode::Fixed);
-	ctx.set_size_mode(art, Object::Axis::Vertical, Object::SizeMode::Fixed);
-	return art;
 }
 
 void refresh_art(Object::Context& ctx, Handle image) {

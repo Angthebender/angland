@@ -214,7 +214,12 @@ Looks like the small one in the iPhone's island: a few rounded bars, always calm
 **Player.** 372 x 148, radius 36. Margins are measured to the ink: 16 above and left of the artwork, right of the last bar, and
 below the play glyph. Artwork 56 with a concentric radius of 20. Play and pause are 22 high, previous and next 15. The progress
 bar is 4 high and 8 while hovered or dragged; it is white, so the visualizer is the only color. Times keep one width per
-digit. Hovering a button shows a round `fill`, pressing it `fill_hover`.
+digit: elapsed on the left, length on the right, `--:--` for what the player does not tell. Hovering a button shows a round
+`fill`, pressing it `fill_hover`.
+
+**Pill.** 140 x 38, as wide as the clock. Only the artwork (26, radius 9, 7 from the left) and the bars (13 from the right), no
+text. Without a cover both sizes show the same note on `fill`. Artwork and bars are one pair of nodes that the pill and the
+player hand to each other (`MusicParts`): they travel on the island's own spring, the title comes in at the artwork's side.
 
 **Shape.** Every bar is a pill 4 px wide: a circle when silent, and never smaller. It grows from the middle in whole pixels,
 two at a time, so both ends stay sharp. Compact: 5 bars, 2 px gap, up to 18 high. Expanded: 7 bars, 3 px gap, up to 28 high.

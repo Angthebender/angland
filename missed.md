@@ -59,6 +59,13 @@ Evidence:
 
 ## Open
 
+### M-120 · P3 · design · lyrics are shown nowhere, but their code is still built
+Found: 2026-12-24, lead. The director wants no text in the pill, and that was the only place for them. Lookups are switched off;
+the providers in `src/lyricsmpris` stay until the director says whether lyrics come back somewhere.
+
+### M-121 · P3 · gap · README pictures show the old bars and times
+Found: 2026-12-24, lead. `docs/images/hero.png` and `states.png` were taken before the pill bars and the total time.
+
 ### M-116 · P1 · bug · the player shows no progress for some browser pages
 Found: 2026-12-24, by the director; cause found by the lead before any fix.
 Not the units: Position, `mpris:length` and `Seeked` are all microseconds and converted right, and a normal track advances.
@@ -66,14 +73,19 @@ Cause: Firefox 161 reports `Position 0` and leaves out `mpris:length` while a pa
 endless stream, or cleared its position state (all three reproduced in the rig with test pages; one element is fine). The
 director's own Firefox was in that state. The player then draws 0:00 without a fill, and starts again at 0:00 each time it is
 opened. MPRIS has no other source for the number, so it has to say "unknown" and not 0:00.
+Changed: `take_position()` notices a stuck 0 and the player shows `--:--` instead of a false 0:00 (`tests/position_test.cpp`, and
+the three test pages in the rig). The number itself has to come from the browser. Waiting for the test-engineer.
 
 ### M-117 · P2 · gap · Position is read once per opening, so a wrong estimate stays wrong
 Found: 2026-12-24, lead. `position_resync_interval_` is 0. Firefox also floors Position to whole seconds, so a plain re-read
 would pull the bar back by up to a second.
+Changed: read once a second while the open player plays. Seek, drag, pause and skip match the bus in the rig. Waiting for the
+test-engineer.
 
 ### M-118 · P3 · bug · a skip in Firefox drops the length for 50 to 85 ms
 Found: 2026-12-24, lead, watching the bus. The metadata comes at least twice, first without `mpris:length`; the bar must not
 lay itself out for a track without an end in between.
+Changed: the bar waits 300 ms for a length before it shows a track without one. Waiting for the test-engineer.
 
 ### M-119 · P3 · untested · no judge has reviewed music, visualizer, icons, weather and devices
 Found: 2026-12-24, lead. The judges run as subagents and nobody asked for those; the lead checked the work alone.
@@ -145,6 +157,7 @@ display, and the blur strips of `Liquid::get_boxes` on a compositor whose blur i
 Found: 2026-12-23, ui-engineer (liquid), while fitting the ball. Calculated, not seen: 640 + 31 px for two dots, times 1.03 for
 the hover, is 691 px; the surface has 680. With one dot it is 679 and fits. The ends would be cut off by 5 px each.
 Not from the ball: with a ball out, pages stop at 528 px, which leaves room for two dots, the hover and the ball.
+2026-12-24: the music page is 140 px now, so this can only happen to Glance.
 
 ### M-091 · P1 · bug · a wide page and a ball emptied the texture pool
 Found: 2026-12-23, ui-engineer (liquid), a very long title on the lyrics page, a dot, then `angland timer 9m`
@@ -279,6 +292,8 @@ Where: `src/app/views/swipe_view.cpp`, `on_tick()`. `Widgets::set_bars` now retu
 Found: 2026-12-23, ui-engineer
 What should happen: DESIGN sections 1 and 7, they travel from the lyrics page. Needs shared nodes across views in the state manager.
 Also skipped: the title scrolling once on open (it is elided).
+Changed 2026-12-24: artwork and bars are shared nodes (`MusicParts`) and travel both ways, also when reversed halfway (filmed in
+the rig). The title still does not scroll. Waiting for the test-engineer.
 
 ### M-033 · P3 · gap · `fill` and `fill_hover` have no shared token file
 Found: 2026-12-23, ui-engineer

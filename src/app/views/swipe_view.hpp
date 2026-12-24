@@ -5,13 +5,12 @@
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// Collapsed island: the clock, with lyrics (drag right) and the custom page, called Glance (drag left).
+// Collapsed island: the clock, with the music page (drag right) and the custom page, called Glance (drag left).
 namespace SwipeView {
 
 /// @brief Font handles used by the collapsed pages.
 struct Fonts {
 	FontHandle clock_{};
-	FontHandle text_{};
 };
 
 /// @brief Registers the context, fonts and page callback.
@@ -22,7 +21,7 @@ void init(Object::Context& ctx,
 	void (*on_page)(StateType),
 	void (*on_lift)(float dy, bool is_released));
 
-/// @brief Builds the pages on the background, showing `page` (Clock, Lyrics or Custom).
+/// @brief Builds the pages on the background, showing `page` (Clock, Music or Custom).
 void start(Object::Handle bg, StateType page);
 
 /// @brief Destroys the pages and unbinds the drag handlers.

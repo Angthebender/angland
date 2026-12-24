@@ -16,9 +16,16 @@
 
 namespace LyricsMpris::Detail {
 
+/// @brief The position a player reported last, and since when it has not changed while it could have.
+struct Reading {
+	Milliseconds      value_{-1};
+	Clock::time_point since_{};
+};
+
 /// @brief Snapshot of one discovered MPRIS player.
 struct Player {
 	State       state_{};
+	Reading     reading_{};
 	std::string owner_{};
 	std::string inline_lyrics_{};
 	size_t      lyrics_hash_{};
@@ -33,6 +40,9 @@ struct Player {
 
 /// @brief Estimates playback position from the last sampled state.
 Milliseconds estimated_position(const State& state, Clock::time_point now);
+
+/// @brief Takes over a position the player reported, and finds out whether it reports one at all.
+void take_position(State& state, Reading& last, Milliseconds reported, Clock::time_point now);
 
 /// @brief Reads player metadata and sends MPRIS playback commands.
 class Mpris {

@@ -17,6 +17,7 @@
 #include "app/views/cc_bt.hpp"
 #include "app/views/cc_wifi.hpp"
 #include "app/views/control_center.hpp"
+#include "app/views/music_parts.hpp"
 #include "app/views/music_player.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/swipe_view.hpp"
@@ -47,7 +48,7 @@ constexpr uint32_t to_px(float size) {
 StateSize size_of(StateType t) {
 	switch(t) {
 		case StateType::Clock:
-		case StateType::Lyrics:
+		case StateType::Music:
 		case StateType::Custom:
 			return {.width_ = SwipeView::get_width(t), .height_ = 38, .radius_ = 19};
 		case StateType::MusicPlayer:
@@ -98,7 +99,7 @@ void place_root() {
 bool is_expended(StateType type) {
 	switch(type) {
 		case StateType::Clock:
-		case StateType::Lyrics:
+		case StateType::Music:
 		case StateType::Custom:
 		case StateType::Osd:
 			return false;
@@ -246,11 +247,23 @@ void fade_out(const vector<Object::Handle>& ghosts) {
 	}
 }
 
-void fade_in(const float delay) {
+[[nodiscard]] bool has_inside(const Object::Handle outer, Object::Handle inner) {
+	while(inner && inner != outer)
+		inner = ctx.parent(inner);
+	return inner == outer;
+}
+
+// Parts that came along from the last view are there already; only what is around them fades in.
+void fade_in(const float delay, const bool has_shared_parts) {
 	vector<Object::Handle> kids{};
-	for(const Object::Handle h : ctx.children(bg))
-		if(!ctx.is_ghost(h))
+	for(const Object::Handle h : ctx.children(bg)) {
+		if(ctx.is_ghost(h))
+			continue;
+		if(!has_shared_parts || !has_inside(h, MusicParts::get_root()))
 			kids.push_back(h);
+		else if(const Object::Handle rest{MusicPlayerView::get_rest()})
+			kids.push_back(rest);
+	}
 	for(const Object::Handle h : kids) {
 		ctx.set_opacity(h, 0.f);
 		ctx.animate(Object::TAnimDesc{
@@ -339,7 +352,7 @@ void make_room_for_ball() {
 		return;
 	Widgets::reserve_ball(has_ball);
 	const StateType state{Island::get_state()};
-	if(has_ball && (state == StateType::Lyrics || state == StateType::Custom) && !ctx.is_dragging() && !StateManager::is_hidden() &&
+	if(has_ball && state == StateType::Custom && !ctx.is_dragging() && !StateManager::is_hidden() &&
 		static_cast<float>(SwipeView::get_width(state)) > Widgets::get_page_max_width())
 		start_view(state, 0.f);
 }
@@ -379,7 +392,7 @@ void init(const Resources& arg_resources) {
 	ctx.on(bg, Object::EventType::HoverEnter | Object::EventType::HoverLeave, on_hovered);
 
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
-	SwipeView::init(ctx, {.clock_ = resources.main_font_, .text_ = resources.title_}, on_swipe_page, on_lift);
+	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift);
 	TimerView::init();
 	StatusItems::init(ctx, on_status_resize);
 	Drop::init(ctx, root, bg, on_drop_click);
@@ -467,7 +480,7 @@ void hide() {
 	move_island(get_hidden_y(), Springs::k_collapse, [] {
 		if(!Island::get_island().is_hidden_)
 			return;
-		// Nobody can see it: no clock, no lyrics, no bars.
+		// Nobody can see it: no clock, no bars.
 		stop();
 		Island::set_priority(Island::k_priority_normal);
 	});
@@ -575,7 +588,7 @@ void set_resting_state(const StateType page) {
 }
 
 void toggle_glance() {
-	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the lyrics.
+	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the music.
 	const bool is_open{!is_hidden() && !is_expended(Island::get_state()) && resting_state == StateType::Custom};
 	resting_state = is_open ? StateType::Clock : StateType::Custom;
 	show(resting_state);
@@ -608,6 +621,8 @@ void refresh_size() {
 
 namespace {
 void start_view(const StateType state, const float delay) {
+	const auto                   is_music = [](StateType t) { return t == StateType::Music || t == StateType::MusicPlayer; };
+	const bool                   has_shared_parts{is_music(state) && is_music(Island::get_state()) && MusicParts::pick_up()};
 	const vector<Object::Handle> ghosts{take_ghosts()};
 	StateManager::stop();
 	// The next state looks up again whatever fallback it needs, e.g. for a CJK title.
@@ -623,7 +638,7 @@ void start_view(const StateType state, const float delay) {
 
 	switch(state) {
 		case StateType::Clock:
-		case StateType::Lyrics:
+		case StateType::Music:
 		case StateType::Custom:
 			SwipeView::start(bg, state);
 			break;
@@ -695,9 +710,10 @@ void start_view(const StateType state, const float delay) {
 	if(has_banner(state))
 		start_banner(state);
 	ctx.set_clip(bg, true);
-	fade_in(delay + Timings::k_content_in_delay);
+	fade_in(delay + Timings::k_content_in_delay, has_shared_parts);
 	fade_out(ghosts);
 	resize(size_with_banner(state), is_expended(state), delay);
+	MusicParts::land();
 	// Closing a panel does not answer the alert it showed: it hangs under the pill from now on.
 	if(!is_expended(state) && TimerView::is_alerting())
 		start_timer_page();
@@ -734,7 +750,7 @@ void handle_key(const Wayland::KeyEvent& event) {
 void stop() {
 	switch(Island::get_state()) {
 		case StateType::Clock:
-		case StateType::Lyrics:
+		case StateType::Music:
 		case StateType::Custom:
 			SwipeView::stop();
 			break;
