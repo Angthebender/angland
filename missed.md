@@ -36,6 +36,19 @@ Evidence:
 
 ## Open
 
+### M-107 · P3 · bug · one warning for every try during an outage
+Found: 2026-12-23, calendar branch, after seven hours without the test server: 36 equal lines
+Where: `src/app/calendars.cpp`, `finish()`
+Changed: only a new kind of failure is logged. Three more tries in a row added no line. Waiting for the test-engineer.
+
+### M-106 · P2 · perf · opening the calendar often takes a resting island over 40 MB
+Found: 2026-12-23, calendar branch, 200 times open and closed in the test rig (GLES, NVIDIA)
+Where: `/dev/nvidiactl` mappings, 4 MB after the start and 16 MB from about the 100th opening on, then flat
+What happens: PSS at rest goes from 30.4 to 42.5 MB without a calendar and from 32.1 to 45.1 MB with three, so it is not the
+events. A shorter run of the build without this branch (16 openings) grew as much as this one without calendars. Private
+anonymous memory grew by 1.0 and 1.2 MB in 200 cycles; the budget says less than 1 MB. Not looked into any further; Intel
+and AMD are UNVERIFIED.
+
 ### M-105 · P2 · untested · no real calendar was ever loaded
 Found: 2026-12-23, calendar branch
 Where: `src/backend/calendar/`, `settings/qml/CalendarsPage.qml`

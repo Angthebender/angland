@@ -113,10 +113,10 @@ void plan_next() {
 // Something ended, well or not.
 void finish(Source& source, Feed::Result result) {
 	source.request_ = 0;
-	source.result_  = result;
+	const Feed::Result before{exchange(source.result_, result)};
 	if(!is_failure(result))
 		source.updated_ = system_clock::now();
-	else
+	else if(result != before) // a night without a network is one line, not one for every try
 		Log::logger(Log::LogLevel::Warning,
 			"Calendars: calendar {} did not load ({})",
 			source.account_.id_,
