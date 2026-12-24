@@ -8,6 +8,8 @@ RowLayout {
 
     property int value
     property string name
+    // Report a drag once, when it ends.
+    property bool settles: false
     signal moved(int value)
 
     spacing: 8
@@ -25,7 +27,10 @@ RowLayout {
         snapMode: Slider.SnapAlways
         value: root.value
         Accessible.name: root.name
-        onMoved: root.moved(Math.round(value))
+        onMoved: if (!root.settles || !pressed)
+            root.moved(Math.round(value))
+        onPressedChanged: if (root.settles && !pressed)
+            root.moved(Math.round(value))
 
         background: Rectangle {
             y: (slider.height - height) / 2
@@ -78,7 +83,7 @@ RowLayout {
     TextLabel {
         Layout.preferredWidth: 36
         horizontalAlignment: Text.AlignRight
-        text: root.value + "%"
+        text: (root.settles ? Math.round(slider.value) : root.value) + "%"
         color: Theme.secondary
     }
 }

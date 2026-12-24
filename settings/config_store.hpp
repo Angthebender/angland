@@ -29,6 +29,11 @@ class ConfigStore : public QObject {
 	Q_PROPERTY(int transparency READ get_transparency WRITE set_transparency NOTIFY changed)
 	Q_PROPERTY(int fps READ get_fps WRITE set_fps NOTIFY changed)
 	Q_PROPERTY(bool blur READ get_blur WRITE set_blur NOTIFY changed)
+	Q_PROPERTY(int liquid READ get_liquid WRITE set_liquid NOTIFY changed)
+	Q_PROPERTY(int frost READ get_frost WRITE set_frost NOTIFY changed)
+	Q_PROPERTY(GlassState glass_state READ get_glass_state NOTIFY glass_state_changed)
+	// What the user adds to hyprland.lua so that Hyprland loads the glass.
+	Q_PROPERTY(QString glass_line READ get_glass_line CONSTANT)
 	Q_PROPERTY(bool twenty_four_h READ get_twenty_four_h WRITE set_twenty_four_h NOTIFY changed)
 	Q_PROPERTY(QList<int> custom_items READ get_custom_items WRITE set_custom_items NOTIFY changed)
 	Q_PROPERTY(int custom_interval READ get_custom_interval WRITE set_custom_interval NOTIFY changed)
@@ -60,6 +65,14 @@ public:
 	};
 	Q_ENUM(FileState)
 
+	/// @brief Whether Hyprland can bend what is behind the island; see Glass::State.
+	enum class GlassState {
+		NoPlugin,
+		NoLine,
+		Ready,
+	};
+	Q_ENUM(GlassState)
+
 	/// @brief Loads the config file, creating it with defaults if it is missing.
 	explicit ConfigStore(QObject* parent = nullptr);
 
@@ -76,6 +89,10 @@ public:
 	int        get_transparency() const;
 	int        get_fps() const { return config_.fps; }
 	bool       get_blur() const { return config_.blur; }
+	int        get_liquid() const { return config_.liquid; }
+	int        get_frost() const { return config_.frost; }
+	GlassState get_glass_state() const { return glass_state_; }
+	QString    get_glass_line() const;
 	bool       get_twenty_four_h() const { return config_.twenty_four_h; }
 	QList<int> get_custom_items() const;
 	int        get_custom_interval() const { return config_.custom_interval; }
@@ -101,14 +118,22 @@ public:
 	void set_transparency(int value);
 	void set_fps(int value);
 	void set_blur(bool value);
+	void set_liquid(int value);
+	void set_frost(int value);
 	void set_twenty_four_h(bool value);
 	void set_custom_items(const QList<int>& value);
 	void set_custom_interval(int value);
 	void set_custom_workspaces(int value);
 	void set_custom_gap(int value);
 
-	/// @brief Sets tint, transparency and blur together, as one change.
-	Q_INVOKABLE void set_look(const QString& tint, int transparency, bool blur);
+	/// @brief Sets the parts of a style together, as one change.
+	Q_INVOKABLE void set_look(const QString& tint, int transparency, bool blur, int liquid, int frost);
+
+	/// @brief Asks Hyprland again whether it can show the glass.
+	Q_INVOKABLE void check_glass();
+
+	/// @brief Puts text on the clipboard.
+	Q_INVOKABLE void copy(const QString& text);
 
 	/// @brief After a failure, writes the unsaved change again or reads the file again.
 	Q_INVOKABLE void retry();
@@ -119,12 +144,14 @@ public:
 signals:
 	void changed();
 	void file_state_changed();
+	void glass_state_changed();
 
 private:
 	Config::AnglandConfig config_{};
 	int                   workspace_support_{};
 	bool                  is_focused_window_supported_{};
 	FileState             file_state_{FileState::Ok};
+	GlassState            glass_state_{GlassState::NoPlugin};
 	bool                  has_unsaved_{};
 	QTimer                save_timer_{};
 	QFileSystemWatcher    watcher_{};

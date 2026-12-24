@@ -154,7 +154,8 @@ void init() {
 	start_privacy();
 	Log::logger(Log::LogLevel::Debug, "Privacy initialized successfully");
 
-	CompositorEffects::start(config.color.get_rgba()[3]);
+	CompositorEffects::start(Settings::get_tint()[3]);
+	Glass::apply(Settings::get_glass());
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -261,7 +262,8 @@ void apply_config() {
 	const auto& now{Settings::get_settings()};
 	const auto& config{Config::get_config()};
 	Wayland::set_all_monitors(config.all_monitors);
-	CompositorEffects::set_tint(config.color.get_rgba()[3]);
+	CompositorEffects::set_tint(Settings::get_tint()[3]);
+	Glass::apply(Settings::get_glass());
 	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
 		old.custom_interval_ != now.custom_interval_ || old.custom_workspaces_ != now.custom_workspaces_ ||
 		old.custom_gap_ != now.custom_gap_);

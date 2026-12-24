@@ -36,11 +36,13 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
 - **Lyrics.** Drag the pill sideways while a song plays.
+- **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
+  plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
 - **Every monitor.** Each one draws at its own refresh rate and scale.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** your own calendar (Google, iCloud, Outlook), keybinds from Settings, notifications, Liquid Glass.
+**On the way:** your own calendar (Google, iCloud, Outlook), keybinds from Settings, notifications.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.

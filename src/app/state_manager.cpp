@@ -349,7 +349,6 @@ namespace StateManager {
 void init(const Resources& arg_resources) {
 	resources = arg_resources;
 
-	const Config::AnglandConfig& config{Config::get_config()};
 	anchor_top = Settings::get_settings().anchor_top_;
 	root = ctx.create_root(Island::k_rest_width, Island::k_rest_height);
 
@@ -363,7 +362,7 @@ void init(const Resources& arg_resources) {
 				.height_ = static_cast<float>(Island::k_rest_height),
 			},
 
-			.color_  = config.color,
+			.color_  = Settings::get_tint(),
 			.radius_ = Island::k_rest_radius,
 			.light_  = Island::k_edge_light,
 		});
@@ -568,7 +567,7 @@ StateType get_resting_state() {
 
 void apply_config(const bool should_rebuild) {
 	anchor_top = Settings::get_settings().anchor_top_;
-	ctx.rect(bg).set_color(Config::get_config().color);
+	ctx.rect(bg).set_color(Settings::get_tint());
 	place_root();
 	apply_zone();
 	if(should_rebuild && !is_hidden() && !is_expended(Island::get_state()))

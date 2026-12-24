@@ -20,6 +20,23 @@ const AppSettings& get_settings() {
 	return settings;
 }
 
+Color get_tint() {
+	Color color{Config::get_config().color};
+	color[3] = max(color[3], Glass::k_min_alpha);
+	return color;
+}
+
+Glass::Look get_glass() {
+	const Config::AnglandConfig& config{Config::get_config()};
+	// The last step below solid still lets something through.
+	constexpr float k_solid{.995f};
+	return {
+		.liquid_ = min(config.liquid, Config::k_glass_max),
+		.frost_  = min(config.frost, Config::k_glass_max),
+		.is_on_  = config.color.get_rgba()[3] < k_solid,
+	};
+}
+
 void init() {
 	const Config::AnglandConfig& config{Config::get_config()};
 	settings.fps_     = config.fps;

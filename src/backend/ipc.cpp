@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
+#include <format>
 
 #include <unistd.h>
 #include <sys/socket.h>
@@ -16,7 +18,7 @@ using namespace std;
 
 namespace Ipc {
 
-int connect_unix(string_view path, string_view tag) {
+int connect_unix(string_view path, string_view tag, chrono::milliseconds timeout) {
 	sockaddr_un addr{.sun_family = AF_UNIX, .sun_path = {}};
 	if(path.size() >= sizeof(addr.sun_path)) {
 		Log::logger(Log::LogLevel::Warning, R"_({}: socket path too long, path="{}")_", tag, path);
@@ -29,14 +31,16 @@ int connect_unix(string_view path, string_view tag) {
 		Log::logger(Log::LogLevel::Warning, "{}: socket failed: {}", tag, strerror(errno));
 		return -1;
 	}
+	const auto    secs{chrono::duration_cast<chrono::seconds>(timeout)};
+	const timeval limit{.tv_sec = secs.count(), .tv_usec = chrono::microseconds{timeout - secs}.count()};
+	// Before connecting: a full backlog blocks there, and the send timeout covers it.
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
 	if(connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) == -1) {
 		Log::logger(Log::LogLevel::Warning, R"_({}: connect failed: {}, path="{}")_", tag, strerror(errno), path);
 		close(fd);
 		return -1;
 	}
-	constexpr timeval k_timeout{.tv_sec = 1, .tv_usec = 0};
-	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &k_timeout, sizeof(k_timeout));
-	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &k_timeout, sizeof(k_timeout));
 	return fd;
 }
 
@@ -69,6 +73,79 @@ bool read_exact(int fd, char* out, size_t size, string_view tag) {
 		got += static_cast<size_t>(n);
 	}
 	return true;
+}
+
+}
+
+namespace Ipc::Island {
+
+optional<sockaddr_un> get_address() {
+	const char* const runtime{getenv("XDG_RUNTIME_DIR")};
+	const char* const display{getenv("WAYLAND_DISPLAY")};
+	if(!runtime || !*runtime)
+		return nullopt;
+	string_view name{display && *display ? display : "wayland-0"};
+	name.remove_prefix(name.find_last_of('/') + 1); // it may be a full path
+	const string path{format("{}/angland-{}.sock", runtime, name)};
+	sockaddr_un  address{.sun_family = AF_UNIX, .sun_path = {}};
+	if(path.size() >= sizeof(address.sun_path))
+		return nullopt;
+	ranges::copy(path, address.sun_path);
+	return address;
+}
+
+int connect_running() {
+	const auto address{get_address()};
+	if(!address)
+		return -1;
+	const int client{socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0)};
+	if(client != -1 && connect(client, reinterpret_cast<const sockaddr*>(&*address), sizeof(*address)) == -1) {
+		close(client);
+		return -1;
+	}
+	return client;
+}
+
+}
+
+namespace Ipc::Hyprland {
+
+string get_socket_dir() {
+	const char* const runtime{getenv("XDG_RUNTIME_DIR")};
+	const char* const signature{getenv("HYPRLAND_INSTANCE_SIGNATURE")};
+	if(!runtime || !*runtime || !signature || !*signature)
+		return {};
+	return format("{}/hypr/{}/", runtime, signature);
+}
+
+string request(string_view command, string_view tag, chrono::milliseconds timeout) {
+	const string dir{get_socket_dir()};
+	if(dir.empty())
+		return {};
+	const int fd{connect_unix(dir + ".socket.sock", tag, timeout)};
+	if(fd == -1)
+		return {};
+	string reply{};
+	if(send_all(fd, command, tag)) {
+		array<char, 4096> buffer{};
+		while(reply.size() < I3::k_max_message) {
+			const ssize_t n{read(fd, buffer.data(), buffer.size())};
+			if(n > 0) {
+				reply.append(buffer.data(), static_cast<size_t>(n));
+				continue;
+			}
+			if(n == -1 && errno == EINTR)
+				continue;
+			if(n == -1) {
+				// Half an answer is worse than none.
+				Log::logger(Log::LogLevel::Warning, "{}: read failed: {}", tag, strerror(errno));
+				reply.clear();
+			}
+			break;
+		}
+	}
+	close(fd);
+	return reply;
 }
 
 }

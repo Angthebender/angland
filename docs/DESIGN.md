@@ -118,8 +118,9 @@ effect sparingly **[HIG]**. A slider knob or switch may take a glass highlight o
 | Preset | Transparency | Blur | Liquid | Notes |
 | --- | --- | --- | --- | --- |
 | **Island** | 0 | 0 | 0 | Opaque black, as on the iPhone **[HIG]** |
-| **Regular** (default) | 45 | 60 | 50 | Blurred and readable; for text-heavy views |
-| **Clear** | 65 | 15 | 80 | For rich wallpapers. Apple suggests about 35 % dark dimming on bright content **[HIG]** |
+| **Regular** | 88 | 50 | 50 | With hyprglass. Readable over anything; the glass dims what is bright |
+| **Clear** | 92 | 10 | 75 | With hyprglass. Nearly water; for looking at |
+| Without hyprglass | 45 / 65 | on | none | Regular / Clear with Hyprland's blur; the tint does the dimming |
 | **Custom** | n/a | n/a | n/a | Selected automatically when a slider moves |
 
 ### Sliders (each 0-100, live, no restart)
@@ -147,17 +148,10 @@ start and shown in Settings:
 
 Settings must say this plainly, e.g. "Real refraction needs the hyprglass plugin." Never show a slider that does nothing.
 
-### Tier A starting values (tune by eye)
-With `L` = liquid / 100 and `B` = blur / 100:
-
-| hyprglass option | Value |
-| --- | --- |
-| `blur_strength` | `3.0 * B` |
-| `refraction_strength` | `0.9 * L` |
-| `lens_distortion` | `0.6 * L` |
-| `chromatic_aberration` | `0.3 * L` |
-| `specular_strength` | `0.8 * L` |
-| `fresnel_strength` | `0.6 * L` |
+### Tier A values
+Tuned by eye over stripes, text, white paper and saturated color; the formulas are in `Glass::build()`. "Blur" above is
+called **Frost** in Settings when the glass is on: it softens and dims the middle. "Liquid" is the rim: how wide, how
+high and how strongly it bends, splits color and shines.
 
 ### Edge light
 The island is lit from the top left, like an app icon: a 1 px line and a soft 7 px glow, brightest in the top left corner,

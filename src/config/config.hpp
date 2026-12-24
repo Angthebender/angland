@@ -40,6 +40,9 @@ inline constexpr int16_t k_zone_auto{-1};
 inline constexpr int16_t k_anchor_top_min{0};
 inline constexpr int16_t k_anchor_top_max{40};
 
+/// @brief Highest `liquid` and `frost`.
+inline constexpr uint8_t k_glass_max{100};
+
 /// @brief Configuration persisted as JSON; member names are the serialized keys, initializers the defaults.
 struct AnglandConfig {
 	// Space reserved for the island, from the screen edge. k_zone_auto leaves the same gap below the pill as above it.
@@ -52,6 +55,9 @@ struct AnglandConfig {
 	bool     all_monitors{true};
 	uint16_t fps{0};
 	bool     blur{true};
+	// Liquid Glass, where Hyprland runs hyprglass: how much the rim bends and how soft the middle is, 0 to 100.
+	uint8_t  liquid{50};
+	uint8_t  frost{50};
 	bool     twenty_four_h{false};
 	// Custom page items, left to right.
 	std::vector<CustomItem> custom_items{CustomItem::Cpu, CustomItem::Ram, CustomItem::Battery};
