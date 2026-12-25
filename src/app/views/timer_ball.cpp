@@ -10,6 +10,7 @@
 #include "app/island.hpp"
 #include "app/views/digits.hpp"
 #include "app/views/palette.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
 
 using namespace std;
@@ -51,8 +52,8 @@ void init(Object::Context& ctx, const Handle parent, const FontHandle font) {
 		box, Object::RectDesc{.frame_ = {.width_ = k_hand, .height_ = k_hand}, .color_ = Palette::k_orange, .radius_ = k_hand * .5f});
 	const Handle row{ctx.create_group(box, {.width_ = k_ball, .height_ = k_ball})};
 	ctx.set_layout(row, Widgets::row(0.f));
-	digits.start(ctx, row, font, Digits::measure(font), Color::k_white);
-	word = Widgets::make_text(ctx, row, font, Color::k_white);
+	digits.start(ctx, row, font, Digits::measure(font), Panel::k_primary);
+	word = Widgets::make_text(ctx, row, font, Panel::k_primary);
 }
 
 bool set_clock(const optional<Clock>& clock) {

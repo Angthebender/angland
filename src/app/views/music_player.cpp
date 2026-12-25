@@ -16,6 +16,7 @@
 #include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/views/music_parts.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/sysinfo/spectrum.hpp"
 #include "backend/timer.hpp"
@@ -828,7 +829,7 @@ constexpr float k_aa{1.f};
 	const Handle h{context->create_text(parent, {})};
 	// Redrawn by the scene when the output scale changes, so edges stay crisp.
 	context->text(h)
-		.set_color(Color::k_white)
+		.set_color(Panel::k_primary)
 		.set_raster(
 			[](float scale, float sub_x, float sub_y, uintptr_t g) {
 				return make_glyph(static_cast<Glyph>(g), scale, sub_x, sub_y);
@@ -880,7 +881,7 @@ constexpr float k_aa{1.f};
 
 void build_header() {
 	n.lines_  = context->create_group(n.player_, {0.f, 0.f, 0.f, 0.f});
-	n.title_  = Widgets::make_text(*context, n.lines_, fonts.title_, Color::k_white);
+	n.title_  = Widgets::make_text(*context, n.lines_, fonts.title_, Panel::k_primary);
 	n.artist_ = Widgets::make_text(*context, n.lines_, fonts.artist_, {1.f, 1.f, 1.f, k_secondary});
 }
 
@@ -909,7 +910,7 @@ void build_progress() {
 		{.frame_ = {0.f, 0.f, 0.f, k_bar_rest_h}, .color_ = k_fill_hover, .radius_ = k_bar_touch_h * .5f});
 	context->set_clip(n.track_, true); // the fill starts inside the track's round end
 	n.fill_ = context->create_rect(n.track_,
-		{.frame_ = {0.f, 0.f, 0.f, k_bar_rest_h}, .color_ = Color::k_white, .radius_ = k_bar_touch_h * .5f});
+		{.frame_ = {0.f, 0.f, 0.f, k_bar_rest_h}, .color_ = Panel::k_primary, .radius_ = k_bar_touch_h * .5f});
 	context->on(n.scrub_,
 		Object::EventType::HoverEnter | Object::EventType::HoverLeave | Object::EventType::Press |
 			Object::EventType::Release | Object::EventType::DragStart | Object::EventType::Drag |

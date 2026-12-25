@@ -305,7 +305,7 @@ void build_header() {
 
 	const Handle left{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center})};
 	Panel::make_back(*context, left, on_back_click);
-	context->text(Widgets::make_text(*context, left, fonts.major_font, Color::k_white)).set_text("Wi-Fi");
+	context->text(Widgets::make_text(*context, left, fonts.major_font, Panel::k_primary)).set_text("Wi-Fi");
 
 	n.track_ = Panel::make_switch(*context, header, on_toggle_click);
 }
@@ -318,11 +318,11 @@ void build_current() {
 
 	const Handle slot{context->create_group(n.current_row_, {.width_ = k_slot, .height_ = k_slot})};
 	context->set_layout(slot, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-	Panel::make_icon(*context, slot, "wifi_3", k_icon, Color::k_white);
+	Panel::make_icon(*context, slot, "wifi_3", k_icon, Panel::k_primary);
 
 	const Handle text{Panel::make_box(*context, n.current_row_, {.spacing_ = 2.f, .dir_ = Object::Direction::Column})};
 	context->set_size_mode(text, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	n.current_name_   = Widgets::make_text(*context, text, fonts.label_font, Color::k_white);
+	n.current_name_   = Widgets::make_text(*context, text, fonts.label_font, Panel::k_primary);
 	n.current_status_ = Widgets::make_text(*context, text, fonts.caption_font, Panel::k_secondary);
 
 	Panel::make_icon(*context, n.current_row_, "check", k_mark, Panel::k_accent);
@@ -333,7 +333,7 @@ void build_prompt() {
 	n.prompt_label_ = make_label(n.prompt_, {});
 	context->set_visible(n.prompt_, false);
 	n.message_ = make_label(n.content_, {});
-	context->text(n.message_).set_color(Color::k_white);
+	context->text(n.message_).set_color(Panel::k_primary);
 	context->set_visible(n.message_, false);
 }
 
@@ -373,11 +373,11 @@ void build_others() {
 
 		const Handle slot{context->create_group(r.box, {.width_ = k_slot, .height_ = k_slot})};
 		context->set_layout(slot, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-		r.icon = Panel::make_icon(*context, slot, "wifi_1", k_icon, Color::k_white);
+		r.icon = Panel::make_icon(*context, slot, "wifi_1", k_icon, Panel::k_primary);
 
 		const Handle name_box{Panel::make_box(*context, r.box, {})};
 		context->set_size_mode(name_box, Object::Axis::Horizontal, Object::SizeMode::Grow);
-		r.name = Widgets::make_text(*context, name_box, fonts.label_font, Color::k_white);
+		r.name = Widgets::make_text(*context, name_box, fonts.label_font, Panel::k_primary);
 		r.lock = Panel::make_icon(*context, r.box, "lock", k_mark, Panel::k_tertiary);
 	}
 }

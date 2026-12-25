@@ -139,7 +139,7 @@ void build_battery(int percent, float delay) {
 			.thickness_ = k_ring_line,
 		})};
 	const string text{to_string(percent)};
-	const Handle number{Widgets::make_text(*context, battery, fonts.caption_, Color::k_white)};
+	const Handle number{Widgets::make_text(*context, battery, fonts.caption_, Panel::k_primary)};
 	context->text(number).set_text(text);
 	const Widgets::Ink ink{Widgets::get_ink(fonts.caption_, "0")};
 	context->set_pos(number,
@@ -182,7 +182,7 @@ void build(Handle bg) {
 	const Handle text{context->create_group(
 		content, {.x_ = k_text_x - k_text_drift, .y_ = 0.f, .width_ = text_width, .height_ = DeviceView::k_height})};
 	const float  top{(DeviceView::k_height - 2.f * k_line - k_lines_gap) / 2.f};
-	place_text(text, fonts.title_, Color::k_white, name, top);
+	place_text(text, fonts.title_, Panel::k_primary, name, top);
 	place_text(text, fonts.body_, Panel::k_secondary, state, top + k_line + k_lines_gap);
 	fade_in(text, k_text_delay);
 	context->animate(Object::SAnimDesc{

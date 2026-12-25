@@ -5,6 +5,7 @@
 
 #include <xkbcommon/xkbcommon-keysyms.h>
 
+#include "app/views/panel.hpp"
 #include "widgets.hpp"
 #include "graphics/text.hpp"
 #include "utils/memory.hpp"
@@ -84,12 +85,12 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 	placeholder_ = make_label(k_placeholder);
 	ctx.text(placeholder_).set_text(desc.placeholder_);
 	if(!desc.is_password_)
-		label_ = make_label(Color::k_white);
+		label_ = make_label(Panel::k_primary);
 
 	caret_node_ = ctx.create_rect(line_,
 		Object::RectDesc{
 			.frame_  = {.y_ = (k_height - k_caret_height) / 2.f, .width_ = k_caret_width, .height_ = k_caret_height},
-			.color_  = Color::k_white,
+			.color_  = Panel::k_primary,
 			.radius_ = k_caret_width / 2.f,
 		});
 
@@ -199,7 +200,7 @@ float TextField::refresh_dots() {
 						.width_  = k_dot,
 						.height_ = k_dot,
 					},
-				.color_  = Color::k_white,
+				.color_  = Panel::k_primary,
 				.radius_ = k_dot / 2.f,
 			}));
 	return static_cast<float>(count_chars(string_view{text_}.substr(0, caret_))) * k_dot_step;

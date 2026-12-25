@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "app/settings.hpp"
+#include "app/views/panel.hpp"
 #include "backend/sysinfo/spectrum.hpp"
 #include "graphics/text.hpp"
 #include "music/media.hpp"
@@ -150,7 +151,7 @@ Digits make_digits(Object::Context& ctx, Handle parent, FontHandle font, bool is
 	Digits d{.font_ = font, .is_trailing_ = is_trailing};
 	d.group_ = ctx.create_group(parent, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = 0.f});
 	for(Handle& cell : d.cells_)
-		cell = make_text(ctx, d.group_, font, Color::k_white);
+		cell = make_text(ctx, d.group_, font, Panel::k_primary);
 	for(const char c : string_view{"0123456789"})
 		d.digit_width_ = max(d.digit_width_, round(Text::draw({&c, 1}, font).advance_x_));
 	return d;

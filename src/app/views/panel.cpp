@@ -142,7 +142,7 @@ Handle make_round_button(Object::Context& ctx,
 		k_button / 2.f,
 		Style::Filled,
 		on_click)};
-	make_icon(ctx, h, icon, icon_size, Color::k_white);
+	make_icon(ctx, h, icon, icon_size, Panel::k_primary);
 	return h;
 }
 

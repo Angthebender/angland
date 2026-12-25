@@ -266,7 +266,7 @@ void dress(Button& b, const string_view glyph, const Look look) {
 														  : Panel::k_fill_hover);
 	context->image(b.icon_).set_tint(look == Look::Solid ? Palette::k_on_orange
 			: look == Look::Tinted                         ? Palette::k_orange
-														   : Color::k_white);
+														   : Panel::k_primary);
 	if(glyph == b.glyph_)
 		return;
 	const bool is_change{!b.glyph_.empty()};
@@ -474,7 +474,7 @@ void build_wheels() {
 			Object::LayoutData layout{Widgets::row(0.f)};
 			layout.justify_ = Object::Justify::End;
 			context->set_layout(row.box_, layout);
-			row.text_ = Widgets::make_text(*context, row.box_, large_font, Color::k_white);
+			row.text_ = Widgets::make_text(*context, row.box_, large_font, Panel::k_primary);
 		}
 		make_label(w.view_, {.x_ = k_unit_x, .y_ = band_y + 1.f, .width_ = k_unit_width, .height_ = k_row}, fonts.body_,
 			Panel::k_secondary, k_units[i], Object::Justify::Start);
@@ -497,7 +497,7 @@ void build_presets() {
 				.radius_ = k_preset_height * .5f,
 			})};
 		context->set_layout(chip, Widgets::row(0.f));
-		context->text(Widgets::make_text(*context, chip, fonts.body_, Color::k_white)).set_text(format("{} min", k_presets[i]));
+		context->text(Widgets::make_text(*context, chip, fonts.body_, Panel::k_primary)).set_text(format("{} min", k_presets[i]));
 		context->set_tag(chip, static_cast<uint32_t>(k_presets[i]));
 		add_feel(chip);
 		context->on_click(chip, [](const Object::Event& e) {
@@ -516,7 +516,7 @@ void show_time(const Frame& frame, const string text) {
 		is_large = should_be_large;
 		const Handle box{context->create_group(n.body_, frame)};
 		context->set_layout(box, Widgets::row(0.f));
-		digits.start(*context, box, is_large ? large_font : big_font, is_large ? large : big, Color::k_white);
+		digits.start(*context, box, is_large ? large_font : big_font, is_large ? large : big, Panel::k_primary);
 	}
 	digits.set_text(text);
 }
@@ -549,7 +549,7 @@ void build_laps(const bool should_animate) {
 			Object::RectDesc{.frame_ = {.x_ = k_lap_inset, .y_ = y, .width_ = width, .height_ = k_line}, .color_ = Panel::k_fill});
 		const Frame row{.x_ = k_lap_inset, .y_ = y, .width_ = width, .height_ = k_lap_height};
 		make_label(list, row, fonts.body_, Panel::k_secondary, format("Lap {}", lap.number_), Object::Justify::Start);
-		make_label(list, row, fonts.body_, Color::k_white, ClockMath::format_hundredths(lap.time_), Object::Justify::End);
+		make_label(list, row, fonts.body_, Panel::k_primary, ClockMath::format_hundredths(lap.time_), Object::Justify::End);
 		y += k_lap_height;
 	}
 	if(!should_animate || laps.empty())
@@ -579,7 +579,7 @@ void build_alert_text(const Handle parent, const Frame& ring, const float ring_l
 	layout.align_   = is_one_line ? Object::Alignment::Center : Object::Alignment::Start;
 	layout.justify_ = is_one_line ? Object::Justify::Start : Object::Justify::Center;
 	context->set_layout(box, layout);
-	context->text(Widgets::make_text(*context, box, fonts.title_, Color::k_white)).set_text("Timer");
+	context->text(Widgets::make_text(*context, box, fonts.title_, Panel::k_primary)).set_text("Timer");
 	context->text(Widgets::make_text(*context, box, fonts.body_, Palette::k_orange)).set_text(length);
 }
 
@@ -604,7 +604,7 @@ void build_header() {
 			{.x_ = static_cast<float>(i) * k_switch_width * .5f, .width_ = k_switch_width * .5f, .height_ = k_switch_height})};
 		context->set_layout(half, Widgets::row(0.f));
 		context->set_tag(half, static_cast<uint32_t>(i));
-		n.tabs_[i] = Widgets::make_text(*context, half, fonts.body_, Color::k_white);
+		n.tabs_[i] = Widgets::make_text(*context, half, fonts.body_, Panel::k_primary);
 		context->text(n.tabs_[i]).set_text(k_names[i]);
 		context->on_click(half, [](const Object::Event& e) { TimerView::select(static_cast<TimerView::Tab>(e.tag_)); });
 	}
@@ -615,7 +615,7 @@ void refresh_header(const bool should_animate) {
 	Widgets::move_to(*context, n.thumb_, Prop::X, k_switch_inset + static_cast<float>(selected) * k_thumb_width, should_animate);
 	const array is_busy{ClockTools::get_countdown_phase() != Phase::Idle, ClockTools::get_stopwatch_phase() == Phase::Running};
 	for(size_t i{}; i < n.tabs_.size(); ++i)
-		context->text(n.tabs_[i]).set_color(i == selected ? Color::k_white : is_busy[i] ? Palette::k_orange : Panel::k_secondary);
+		context->text(n.tabs_[i]).set_color(i == selected ? Panel::k_primary : is_busy[i] ? Palette::k_orange : Panel::k_secondary);
 }
 
 void refresh_time() {
@@ -650,7 +650,7 @@ void refresh_controls(const bool should_animate) {
 			place(n.secondary_, left, k_ring_center, true, should_animate);
 			const auto end{system_clock::now() + duration_cast<system_clock::duration>(ClockTools::get_countdown_left())};
 			context->text(n.caption_).set_text(is_running ? "Ends " + Widgets::format_time(end) : "Paused");
-			digits.set_color(is_running ? Color::k_white : Panel::k_secondary);
+			digits.set_color(is_running ? Panel::k_primary : Panel::k_secondary);
 			break;
 		}
 		case Scene::Stopwatch: {

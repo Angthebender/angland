@@ -167,7 +167,7 @@ void (*on_resize)(){};
 Color color_of(Level l) {
 	switch(l) {
 		case Level::Normal:
-			return Color::k_white;
+			return Panel::k_primary;
 		case Level::Warning:
 			return {1.f, .62f, .04f, 1.f};
 		case Level::Error:
@@ -232,7 +232,7 @@ Item make_item(string_view sprite, float size = k_icon) {
 		Object::ImageDesc{.frame_ = {.x_ = 0.f, .y_ = 0.f, .width_ = size, .height_ = size}});
 	context->set_size_mode(item.icon_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
 	context->set_size_mode(item.icon_, Object::Axis::Vertical, Object::SizeMode::Fixed);
-	item.value_ = Widgets::make_text(*context, item.group_, font, Color::k_white);
+	item.value_ = Widgets::make_text(*context, item.group_, font, Panel::k_primary);
 	load_icon(item);
 	return item;
 }
@@ -594,7 +594,7 @@ void apply_window() {
 	window.is_shown_ = true;
 
 	const bool  is_desktop{app_id.empty()};
-	const Color color{is_desktop ? k_desktop_color : Color::k_white};
+	const Color color{is_desktop ? k_desktop_color : Panel::k_primary};
 	const Item& item{window.item_};
 	context->image(item.icon_).set_tint(color);
 	context->text(item.value_).set_color(color);
@@ -714,7 +714,7 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 				break;
 
 			case Settings::CustomItem::Clock:
-				clock_item.text_ = Widgets::make_text(ctx, row, font, Color::k_white);
+				clock_item.text_ = Widgets::make_text(ctx, row, font, Panel::k_primary);
 				break;
 
 			case Settings::CustomItem::Volume:

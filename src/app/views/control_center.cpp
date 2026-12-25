@@ -192,7 +192,7 @@ void set_switch(Id id, bool is_on, bool should_animate) {
 
 void set_label(Id id, string& cache, string_view text, bool is_connected) {
 	const Handle label{get(id).label};
-	context->text(label).set_color(is_connected ? Color::k_white : Panel::k_secondary);
+	context->text(label).set_color(is_connected ? Panel::k_primary : Panel::k_secondary);
 	if(text == cache)
 		return;
 	cache = text;
@@ -415,7 +415,7 @@ void update_header() {
 	context->set_visible(n.battery_bolt_, p->is_plugged_);
 	context->ring(n.battery_ring_)
 		.set_progress(static_cast<float>(percent) / 100.f)
-		.set_color(p->is_plugged_ ? Panel::k_green : percent <= k_battery_low ? Panel::k_red : Color::k_white);
+		.set_color(p->is_plugged_ ? Panel::k_green : percent <= k_battery_low ? Panel::k_red : Panel::k_primary);
 }
 
 void on_tick() {
@@ -443,7 +443,7 @@ void build_header() {
 		 .dir_     = Object::Direction::Column,
 		 .justify_ = Object::Justify::Center});
 	context->set_size_mode(date, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	n.time_ = Widgets::make_text(*context, date, fonts.major_font, Color::k_white);
+	n.time_ = Widgets::make_text(*context, date, fonts.major_font, Panel::k_primary);
 	n.date_ = Widgets::make_text(*context, date, fonts.caption_font, Panel::k_secondary);
 
 	n.weather_ = Panel::make_button(*context,
@@ -465,7 +465,7 @@ void build_header() {
 		 .align_   = Object::Alignment::Center,
 		 .justify_ = Object::Justify::Center});
 	n.battery_bolt_ = Panel::make_icon(*context, n.battery_ring_, "bolt", k_bolt, Panel::k_green);
-	n.battery_num_  = Widgets::make_text(*context, n.battery_ring_, fonts.caption_font, Color::k_white);
+	n.battery_num_  = Widgets::make_text(*context, n.battery_ring_, fonts.caption_font, Panel::k_primary);
 
 	make_switch(right, Id::Mute, "bell");
 	set_switch(Id::Mute, Modes::is_silent(), false);

@@ -113,7 +113,7 @@ exception to "never use color alone". A running timer or stopwatch is not a sign
 - Inter, falling back to the system sans. Medium weight or heavier **[HIG]**. Tabular digits for anything that counts.
 - One line per label with an ellipsis. Track titles may scroll once when the player opens, then stop.
 - Icons: one set, rounded, 1.75 px stroke at 20 px. Icons beside numbers are drawn on their 22 px grid. The chips (CPU,
-  memory) have a 1 px body and pins on whole pixels around a solid core, so they stay sharp at scale 1; the rest has 1.5 px strokes. The SVGs are in `src/` beside the PNGs (`rsvg-convert -w 88 -h 88`). Text on material is white at 100 / 64 / 40 % for primary / secondary / disabled.
+  memory) have a 1 px body and pins on whole pixels around a solid core, so they stay sharp at scale 1; the rest has 1.5 px strokes. The SVGs are in `src/` beside the PNGs (`rsvg-convert -w 88 -h 88`). Text on material is white at 90 / 64 / 40 % for primary / secondary / disabled; full white glares on dark glass and is left to text and knobs on a color.
 
 ## 5. Color
 | Token | Value | Use |
@@ -127,7 +127,7 @@ exception to "never use color alone". A running timer or stopwatch is not a sign
 | `red` | `#FF453A` | Destructive, recording, low battery, loudest audio, today in the calendar |
 | `fill` | white 10 % | Cards and off switches |
 | `fill_hover` | white 16 % | Hover, empty part of a slider |
-| `slider` | white 92 % | Filled part of a slider; 40 % while muted |
+| `slider` | white 76 % | Filled part of a slider; 40 % while muted |
 
 Color carries meaning, so never use it alone: pair it with an icon, length or text.
 
@@ -178,8 +178,9 @@ high and how strongly it bends, splits color and shines.
 ### Edge light
 The island is lit from the top left, like an app icon: a 1 px line and a soft 7 px glow, brightest in the top left corner,
 55 % of that in the bottom right one, nothing in the other two. Drawn in the rounded-rectangle shader; no extra pass.
-Strength is `Island::k_edge_light`, 0.3. With hyprglass its bevel (0.35) and fresnel (0.2) add to it; at full strength the rim turned
-white over a bright wallpaper.
+Strength is `Island::k_edge_light`, 0.3. With hyprglass its bevel (0.16) and fresnel (0.14) add to it at Liquid 100; more, and
+a gray band lies inside the rim over a bright wallpaper. The glass fades in over the tint's own alpha (`mask_feather`), or the outline is
+a staircase.
 
 ### Readability floor
 White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure white window. Below that, show a small

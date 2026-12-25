@@ -136,7 +136,7 @@ void make_row(size_t index) {
 			.color_  = entry.color_,
 			.radius_ = k_bar_width / 2.f,
 		});
-	const Handle text{context->create_text(row.box_, {.frame_ = {.x_ = k_inset}, .color_ = Color::k_white})};
+	const Handle text{context->create_text(row.box_, {.frame_ = {.x_ = k_inset}, .color_ = Panel::k_primary})};
 	context->text(text).set_raster(draw_row, index);
 }
 

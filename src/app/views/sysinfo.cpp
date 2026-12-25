@@ -12,6 +12,7 @@
 #include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
@@ -384,12 +385,12 @@ void build(Object::Handle bg) {
 	osd.icon_ = Clip{.node_ = make_icon(box, art)};
 	osd.sign_ = Clip{.node_ = make_icon(box, art, -k_sign_shift)};
 	context->set_visible(osd.sign_.node_, false);
-	osd.value_ = Widgets::make_text(*context, left, fonts.value_, Color::k_white);
+	osd.value_ = Widgets::make_text(*context, left, fonts.value_, Panel::k_primary);
 
 	osd.ring_ = context->create_ring(osd.content_,
 		Object::RingDesc{
 			.frame_     = {0.f, 0.f, k_ring, k_ring},
-			.color_     = Color::k_white,
+			.color_     = Panel::k_primary,
 			.track_     = k_track,
 			.progress_  = 0.f,
 			.thickness_ = 3.5f,

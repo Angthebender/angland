@@ -265,7 +265,7 @@ Page make_page(year_month month, float y) {
 				Panel::Style::Plain,
 				on_day_click,
 				day);
-	context->text(context->create_text(page.group_, {.color_ = Color::k_white}))
+	context->text(context->create_text(page.group_, {.color_ = Panel::k_primary}))
 		.set_raster(draw_month, to_index(month));
 	return page;
 }
@@ -625,7 +625,7 @@ void build_header() {
 	context->set_layout(title,
 		{.padding_ = Object::Insets::xy(k_title_padding, 0.f), .align_ = Object::Alignment::Center});
 	context->set_size_mode(title, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	n.title_ = Widgets::make_text(*context, title, fonts.title_, Color::k_white);
+	n.title_ = Widgets::make_text(*context, title, fonts.title_, Panel::k_primary);
 
 	// Up and down, the way the months move; left and right would look like a second back button.
 	const Handle earlier{Panel::make_round_button(*context, header, "chevron_down", k_chevron, [](const Object::Event&) { turn(-1); })};

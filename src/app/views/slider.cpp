@@ -25,7 +25,7 @@ constexpr float k_max_push{220.f};
 
 constexpr float k_glyph{24.f};
 constexpr float k_glyph_inset{10.f};
-constexpr Color k_fill_color{1.f, 1.f, 1.f, .92f};
+constexpr Color k_fill_color{1.f, 1.f, 1.f, .76f};
 constexpr Color k_fill_dimmed{1.f, 1.f, 1.f, .4f};
 constexpr Color k_glyph_on_fill{"#1C1C1E"};
 constexpr float k_disabled_opacity{.4f};
@@ -63,7 +63,7 @@ void Slider::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 		ctx.image(h).set_tint(tint);
 		return h;
 	};
-	glyph_ = make_glyph(track_, Color::k_white);
+	glyph_ = make_glyph(track_, Panel::k_primary);
 	fill_  = ctx.create_rect(track_, Object::RectDesc{.frame_ = {.height_ = desc.height_}, .color_ = k_fill_color});
 	ctx.set_size_mode(fill_, Object::Axis::Vertical, Object::SizeMode::Grow);
 	ctx.set_clip(fill_, true);

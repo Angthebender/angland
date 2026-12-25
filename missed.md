@@ -66,7 +66,7 @@ Memory at rest 41.0 MB, budget 40; the new build is about 1.4 MB above `glance`.
 
 ### M-134 · P2 · design · the rim turned white over a bright wallpaper
 Found: 2026-12-25, by the director. Cause: hyprglass's bevel at 1.0 and fresnel at 0.53 with Liquid at 100, on top of our own edge light.
-Changed: bevel 0.35, fresnel 0.2, edge light 0.3. Compared in the rig with the director's settings over a light gray. Waiting for
+Changed: bevel 0.16, fresnel 0.14, edge light 0.3, and the outline is no longer a staircase. Compared in the rig with the director's settings over a light gray. Waiting for
 the director's eye on the real desktop.
 
 ### M-135 · P2 · bug · an updated island kept the old glass until Hyprland reloaded
@@ -83,10 +83,10 @@ Found: 2026-12-25, lead. The director's devices were identified right while they
 HyperX headset and keyboard, Logitech receiver), but none was disconnected without asking. The Bluetooth path ran against a mock
 BlueZ and UPower: late battery, two halves, a stranger, devices from before the start. UNVERIFIED: a real USB plug, the jack, a real reconnect.
 
-### M-131 · P2 · gap · AirPods show no battery
-Found: 2026-12-25, lead. Neither BlueZ nor UPower has it. The two known ways need the director's decision, because both rely on
-Apple's undocumented protocols: listening for the AirPods' Bluetooth LE advertisements (steps of 10 %, needs a scan while it
-looks), or their own L2CAP channel (exact, no scan, one more socket).
+### M-131 · P1 · untested · the battery of AirPods was never read from real ones
+Found: 2026-12-25, lead. `AirPods::Link` is written after LibrePods' notes, which were made with AirPods Pro 2; none were connected here.
+Tested: packets, truncated ones, a peer that hangs up or stays silent, and an address nobody has (no number, socket closed).
+To check: connect the director's AirPods Pro and AirPods; the ring has to agree with an iPhone.
 
 ### M-132 · P2 · bug · a battery level that came after the device was never shown
 Found: 2026-12-25, lead, with the mock BlueZ. `tell()` stored the level before it announced it, so it looked like old news.

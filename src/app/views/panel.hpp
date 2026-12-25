@@ -31,6 +31,7 @@ inline constexpr Color k_red{"#FF453A"};
 inline constexpr Color k_clear{1.f, 1.f, 1.f, 0.f};
 inline constexpr Color k_fill{1.f, 1.f, 1.f, .1f};
 inline constexpr Color k_fill_hover{1.f, 1.f, 1.f, .16f};
+inline constexpr Color k_primary{1.f, 1.f, 1.f, .9f}; // full white glares on dark glass
 inline constexpr Color k_secondary{1.f, 1.f, 1.f, .64f};
 inline constexpr Color k_tertiary{1.f, 1.f, 1.f, .4f};
 

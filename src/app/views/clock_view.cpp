@@ -130,7 +130,7 @@ void start(Object::Context& ctx, Handle arg_page, FontHandle arg_font, bool arg_
 	has_music  = arg_has_music;
 	on_resize  = arg_on_resize;
 	rest       = ctx.create_group(page, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = Widgets::k_page_height});
-	time_label = make_label(Color::k_white);
+	time_label = make_label(Panel::k_primary);
 	date_label = make_label(Panel::k_secondary);
 	update();
 	place_all(false);

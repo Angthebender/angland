@@ -67,7 +67,7 @@ void build_header() {
 	const Handle left{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center})};
 	Panel::make_back(*context, left, [](const Object::Event&) { on_back(); });
 	const string& city{Config::get_config().weather_city};
-	make_text(left, fonts.title_, Color::k_white, city.empty() ? "Weather" : Widgets::elide(city, fonts.title_, k_max_city));
+	make_text(left, fonts.title_, Panel::k_primary, city.empty() ? "Weather" : Widgets::elide(city, fonts.title_, k_max_city));
 	make_text(header, fonts.caption_, Panel::k_secondary, Weather::get_note());
 }
 
@@ -75,11 +75,11 @@ void build_now(const OpenMeteo::Forecast& forecast, const OpenMeteo::Outlook& ou
 	const Handle row{make_line({.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween}, k_now_height)};
 	const Handle left{Panel::make_box(*context, row, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center})};
 	make_icon(left, forecast.code_, forecast.is_day_, k_now_icon);
-	make_text(left, big_font, Color::k_white, Weather::format_temperature(forecast.temperature_));
+	make_text(left, big_font, Panel::k_primary, Weather::format_temperature(forecast.temperature_));
 
 	const Handle right{Panel::make_box(
 		*context, row, {.spacing_ = 4.f, .dir_ = Object::Direction::Column, .align_ = Object::Alignment::End})};
-	make_text(right, fonts.title_, Color::k_white, OpenMeteo::describe(forecast.code_, forecast.is_day_));
+	make_text(right, fonts.title_, Panel::k_primary, OpenMeteo::describe(forecast.code_, forecast.is_day_));
 	if(outlook.day_)
 		make_text(right,
 			fonts.body_,
@@ -101,7 +101,7 @@ void build_fact(Handle parent, string_view name, string_view value) {
 		 .align_   = Object::Alignment::Center,
 		 .justify_ = Object::Justify::SpaceBetween});
 	make_text(box, fonts.body_, Panel::k_secondary, name);
-	make_text(box, fonts.body_, Color::k_white, value);
+	make_text(box, fonts.body_, Panel::k_primary, value);
 }
 
 string format_hour(const OpenMeteo::Hour& hour, seconds offset) {
@@ -127,7 +127,7 @@ void build_hours(const OpenMeteo::Forecast& forecast, const OpenMeteo::Outlook& 
 			 .justify_ = Object::Justify::Center});
 		make_text(column, fonts.caption_, Panel::k_secondary, format_hour(hour, forecast.offset_));
 		make_icon(column, hour.code_, hour.is_day_, k_hour_icon);
-		make_text(column, fonts.body_, Color::k_white, Weather::format_temperature(hour.temperature_));
+		make_text(column, fonts.body_, Panel::k_primary, Weather::format_temperature(hour.temperature_));
 	}
 }
 
@@ -150,7 +150,7 @@ void build_message() {
 		 .align_   = Object::Alignment::Center,
 		 .justify_ = Object::Justify::Center});
 	context->set_size_mode(button, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	make_text(button, fonts.body_, Color::k_white, "Settings");
+	make_text(button, fonts.body_, Panel::k_primary, "Settings");
 }
 
 void on_tick() {
