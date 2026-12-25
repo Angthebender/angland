@@ -11,7 +11,7 @@ settings window. Those are not rebuilt.
 | [x] 1 | **Scroll on the pill changes the volume**, and a middle click mutes | `scroll` | S | A wheel notch over the resting pill moves the volume 5 %, the popup shows it, and lists still scroll. Past the end the pill and the sliders stretch like rubber |
 | [x] 2 | **Fullscreen**: the island leaves for films and games, and a ringing timer or critical notification still shows | `fullscreen` | M | A fullscreen window hides it on that monitor only, 0 % CPU, and an alert appears above the window |
 | [x] 3 | **Choose the sound output and microphone** in Control Center, with mute | `audio` | M | Click the speaker, pick a device, sound moves there; unplugging it falls back without an empty list |
-| [ ] 4 | **Lighter player**: 4.5 % CPU with loud music today | `player` | M | The same tone reads at most 2 % and the bars look the same in screenshots |
+| [x] 4 | **Lighter player**: 4.5 % CPU with loud music today | `player` | M | The same tone reads at most 2 % and the bars look the same in screenshots |
 | [ ] 5 | **Missed notifications** list, in memory only, with clear all | `inbox` | M | Three missed ones are listed by app, one click opens the app, and a restart leaves nothing on disk |
 | [ ] 6 | **Wi-Fi finished**: joined network first, forget, clear states for off, empty, wrong password, no adapter | `wifi` | M | Every state is reached against a mock and seen in a screenshot; rows never move under the pointer |
 | [ ] 7 | **Bluetooth finished**: real pairing prompts, forget, clear states | `bluetooth` | M | A mock device asks for a number and nothing pairs before you confirm it (fixes M-016) |

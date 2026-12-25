@@ -86,6 +86,11 @@ Found: 2026-12-25, lead. Hyprland's keys call `wpctl`; at the limit nothing chan
 
 ### M-147 · P1 · perf · the open player costs 4.5 % with a loud, busy tone, budget 2 %
 Found: 2026-12-25, lead, v1.0.0 baseline in the rig, twice 4.50 % and 134 wakeups/s (`PERF.md`). Related: M-008, M-037, M-138. Roadmap item 4.
+Traced 2026-12-25 with a sampler inside the process (`build/rig/prof.c`): 50 % of the time is in `GpuSurface::present`, most of it NVIDIA's
+driver reading the clock in a loop inside the buffer swap. That is the unknown caller of M-008. The rig's headless Hyprland does not offer
+`wp_linux_drm_syncobj_manager_v1`, the director's session does. Without it the driver most likely waits for the GPU at every swap, so the
+number follows the clocks of the machine. In turns, 10 s each: v1 1.90 and 1.90 %, v2 1.80 and 2.00 %. No code was changed.
+UNVERIFIED: the cost on the real desktop, where the wait should be gone. 
 
 ### M-148 · P3 · perf · a short sample after a pause reads 1.0 to 1.2 % CPU
 Found: 2026-12-25, lead. Probable cause, not traced: the pill drops the cover 8 s after a pause and springs to its new width at 240 Hz.
