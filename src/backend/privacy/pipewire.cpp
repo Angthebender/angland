@@ -347,11 +347,11 @@ void on_core_changed(pw_core* new_core) {
 namespace Privacy::Pipewire {
 
 void init() {
-	SysInfo::Pipewire::set_core_listener(on_core_changed);
+	SysInfo::Pipewire::add_core_listener(on_core_changed);
 }
 
 void shutdown() {
-	SysInfo::Pipewire::set_core_listener(nullptr);
+	SysInfo::Pipewire::remove_core_listener(on_core_changed);
 	disconnect();
 }
 

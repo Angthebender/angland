@@ -33,6 +33,8 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
 - **Weather.** Choose your city in Settings > Weather, then click the cloud in Control Center, or let Glance show it.
 - **Calendar.** Click the date in Control Center. Connect Google, iCloud or Outlook in Settings > Calendars to see your events.
+- **Devices.** The pill opens for a moment when headphones, a controller or a USB device connects, with its battery if it tells one.
+  Another icon for a device: Settings > Devices. `angland device all` shows them all.
 - **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.

@@ -11,6 +11,7 @@
 #include "backend/sysinfo/sysinfo.hpp"
 #include "app/API.hpp"
 #include "app/island.hpp"
+#include "app/state_manager.hpp"
 #include "app/views/widgets.hpp"
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
@@ -458,7 +459,7 @@ bool show(Kind k) {
 		return false;
 	}
 	if(s != StateType::Osd)
-		previous = s;
+		previous = s == StateType::Device ? StateManager::get_resting_state() : s;
 	kind = k;
 	switch_state(StateType::Osd);
 	return is_open();

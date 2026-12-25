@@ -21,7 +21,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Charging, unplugged, low battery | yes | part | yes | Complete; hide on desktops with no battery | 5 |
 | Wi-Fi list, join, forget | yes | part: no forget in the UI | no | Finish every state | 5 |
 | Bluetooth list, pair, connect | yes | part: no PIN prompts or forget | ? | Finish every state, add PIN prompts | 5 |
-| Device-connected card with battery | yes | no | ? | Build | 5 |
+| Device-connected card with battery | yes | no | ? | Bluetooth, USB and headphone jack; 15 icons, own choice in Settings | 5 |
 | Ethernet and VPN status | no | no | no | Show; VPN toggle for saved profiles | 5 |
 | Night Light | yes | toggle looks like a stub | no | Wire to `hyprsunset` | 5 |
 | Silent / Do Not Disturb | yes | toggle looks like a stub | part | Wire to our notifications | 6 |

@@ -53,4 +53,5 @@ enum class StateType : uint8_t {
 	Bluetooth,
 	Calendar,
 	Weather,
+	Device,
 };

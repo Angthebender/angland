@@ -52,6 +52,14 @@ struct Shortcut {
 	bool operator==(const Shortcut&) const = default;
 };
 
+/// @brief One entry of `device_icons`: a device that shows another icon than the one it would get.
+struct DeviceIcon {
+	std::string device{}; // "usb:054c:09cc", as the settings write it
+	std::string icon{};   // a name from devices.txt, e.g. "headset"
+
+	bool operator==(const DeviceIcon&) const = default;
+};
+
 /// @brief Values of `resting_page`. An unknown value means the time.
 inline constexpr std::string_view k_resting_time{"time"};
 inline constexpr std::string_view k_resting_glance{"glance"};
@@ -89,6 +97,10 @@ struct AnglandConfig {
 	double      weather_latitude{};
 	double      weather_longitude{};
 	bool        weather_fahrenheit{false};
+	// Open the pill for a moment when a device connects or disconnects.
+	bool device_alerts{true};
+	// Icons the user chose for single devices; everything else follows devices.txt.
+	std::vector<DeviceIcon> device_icons{};
 	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.
 	std::string settings_appearance{k_appearance_automatic};
 	// Keys that work everywhere under Hyprland; the island binds them while it runs. None until the user picks some:

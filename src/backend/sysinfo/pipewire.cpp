@@ -65,7 +65,7 @@ optional<SysInfo::Volume> current{};
 bool                      has_pending_change{};
 bool                      is_lost{};
 
-SysInfo::Pipewire::CoreListener core_listener{};
+vector<SysInfo::Pipewire::CoreListener> core_listeners{};
 
 Card                         card{};
 uint32_t                     card_id{SPA_ID_INVALID};
@@ -329,8 +329,9 @@ const pw_core_events k_core_events{[] {
 }()};
 
 void disconnect() {
-	if(core && core_listener)
-		core_listener(nullptr);
+	if(core)
+		for(const auto listener : core_listeners)
+			listener(nullptr);
 	unbind_node();
 	if(metadata) {
 		spa_hook_remove(&metadata_hook);
@@ -360,8 +361,8 @@ bool connect() {
 	pw_core_add_listener(core, &core_hook, &k_core_events, nullptr);
 	registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
 	pw_registry_add_listener(registry, &registry_hook, &k_registry_events, nullptr);
-	if(core_listener)
-		core_listener(core);
+	for(const auto listener : core_listeners)
+		listener(core);
 	return true;
 }
 
@@ -452,10 +453,14 @@ pw_loop* get_loop() {
 	return loop;
 }
 
-void set_core_listener(CoreListener listener) {
-	core_listener = listener;
-	if(core && core_listener)
-		core_listener(core);
+void add_core_listener(CoreListener listener) {
+	core_listeners.push_back(listener);
+	if(core)
+		listener(core);
+}
+
+void remove_core_listener(CoreListener listener) {
+	erase(core_listeners, listener);
 }
 
 optional<Volume> get_volume() {

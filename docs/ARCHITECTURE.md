@@ -147,6 +147,19 @@ shares it. `src/app/weather.cpp` loads for the island.
   minutes Glance dims it and adds the age. Hours that are over and a rain chance nobody sent are left out, never guessed.
 - Everything is in °C; only text is converted, so the unit changes without loading.
 
+## Devices
+`src/backend/devices` waits for events only and tells `DeviceView`: BlueZ and UPower on one system bus connection, udev through
+sd-device, the headphone jack through PipeWire on SysInfo's connection.
+- **What it is** (`identify.*`): the user's choice, then vendor and product ID, then the reported type, then the name, which can only
+  pick a member of the reported family. The mappings are in `resource/devices.txt`; `~/.config/angland/devices.txt` has the same form
+  and wins. Settings writes `device_icons`.
+- **One alert per device** (`tracker.*`): what registers within 0.5 s counts as one, also the parts behind a hub of the same maker,
+  the two halves of earbuds, and a controller on radio and cable. A device that is back within 0.9 s was never gone.
+- What is there at the start, and in the first 3 s, is silent. So are unpaired Bluetooth devices.
+- **Battery:** `Battery1` of BlueZ, else UPower, only with a real percentage. Never estimated.
+- `$XDG_RUNTIME_DIR/angland-<display>-devices.json` (0600, no addresses) lists what Settings can give another icon.
+- `angland device airpods-pro 80`, `... off` and `angland device all` pretend, through the same tracker, queue and view.
+
 ## Keybinds
 `shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in
 the running Hyprland over its request socket (`src/backend/shortcuts`) and removes them on exit. No file of Hyprland is touched.

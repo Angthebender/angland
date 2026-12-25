@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <print>
 #include <string>
 #include <thread>
@@ -29,6 +31,7 @@
 #include "app/state_manager.hpp"
 #include "app/views/timer_view.hpp"
 #include "backend/calendar/ics.hpp"
+#include "backend/devices/devices.hpp"
 #include "backend/ipc.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "utils/log.hpp"
@@ -99,6 +102,57 @@ void toggle_page(StateType state) {
 	StateManager::show(is_open ? StateManager::get_resting_state() : state);
 }
 
+struct DeviceArgument {
+	optional<Devices::Kind> kind_{}; // none for all of them
+	string_view             name_{};
+	optional<uint8_t>       battery_{};
+	bool                    is_connected_{true};
+};
+
+string_view take_word(string_view& text) {
+	const auto        space{text.find(' ')};
+	const string_view word{text.substr(0, space)};
+	text = space == string_view::npos ? string_view{} : text.substr(space + 1);
+	return word;
+}
+
+// "airpods-pro 80 Name of it", "airpods-pro off", "all"
+optional<DeviceArgument> read_device(string_view argument) {
+	DeviceArgument    out{};
+	const string_view kind{take_word(argument)};
+	out.kind_ = Devices::find_kind(kind);
+	if(!out.kind_ && kind != "all")
+		return {};
+	string_view       rest{argument};
+	const string_view next{take_word(rest)};
+	uint8_t           percent{};
+	if(next == "off") {
+		out.is_connected_ = false;
+		argument          = rest;
+	} else if(const auto [end, error]{from_chars(next.data(), next.data() + next.size(), percent)};
+		error == errc{} && end == next.data() + next.size() && percent <= 100) {
+		out.battery_ = percent;
+		argument     = rest;
+	}
+	out.name_ = argument;
+	return out;
+}
+
+void run_device(string_view argument) {
+	const auto wanted{read_device(argument)};
+	if(!wanted)
+		return;
+	for(size_t i{}; i < Devices::k_kind_count; ++i) {
+		const auto kind{static_cast<Devices::Kind>(i)};
+		if(wanted->kind_ && wanted->kind_ != kind)
+			continue;
+		if(wanted->is_connected_)
+			Devices::fake_connect(kind, wanted->name_, wanted->battery_);
+		else
+			Devices::fake_disconnect(kind, wanted->name_);
+	}
+}
+
 constexpr array k_commands{
 	Command{"show", "bring the island back", [](string_view) { StateManager::show(StateManager::get_resting_state()); }},
 	Command{"hide", "slide it out of the screen", [](string_view) { StateManager::hide(); }},
@@ -115,6 +169,11 @@ constexpr array k_commands{
 	Command{"stopwatch", "open or close the stopwatch; also `stopwatch start`, `stop` and `reset`", run_stopwatch, is_stopwatch_argument},
 	Command{"calendar", "open or close the calendar", [](string_view) { toggle_page(StateType::Calendar); }},
 	Command{"weather", "open or close the weather", [](string_view) { toggle_page(StateType::Weather); }},
+	Command{"device", "pretend that a device connects, to see its icon: `device airpods-pro`, with a battery\n"
+		"             `device airpods-pro 80`, and `device airpods-pro off` for the end; or `device all`.\n"
+		"             Icons: airpods airpods-pro airpods-max earbuds headphones headset speaker xbox\n"
+		"             playstation gamepad keyboard mouse phone drive device",
+		run_device, [](string_view argument) { return read_device(argument).has_value(); }},
 	Command{"mic", "mute or unmute the microphone", [](string_view) { Privacy::toggle_mic_mute(); }},
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };
@@ -273,7 +332,7 @@ int get_fd() {
 }
 
 void process() {
-	array<char, 64> buffer{};
+	array<char, 128> buffer{};
 	// Bounded per wakeup, so a flood cannot hold up the frame loop; the rest stays queued.
 	for(int i{}; i < 8; ++i) {
 		const ssize_t n{recv(fd, buffer.data(), buffer.size(), MSG_TRUNC)};

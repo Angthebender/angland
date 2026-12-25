@@ -82,6 +82,7 @@ add_subdirectory(src/backend/bluetooth)
 add_subdirectory(src/backend/privacy)
 add_subdirectory(src/backend/calendar)
 add_subdirectory(src/backend/weather)
+add_subdirectory(src/backend/devices)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -108,6 +109,7 @@ set(SRC
         src/app/views/digits.cpp
         src/app/views/calendar_view.cpp
         src/app/views/day_list.cpp
+        src/app/views/device_view.cpp
         src/app/views/weather_view.cpp
         src/app/views/mask.cpp
         src/app/views/music_parts.cpp
@@ -164,6 +166,7 @@ target_link_libraries(angland_app PUBLIC
         angland_privacy
         angland_calendar
         angland_weather
+        angland_devices
 )
 
 target_compile_options(angland_app PRIVATE
@@ -209,6 +212,11 @@ target_link_libraries(weather_test PRIVATE angland_weather)
 target_compile_options(weather_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_compile_definitions(weather_test PRIVATE WEATHER_ICONS="${CMAKE_SOURCE_DIR}/resource/weather-icons")
 add_test(NAME weather COMMAND weather_test)
+add_executable(devices_test tests/devices_test.cpp)
+target_link_libraries(devices_test PRIVATE angland_devices)
+target_compile_options(devices_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_definitions(devices_test PRIVATE RESOURCES="${CMAKE_SOURCE_DIR}/resource")
+add_test(NAME devices COMMAND devices_test)
 add_executable(position_test tests/position_test.cpp)
 target_link_libraries(position_test PRIVATE LyricsMpris::LyricsMpris PkgConfig::SYSTEMD)
 target_compile_options(position_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

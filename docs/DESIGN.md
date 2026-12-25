@@ -27,6 +27,7 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | Compact | 180-260 x 38 | 19 | One activity: leading icon, trailing value |
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
 | HUD | 248 x 38 | 19 | Volume, brightness, power |
+| Device | 200-340 x 56 | 28 | A device came or went |
 | Expanded | 372 x 84-160 | 36 | Player, notification, timer alert |
 | Drop panel | 372 x 84-238 | 36 | Timer page and its alert, 10 px below the pill, which keeps showing the time |
 | Panel | 372 x up to 420, calendar with events 480 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
@@ -64,6 +65,12 @@ inside it. When it leaves, the island returns to what it was showing.
   Today is chosen on opening if it has events. Only rows with a link light up under the pointer.
 - **Calendar colors:** `#0A84FF` `#30D158` `#FF9F0A` `#BF5AF2` `#FF453A` `#64D2FF` `#FFD60A` `#AC8E68`.
 - One quiet 11 px line at the bottom offers to connect a calendar, or says that one is offline or does not load. Never two.
+
+**Devices.** When one connects, the pill opens to 56 px: its icon (32) grows into the left round end from 0.4 on `expand`, then name
+and "Connected" slide in 8 px, then the battery ring (34, green, red from 20 %) fills in the right end. No ring without a real
+level; one that comes late joins in. It stays 2.5 s. A disconnect is shorter, 1.4 s, and dims the icon to 40 %. With more waiting:
+1.5 and 1.0 s. A click opens Bluetooth for a Bluetooth device. Panels and HUDs come first; what waits longer than 10 s is dropped.
+Icons are original, on the 22 px grid with a 1.5 px line, in `resource/device-icons/src`.
 
 **Status signs** sit at the right end of the collapsed pill: plain 8 px dots 4 px apart, microphone (orange in use, red while
 muted), then camera (green in use). No dot when nothing is in use. Dots sit in the margin beside the time, so they neither

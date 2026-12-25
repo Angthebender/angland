@@ -1,0 +1,122 @@
+# Which icon a device gets, by its numbers or by its name. Yours go into ~/.config/angland/devices.txt, in the same form;
+# they win over these. `lsusb` shows the numbers of a USB device. Settings > Devices does the same with a click.
+#
+#   usb VENDOR:PRODUCT = ICON, NAME      a USB device; most Bluetooth controllers, mice and keyboards use these numbers too
+#   bt VENDOR:PRODUCT = ICON, NAME       a device with numbers from the Bluetooth companies' list, like AirPods
+#   name PART OF ITS NAME = ICON         used when the numbers are not listed; the first line that fits wins
+#
+# The NAME is optional and replaces what the device calls itself.
+#
+# Icons: airpods airpods-pro airpods-max earbuds headphones headset speaker xbox playstation gamepad keyboard mouse phone
+#        drive device
+
+# --- Apple and Beats ---
+bt 004c:2002 = airpods
+bt 004c:200f = airpods
+bt 004c:2013 = airpods
+bt 004c:2019 = airpods
+bt 004c:201b = airpods
+bt 004c:200e = airpods-pro
+bt 004c:2014 = airpods-pro
+bt 004c:2024 = airpods-pro
+bt 004c:2027 = airpods-pro
+bt 004c:200a = airpods-max
+bt 004c:201f = airpods-max
+bt 004c:2003 = earbuds
+bt 004c:2005 = earbuds
+bt 004c:200b = earbuds
+bt 004c:200d = earbuds
+bt 004c:2010 = earbuds
+bt 004c:2011 = earbuds
+bt 004c:2012 = earbuds
+bt 004c:2016 = earbuds
+bt 004c:201d = earbuds
+bt 004c:2026 = earbuds
+bt 004c:2006 = headphones
+bt 004c:2009 = headphones
+bt 004c:200c = headphones
+bt 004c:2017 = headphones
+bt 004c:2025 = headphones
+usb 05ac:12a8 = phone, iPhone
+usb 05ac:12ab = phone, iPad
+
+# --- PlayStation ---
+usb 054c:0268 = playstation, DualShock 3
+usb 054c:05c4 = playstation, DualShock 4
+usb 054c:09cc = playstation, DualShock 4
+usb 054c:0ba0 = playstation, DualShock 4 Adapter
+usb 054c:0ce6 = playstation, DualSense
+usb 054c:0df2 = playstation, DualSense Edge
+
+# --- Xbox ---
+usb 045e:028e = xbox, Xbox 360 Controller
+usb 045e:0719 = xbox, Xbox 360 Receiver
+usb 045e:02d1 = xbox, Xbox Controller
+usb 045e:02dd = xbox, Xbox Controller
+usb 045e:02e0 = xbox, Xbox Controller
+usb 045e:02e3 = xbox, Xbox Elite Controller
+usb 045e:02e6 = xbox, Xbox Wireless Adapter
+usb 045e:02ea = xbox, Xbox Controller
+usb 045e:02fd = xbox, Xbox Controller
+usb 045e:02fe = xbox, Xbox Wireless Adapter
+usb 045e:0b00 = xbox, Xbox Elite Controller
+usb 045e:0b05 = xbox, Xbox Elite Controller
+usb 045e:0b0a = xbox, Xbox Adaptive Controller
+usb 045e:0b12 = xbox, Xbox Controller
+usb 045e:0b13 = xbox, Xbox Controller
+usb 045e:0b20 = xbox, Xbox Controller
+usb 045e:0b22 = xbox, Xbox Elite Controller
+
+# --- Other controllers ---
+usb 057e:2009 = gamepad, Switch Pro Controller
+usb 057e:2006 = gamepad, Joy-Con (L)
+usb 057e:2007 = gamepad, Joy-Con (R)
+usb 28de:1102 = gamepad, Steam Controller
+usb 28de:1142 = gamepad, Steam Controller
+
+# --- Receivers and headsets that do not say what they are ---
+usb 046d:c547 = mouse, Logitech Receiver
+usb 046d:c539 = mouse, Logitech Receiver
+usb 046d:c52b = mouse, Logitech Receiver
+usb 046d:c548 = mouse, Logi Bolt Receiver
+usb 03f0:0696 = headset, HyperX Cloud II Wireless
+
+# --- Names. Longer ones first: "airpods" is in "airpods pro" too. ---
+name airpods pro = airpods-pro
+name airpods max = airpods-max
+name airpods = airpods
+name dualsense = playstation
+name dualshock = playstation
+name playstation = playstation
+name xbox = xbox
+name x-box = xbox
+name buds = earbuds
+name wf-1000 = earbuds
+name wf-c = earbuds
+name earfun = earbuds
+name freebuds = earbuds
+name powerbeats = earbuds
+name wh-1000 = headphones
+name wh-ch = headphones
+name quietcomfort = headphones
+name headphone = headphones
+name headset = headset
+name hyperx cloud = headset
+name arctis = headset
+name blackshark = headset
+name speaker = speaker
+name soundlink = speaker
+name soundcore = speaker
+name jbl flip = speaker
+name jbl charge = speaker
+name boombox = speaker
+name gamepad = gamepad
+name controller = gamepad
+name joystick = gamepad
+name keyboard = keyboard
+name keychron = keyboard
+name mouse = mouse
+name trackball = mouse
+name iphone = phone
+name pixel = phone
+name android = phone

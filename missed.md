@@ -59,6 +59,24 @@ Evidence:
 
 ## Open
 
+### M-130 · P1 · untested · no real device was connected or unplugged for the alerts
+Found: 2026-12-25, lead. The director's devices were identified right while they stood there (DualShock 4, AirPods Pro, AirPods,
+HyperX headset and keyboard, Logitech receiver), but none was disconnected without asking. The Bluetooth path ran against a mock
+BlueZ and UPower: late battery, two halves, a stranger, devices from before the start. UNVERIFIED: a real USB plug, the jack, a real reconnect.
+
+### M-131 · P2 · gap · AirPods show no battery
+Found: 2026-12-25, lead. Neither BlueZ nor UPower has it. The two known ways need the director's decision, because both rely on
+Apple's undocumented protocols: listening for the AirPods' Bluetooth LE advertisements (steps of 10 %, needs a scan while it
+looks), or their own L2CAP channel (exact, no scan, one more socket).
+
+### M-132 · P2 · bug · a battery level that came after the device was never shown
+Found: 2026-12-25, lead, with the mock BlueZ. `tell()` stored the level before it announced it, so it looked like old news.
+Fixed the same day in `system_bus.cpp`; seen in the rig. Waiting for the test-engineer.
+
+### M-133 · P3 · gap · a killed build leaves empty object files that ninja takes for finished
+Found: 2026-12-25, lead: 51 files of 0 bytes in this worktree, then "undefined reference". Cure:
+`find build/release-gcc \( -name '*.o' -size 0 -o -name '*.a' \) -delete`.
+
 ### M-122 · P2 · untested · the weather after waking from sleep
 Found: 2026-12-24, lead. The kernel cancels the timer on resume and the island loads 5 s later. The computer was not put to
 sleep for the test, so this path is UNVERIFIED on a real suspend. Everything else was watched in the nested session.

@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QString>
 #include <QTimer>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include "config/config.hpp"
@@ -51,6 +52,9 @@ class ConfigStore : public QObject {
 	Q_PROPERTY(bool rests_on_glance READ get_rests_on_glance WRITE set_rests_on_glance NOTIFY changed)
 	Q_PROPERTY(QString weather_city READ get_weather_city NOTIFY changed)
 	Q_PROPERTY(bool weather_fahrenheit READ get_weather_fahrenheit WRITE set_weather_fahrenheit NOTIFY changed)
+	Q_PROPERTY(bool device_alerts READ get_device_alerts WRITE set_device_alerts NOTIFY changed)
+	// The icons the user chose, by the device's key.
+	Q_PROPERTY(QVariantMap device_icons READ get_device_icons NOTIFY changed)
 	// "automatic", "light" or "dark": the look of this window.
 	Q_PROPERTY(QString settings_appearance READ get_settings_appearance WRITE set_settings_appearance NOTIFY changed)
 	Q_PROPERTY(QString resource_dir READ get_resource_dir CONSTANT)
@@ -120,6 +124,12 @@ public:
 	void set_weather_fahrenheit(bool value);
 	/// @brief Chooses where the weather is from; without a name there is none.
 	Q_INVOKABLE void set_weather_place(const QString& city, double latitude, double longitude);
+
+	bool        get_device_alerts() const { return config_.device_alerts; }
+	void        set_device_alerts(bool value);
+	QVariantMap get_device_icons() const;
+	/// @brief Gives a device another icon; an empty one leaves the choice to the island again.
+	Q_INVOKABLE void set_device_icon(const QString& device, const QString& icon);
 
 	QString    get_settings_appearance() const;
 	QString    get_resource_dir() const { return QStringLiteral(ANGLAND_RESOURCE_DIR); }

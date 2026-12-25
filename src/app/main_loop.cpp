@@ -19,9 +19,11 @@
 #include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/device_view.hpp"
 #include "app/weather.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/calendar/accounts.hpp"
+#include "backend/devices/devices.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
@@ -106,6 +108,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	Calendars::append_poll_fds(fds);
 	const size_t calendars_end{fds.size()};
 	Weather::append_poll_fds(fds);
+	const size_t weather_end{fds.size()};
+	Devices::append_poll_fds(fds);
 
 	optional<nanoseconds> timeout{};
 	if(is_animating)
@@ -116,7 +120,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	const auto media_deadline{Media::get_next_deadline()};
 	const auto calendar_deadline{Calendars::get_next_deadline()};
 	const auto weather_deadline{Weather::get_next_deadline()};
-	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline}) {
+	const auto device_deadline{Devices::get_next_deadline()};
+	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline, device_deadline}) {
 		if(!deadline)
 			continue;
 		const nanoseconds left{max(nanoseconds{*deadline - steady_clock::now()}, 0ns)};
@@ -170,10 +175,17 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	}
 
 	{
-		const span<const pollfd> weather_fds{fds.begin() + static_cast<ptrdiff_t>(calendars_end), fds.end()};
+		const span<const pollfd> weather_fds{fds.begin() + static_cast<ptrdiff_t>(calendars_end), fds.begin() + static_cast<ptrdiff_t>(weather_end)};
 		if(ranges::any_of(weather_fds, [](const pollfd& p) { return p.revents != 0; }) ||
 			(weather_deadline && steady_clock::now() >= *weather_deadline))
 			Weather::process(weather_fds);
+	}
+
+	{
+		const span<const pollfd> device_fds{fds.begin() + static_cast<ptrdiff_t>(weather_end), fds.end()};
+		if(ranges::any_of(device_fds, [](const pollfd& p) { return p.revents != 0; }) ||
+			(device_deadline && steady_clock::now() >= *device_deadline))
+			Devices::process(device_fds);
 	}
 
 	if(fds[3].revents & POLLIN)
@@ -206,6 +218,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 			Api::apply_config();
 		if(Config::take_change(Accounts::k_file_name))
 			Calendars::reload();
+		if(Config::take_change(Devices::k_file_name))
+			DeviceView::apply_config();
 	}
 
 	if(fds[11].revents & POLLIN)

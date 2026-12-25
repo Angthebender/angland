@@ -17,6 +17,7 @@
 #include "app/views/clock_view.hpp"
 #include "app/views/control_center.hpp"
 #include "app/views/custom_view.hpp"
+#include "app/views/device_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_view.hpp"
@@ -282,6 +283,7 @@ void apply_config() {
 	Glass::apply(Settings::get_glass());
 	Shortcuts::apply(config.shortcuts);
 	Weather::apply_config();
+	DeviceView::apply_config();
 	if(old.resting_page_ != now.resting_page_)
 		StateManager::set_resting_state(now.resting_page_);
 	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
@@ -294,6 +296,7 @@ void shutdown() {
 	Shortcuts::stop();
 	Calendars::shutdown();
 	Weather::shutdown();
+	DeviceView::shutdown();
 	SysInfoView::shutdown();
 	ClockView::shutdown();
 	StateManager::stop();

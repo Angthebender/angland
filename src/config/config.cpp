@@ -171,6 +171,7 @@ bool reload() {
 	alignas(inotify_event) array<char, 4096> buffer{};
 	const string                             name{get_path().filename().string()};
 	bool                                     is_ours{};
+	changed_names.clear();
 	for(ssize_t n; (n = ::read(watch_fd, buffer.data(), buffer.size())) > 0;) {
 		for(ssize_t at{}; at < n;) {
 			const auto* const event{reinterpret_cast<const inotify_event*>(buffer.data() + at)};
@@ -194,9 +195,7 @@ bool reload() {
 }
 
 bool take_change(string_view name) {
-	const bool has_changed{ranges::contains(changed_names, name)};
-	changed_names.clear();
-	return has_changed;
+	return erase(changed_names, name) > 0;
 }
 
 const AnglandConfig& get_config() {

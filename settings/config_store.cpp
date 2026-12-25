@@ -293,6 +293,25 @@ void ConfigStore::set_weather_place(const QString& city, double latitude, double
 	emit changed();
 }
 
+void ConfigStore::set_device_alerts(bool value) {
+	update(config_.device_alerts, value);
+}
+
+QVariantMap ConfigStore::get_device_icons() const {
+	QVariantMap out{};
+	for(const Config::DeviceIcon& choice : config_.device_icons)
+		out.insert(QString::fromStdString(choice.device), QString::fromStdString(choice.icon));
+	return out;
+}
+
+void ConfigStore::set_device_icon(const QString& device, const QString& icon) {
+	auto choices{config_.device_icons};
+	std::erase_if(choices, [key = device.toStdString()](const Config::DeviceIcon& c) { return c.device == key; });
+	if(!icon.isEmpty())
+		choices.push_back({.device = device.toStdString(), .icon = icon.toStdString()});
+	update(config_.device_icons, std::move(choices));
+}
+
 QString ConfigStore::get_settings_appearance() const {
 	const auto& value{config_.settings_appearance};
 	const bool  is_known{value == Config::k_appearance_light || value == Config::k_appearance_dark};
