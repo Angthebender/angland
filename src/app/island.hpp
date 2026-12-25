@@ -26,6 +26,12 @@ inline constexpr float k_rest_radius{19.f};
 /// @brief Strength of the light on the island's top left and bottom right edge.
 inline constexpr float k_edge_light{.3f};
 
+/// @brief Returns the strip at the screen edge that brings a hidden island back.
+[[nodiscard]] constexpr Frame get_reveal_area(float surface_width) {
+	constexpr float k_width{240.f};
+	return {.x_ = (surface_width - k_width) * .5f, .y_ = 0.f, .width_ = k_width, .height_ = 2.f};
+}
+
 inline constexpr float k_priority_normal{0.f};
 inline constexpr float k_priority_hover{1.f};
 inline constexpr float k_priority_transition{2.f};

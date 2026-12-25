@@ -11,6 +11,7 @@
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
+#include "app/idle_pills.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
 #include "app/views/calendar_view.hpp"
@@ -84,8 +85,6 @@ constexpr float k_drag_threshold{6.f};
 constexpr float k_start_scale{.4f};
 constexpr float k_lift_to_hide{14.f};  // how far up a drag has to go to hide the island
 constexpr float k_hidden_clearance{6.f};
-constexpr float k_reveal_width{240.f}; // strip at the screen edge that brings a hidden island back
-constexpr float k_reveal_height{2.f};
 constexpr float k_drop_widen_delay{150.f};
 
 float anchor_top{};
@@ -415,7 +414,12 @@ void init(const Resources& arg_resources) {
 	ctx.set_scale_inherited(bg, false);
 	ctx.on(bg, Object::EventType::HoverEnter | Object::EventType::HoverLeave, on_hovered);
 
-	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, StateManager::switch_state);
+	IdlePills::init(resources.main_font_);
+	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, [](const StateType state) {
+		if(state == StateType::Osd)
+			StateManager::follow_focus();
+		StateManager::switch_state(state);
+	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
 	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift);
 	TimerView::init();
@@ -474,7 +478,7 @@ void sync_surface(const float dt_ms) {
 	if(ctx.is_pressed()) {
 		Wayland::set_input_areas(array{Frame{0.f, 0.f, width, height}}); // leaving the surface would end the drag
 	} else if(Island::get_island().is_hidden_) {
-		Wayland::set_input_areas(array{Frame{(width - k_reveal_width) * .5f, 0.f, k_reveal_width, k_reveal_height}});
+		Wayland::set_input_areas(array{Island::get_reveal_area(width)});
 	} else {
 		const Frame now{ctx.get_frame(bg)};
 		const auto  target = [](Prop p, float v) { return ctx.get_anim_target(bg, p).value_or(v); };
@@ -498,6 +502,7 @@ void hide() {
 	if(is_expended(Island::get_state()) || is_passing(Island::get_state()))
 		switch_state(resting_state);
 	Island::set_hidden(true);
+	IdlePills::set_hidden(true);
 	is_peeking = false;
 	close_timer();
 	refresh_timer();
@@ -521,6 +526,7 @@ void show(const StateType state) {
 		return;
 	}
 	Island::set_hidden(false);
+	IdlePills::set_hidden(false);
 	apply_zone();
 	// It comes down small and opens on the way.
 	if(const auto side{static_cast<float>(Island::k_rest_height)}; ctx.get_prop(root, Prop::Y).value_or(0.f) <= get_hidden_y() * .9f) {
@@ -534,7 +540,51 @@ void show(const StateType state) {
 	move_island(0.f, Springs::k_drop);
 }
 
+void move_to(const uint32_t output) {
+	const uint32_t here{Wayland::get_active_output()};
+	const auto     there{IdlePills::get_shape(output)};
+	if(!there || output == here)
+		return;
+	const Frame now{ctx.get_absolute_frame(bg)};
+	IdlePills::leave_behind(here,
+		{.x_ = now.x_, .y_ = now.y_, .width_ = now.width_, .height_ = now.height_, .radius_ = ctx.rect(bg).get_radius()});
+	if(!Wayland::activate(output))
+		return;
+	if(is_hidden())
+		return; // it comes down over there
+	ctx.pointer_cancel();
+	const StateType state{is_expended(Island::get_state()) || is_passing(Island::get_state()) ? resting_state : Island::get_state()};
+	const Frame     body{ctx.get_frame(bg)};
+	const bool      is_same{state == Island::get_state() && body.width_ == there->width_ && body.height_ == there->height_};
+	if(!is_same) {
+		// It goes on from the pill that was there; what it showed stays behind.
+		stop();
+		for(const Prop p : {Prop::W, Prop::H, Prop::Radius, Prop::Scale})
+			ctx.cancel_animation(bg, p);
+		ctx.set_size(bg, there->width_, there->height_);
+		ctx.set_scale(bg, 1.f);
+		ctx.rect(bg).set_radius(there->radius_);
+		start_view(state, 0.f);
+	}
+	const auto [width, height] = Wayland::get_surface_size();
+	ctx.set_size(root, static_cast<float>(width), static_cast<float>(height));
+	ctx.layout(); // the pointer may be on it already
+	Island::request_redraw(true);
+}
+
+void follow_focus() {
+	if(const uint32_t output{Wayland::find_output(CompositorEffects::get_focused_monitor())}; output != 0)
+		move_to(output);
+}
+
+bool is_busy() {
+	return is_expended(Island::get_state()) || is_passing(Island::get_state()) || has_timer_page || TimerView::is_alerting() ||
+		ctx.is_dragging();
+}
+
 void raise_alert() {
+	if(!is_expended(Island::get_state()))
+		follow_focus();
 	if(Island::get_island().is_hidden_) {
 		is_peeking = true;
 		show(resting_state); // which finds the alert and lets it out
@@ -614,7 +664,10 @@ void set_resting_state(const StateType page) {
 
 void toggle_glance() {
 	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the music.
-	const bool is_open{!is_hidden() && !is_expended(Island::get_state()) && resting_state == StateType::Custom};
+	const uint32_t here{Wayland::get_active_output()};
+	follow_focus();
+	const bool is_open{!is_hidden() && !is_expended(Island::get_state()) && resting_state == StateType::Custom &&
+		Wayland::get_active_output() == here};
 	resting_state = is_open ? StateType::Clock : StateType::Custom;
 	SwipeView::choose(resting_state);
 	show(resting_state);
@@ -623,6 +676,7 @@ void toggle_glance() {
 void apply_config(const bool should_rebuild) {
 	anchor_top = Settings::get_settings().anchor_top_;
 	ctx.rect(bg).set_color(Settings::get_tint());
+	IdlePills::refresh();
 	place_root();
 	apply_zone();
 	if(should_rebuild && !is_hidden() && !is_expended(Island::get_state()))

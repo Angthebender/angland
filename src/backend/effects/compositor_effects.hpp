@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 // Compositor-specific extras on top of ext-background-effect, which can only clip blur to whole logical pixels.
 // A backend tells its compositor to follow the surface's alpha instead, so the blur edge matches the drawn shape.
 
@@ -14,6 +16,9 @@ void set_tint(float tint_alpha);
 
 /// @brief Returns the gap in logical pixels the compositor adds between reserved space and windows, 0 if unknown.
 [[nodiscard]] int get_window_gap();
+
+/// @brief Returns the connector of the monitor in use, "DP-1", or nothing if unknown. Valid until the next process().
+[[nodiscard]] std::string_view get_focused_monitor();
 
 /// @brief Closes the connection and frees its memory; rules already sent stay until the compositor reloads.
 void stop();

@@ -27,6 +27,7 @@ namespace {
 string socket_dir{}; // "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/"
 int    event_fd{-1};
 string line_buffer{};
+string focused_monitor{};
 
 using Utils::release;
 
@@ -65,6 +66,11 @@ bool start() {
 		release(socket_dir);
 		return false;
 	}
+	// "monitor": "DP-1" in the active workspace.
+	const string           reply{request("j/activeworkspace")};
+	constexpr string_view  k_key{"\"monitor\": \""};
+	if(const auto at{reply.find(k_key)}; at != string::npos)
+		focused_monitor = reply.substr(at + k_key.size(), reply.find('"', at + k_key.size()) - at - k_key.size());
 	return true;
 }
 
@@ -74,6 +80,7 @@ void stop() {
 	event_fd = -1;
 	release(socket_dir);
 	release(line_buffer);
+	release(focused_monitor);
 }
 
 int get_fd() {
@@ -103,8 +110,12 @@ Event process() {
 	Event  event{};
 	size_t begin{};
 	for(size_t end; (end = line_buffer.find('\n', begin)) != string::npos; begin = end + 1) {
-		if(string_view{line_buffer}.substr(begin, end - begin).starts_with("configreloaded>>"))
+		constexpr string_view k_focused{"focusedmonv2>>"};
+		const string_view     line{string_view{line_buffer}.substr(begin, end - begin)};
+		if(line.starts_with("configreloaded>>"))
 			event = Event::Reapply;
+		else if(line.starts_with(k_focused)) // "DP-1,3"
+			focused_monitor = line.substr(k_focused.size(), line.rfind(',') - k_focused.size());
 	}
 	line_buffer.erase(0, begin);
 	if(line_buffer.size() > Ipc::k_hyprland_max_line)
@@ -154,6 +165,10 @@ int get_window_gap() {
 	return 0;
 }
 
+string_view get_focused_monitor() {
+	return focused_monitor;
+}
+
 constexpr CompositorEffects::Detail::Backend k_backend{
 	.start_   = start,
 	.stop_    = stop,
@@ -161,6 +176,7 @@ constexpr CompositorEffects::Detail::Backend k_backend{
 	.process_ = process,
 	.apply_   = apply,
 	.get_window_gap_ = get_window_gap,
+	.get_focused_monitor_ = get_focused_monitor,
 };
 
 }

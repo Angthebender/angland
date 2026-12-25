@@ -98,6 +98,7 @@ set(SRC
         src/app/weather.cpp
         src/app/modes.cpp
         src/app/island.cpp
+        src/app/idle_pills.cpp
         src/app/drop.cpp
         src/app/drop_motion.cpp
         src/app/settings.cpp

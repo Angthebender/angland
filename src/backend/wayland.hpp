@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "utils/liquid.hpp"
 #include "utils/struct.hpp"
@@ -38,12 +39,41 @@ float get_scale();
 /// @brief Returns true if at least one monitor can take a new frame.
 bool has_ready_output();
 
-/// @brief Marks every monitor as out of date after the scene changed.
+/// @brief Marks the monitors with the live island as out of date after the scene changed.
 void invalidate();
+
+// One monitor has the live island; the others show a pill of their own, which the caller draws. Mirrored, all of them
+// show the live one. Monitors are named by their registry number, never 0.
+/// @brief Shows the live island on every monitor, or on one.
+void set_mirrored(bool is_mirrored);
+
+/// @brief Returns the monitor with the live island; 0 without a monitor.
+[[nodiscard]] uint32_t get_active_output();
+
+/// @brief Moves the live island to a monitor; returns false if it is there already or there is no such monitor.
+bool activate(uint32_t output);
+
+/// @brief Finds a monitor by its connector, "DP-1"; 0 if there is none or the compositor does not name them.
+[[nodiscard]] uint32_t find_output(std::string_view name);
+
+/// @brief Returns the monitors that show a pill of their own.
+[[nodiscard]] std::vector<uint32_t> get_idle_outputs();
+
+/// @brief Tells where such a pill is and where it takes the pointer, and marks its monitor as out of date.
+void set_idle_pill(uint32_t output, const Liquid::Shape& pill, const Frame& input, bool is_moving);
+
+/// @brief Tells if the live island is animating, so that its monitor sets the pace.
+void set_moving(bool is_moving);
 
 // Monitors refresh at their own rates, so each is redrawn when it is ready, not when the scene steps.
 /// @brief Selects the next monitor that is out of date and ready; returns false when none is left.
 bool begin_output();
+
+/// @brief Returns the monitor chosen by begin_output().
+[[nodiscard]] uint32_t get_current_output();
+
+/// @brief Returns true if that one shows the live island.
+[[nodiscard]] bool is_current_live();
 
 /// @brief Returns the drawable of the monitor chosen by begin_output().
 GpuSurface::Window& get_window();
@@ -92,7 +122,8 @@ struct PointerCallbacks {
 	void (*button_)(PointerButton button, bool is_pressed){};
 	void (*scroll_)(float dy){};
 	void (*leave_)(){};
-	void (*enter_)(){};
+	// Also when it is pressed on a monitor without the live island, which gets no other callback.
+	void (*enter_)(uint32_t output, bool is_pressed){};
 };
 
 /// @brief Registers pointer input callbacks.

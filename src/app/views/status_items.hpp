@@ -6,6 +6,10 @@
 // The signs at the right end of the collapsed pill: a dot each for the microphone and the camera.
 namespace StatusItems {
 
+inline constexpr float k_dot{6.f};
+inline constexpr float k_dot_gap{4.f};
+inline constexpr float k_dot_alpha{.85f}; // they glow for hours, so not at full strength
+
 /// @brief What apps do with the camera and the microphone.
 struct Privacy {
 	bool is_camera_on_{};

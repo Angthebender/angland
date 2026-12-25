@@ -9,6 +9,7 @@
 #include "app/calendars.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
+#include "app/idle_pills.hpp"
 #include "app/island.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
@@ -60,7 +61,9 @@ constexpr uint16_t k_surface_height{Config::k_anchor_top_max + 480 + static_cast
 constexpr auto     k_reveal_dwell{milliseconds{120}};
 Timer::EventHandle reveal_timer{};
 
-void on_pointer_enter() {
+void on_pointer_enter(uint32_t output, bool is_pressed) {
+	if(is_pressed || !StateManager::is_busy())
+		StateManager::move_to(output);
 	if(!StateManager::is_hidden())
 		return;
 	Timer::cancel(reveal_timer);
@@ -106,11 +109,13 @@ void on_pointer_scroll(float dy) {
 
 void start_privacy() {
 	Privacy::set_listener([](const Privacy::State& state) {
-		StatusItems::set_privacy({
+		const StatusItems::Privacy privacy{
 			.is_camera_on_ = state.is_camera_on_,
 			.is_mic_on_    = state.is_mic_on_,
 			.is_mic_muted_ = state.is_mic_muted_,
-		});
+		};
+		StatusItems::set_privacy(privacy);
+		IdlePills::set_privacy(privacy);
 	});
 	Privacy::Paths paths{};
 #ifndef NDEBUG
@@ -169,6 +174,8 @@ void init() {
 	Log::logger(Log::LogLevel::Debug, "Privacy initialized successfully");
 
 	CompositorEffects::start(Settings::get_tint()[3]);
+	Wayland::set_mirrored(config.mirror_monitors);
+	Wayland::activate(Wayland::find_output(CompositorEffects::get_focused_monitor()));
 	Glass::apply(Settings::get_glass());
 	Shortcuts::start(config.shortcuts);
 	Calendars::init(CalendarView::refresh);
@@ -226,6 +233,7 @@ void run() {
 		const nanoseconds frame_interval{settings.fps_ == 0 ? 0ns : nanoseconds{1s} / settings.fps_};
 		const nanoseconds frame_delay{frame_interval - (steady_clock::now() - last)};
 
+		Wayland::set_moving(ctx.is_animating());
 		bool has_stepped{};
 		if(island->should_redraw_ && Wayland::has_ready_output() && frame_delay <= 0ns) {
 			Island::request_redraw(false);
@@ -243,6 +251,8 @@ void run() {
 			if(ctx.dispatch_events())
 				ctx.layout();
 			StateManager::sync_surface(dt_ms * island->animation_scale_);
+			IdlePills::update(dt_ms * island->animation_scale_);
+			Wayland::set_moving(ctx.is_animating());
 
 			Wayland::invalidate();
 			has_stepped = true;
@@ -250,7 +260,10 @@ void run() {
 
 		while(Wayland::begin_output()) {
 			Renderer::begin_frame();
-			Object::draw(ctx, renderer);
+			if(Wayland::is_current_live())
+				Object::draw(ctx, renderer);
+			else if(Object::Context* const scene{IdlePills::get_scene(Wayland::get_current_output())})
+				Object::draw(*scene, renderer);
 			Renderer::end_frame();
 		}
 
@@ -265,7 +278,7 @@ void run() {
 		}
 
 		const bool should_redraw{
-			MainLoop::wait(ctx.is_animating() || island->should_redraw_, frame_interval - (steady_clock::now() - last)),
+			MainLoop::wait(ctx.is_animating() || IdlePills::is_animating() || island->should_redraw_, frame_interval - (steady_clock::now() - last)),
 		};
 		// Pointer input gathered during the wait; callbacks usually change something visible.
 		const bool is_handled{ctx.dispatch_events()};
@@ -279,6 +292,7 @@ void apply_config() {
 	const auto& now{Settings::get_settings()};
 	const auto& config{Config::get_config()};
 	Wayland::set_all_monitors(config.all_monitors);
+	Wayland::set_mirrored(config.mirror_monitors);
 	CompositorEffects::set_tint(Settings::get_tint()[3]);
 	Glass::apply(Settings::get_glass());
 	Shortcuts::apply(config.shortcuts);
@@ -300,6 +314,7 @@ void shutdown() {
 	SysInfoView::shutdown();
 	StateManager::stop();
 	TimerView::shutdown();
+	IdlePills::shutdown();
 	Drop::shutdown();
 	SpotifyBridge::shutdown();
 	Media::shutdown();

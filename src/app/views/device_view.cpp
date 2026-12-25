@@ -93,6 +93,7 @@ void show_next() {
 		return;
 	}
 	current = waiting.pop();
+	StateManager::follow_focus();
 	StateManager::switch_state(StateType::Device);
 }
 

@@ -85,6 +85,8 @@ struct AnglandConfig {
 	Color    color{"#0000008c"};
 	// Show the island on every monitor, or only on the one that was focused when it started.
 	bool     all_monitors{true};
+	// Every monitor shows and does the same. Otherwise the island is on the one in use and the others rest.
+	bool     mirror_monitors{false};
 	uint16_t fps{0};
 	bool     blur{true};
 	// Liquid Glass, where Hyprland runs hyprglass: how much the rim bends and how soft the middle is, 0 to 100.

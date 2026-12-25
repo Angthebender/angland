@@ -74,6 +74,10 @@ int get_window_gap() {
 	return backend && backend->get_window_gap_ ? backend->get_window_gap_() : 0;
 }
 
+string_view get_focused_monitor() {
+	return backend && backend->get_focused_monitor_ ? backend->get_focused_monitor_() : string_view{};
+}
+
 bool process() {
 	if(!backend)
 		return false;

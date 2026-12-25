@@ -61,6 +61,8 @@ void open_timer(TimerView::Tab tab) {
 	}
 	const bool is_open{StateManager::is_timer_open() && TimerView::get_tab() == tab};
 	TimerView::select(tab);
+	if(!is_open)
+		StateManager::follow_focus();
 	if(is_open)
 		StateManager::close_timer();
 	else if(!StateManager::is_timer_open())
@@ -99,6 +101,8 @@ bool is_stopwatch_argument(string_view argument) {
 
 void toggle_page(StateType state) {
 	const bool is_open{!StateManager::is_hidden() && Island::get_state() == state};
+	if(!is_open)
+		StateManager::follow_focus();
 	StateManager::show(is_open ? StateManager::get_resting_state() : state);
 }
 
@@ -154,7 +158,7 @@ void run_device(string_view argument) {
 }
 
 constexpr array k_commands{
-	Command{"show", "bring the island back", [](string_view) { StateManager::show(StateManager::get_resting_state()); }},
+	Command{"show", "bring the island back", [](string_view) { StateManager::follow_focus(); StateManager::show(StateManager::get_resting_state()); }},
 	Command{"hide", "slide it out of the screen", [](string_view) { StateManager::hide(); }},
 	Command{"toggle", "hide or show it", [](string_view) {
 		StateManager::is_hidden() ? StateManager::show(StateManager::get_resting_state()) : StateManager::hide();

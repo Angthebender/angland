@@ -2,6 +2,8 @@
 
 // Private to the effects layer: what each compositor backend provides to the dispatcher.
 
+#include <string_view>
+
 namespace CompositorEffects::Detail {
 
 enum class Event : unsigned char {
@@ -19,6 +21,8 @@ struct Backend {
 	bool (*apply_)(float threshold){};
 	/// Gap the compositor keeps above tiled windows; null if it has none or cannot tell.
 	int (*get_window_gap_)(){};
+	/// Connector of the monitor in use; null if the backend cannot tell.
+	std::string_view (*get_focused_monitor_)(){};
 };
 
 [[nodiscard]] const Backend& hyprland_backend();

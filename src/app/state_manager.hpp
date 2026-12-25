@@ -49,6 +49,15 @@ void hide();
 /// @brief Brings a hidden island back down, or switches a visible one to `state`.
 void show(StateType state);
 
+/// @brief Moves the island to another monitor, where it takes over from the pill that rests there. What was open closes.
+void move_to(uint32_t output);
+
+/// @brief Moves it to the monitor in use, if the compositor tells which one that is.
+void follow_focus();
+
+/// @brief Returns true while it shows more than a resting page, so that the pointer on another monitor must not take it.
+[[nodiscard]] bool is_busy();
+
 /// @brief Shows the timer's alert: under the pill, also one that was hidden, or inside an open panel.
 void raise_alert();
 

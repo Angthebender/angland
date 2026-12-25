@@ -11,6 +11,7 @@
 #include <cstring>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -69,6 +70,13 @@ struct SurfaceRect {
 	bool    operator==(const SurfaceRect&) const = default;
 };
 
+// What an island takes in and leaves on its surface.
+struct Area {
+	vector<Liquid::Box> input{};
+	SurfaceRect         island{};
+	Liquid::Pair        blur{};
+};
+
 // One layer surface. Its size never changes while the island moves: resizing a centered layer makes the compositor
 // re-center it a frame before or after the matching buffer (and Hyprland animates the difference), which throws the
 // island sideways. The pill moves inside this transparent, click-through surface instead.
@@ -87,6 +95,8 @@ struct Output {
 	std::chrono::steady_clock::time_point frame_requested{};
 	bool                                  needs_frame{true};
 	bool                                  is_closed{};
+	bool                                  is_moving{}; // its own pill is; see shows_live()
+	Area                                  own{};       // of the pill it shows while the live island is elsewhere
 
 	// What the compositor was last told, so only changes are sent.
 	vector<Liquid::Box>        blur_sent{};
@@ -101,6 +111,7 @@ struct Output {
 struct Monitor {
 	uint32_t                                                global{};
 	unique_ptr<wl_output, DeleteWayland<wl_output_destroy> > output{};
+	string                                                  name{}; // "DP-1"; empty if the compositor does not tell
 };
 
 vector<Monitor>             monitors{};
@@ -108,6 +119,9 @@ vector<unique_ptr<Output> > outputs{};
 Output*                     current{};      // the one being drawn
 Output*                     pointer_on{};   // the one under the pointer
 Output*                     keyboard_on{};  // the one asking for or holding keyboard focus
+Output*                     active{};       // the one with the live island, unless all of them mirror it
+bool                        is_mirrored{};
+bool                        is_live_moving{};
 bool                        should_cover_all{true};
 bool                        has_monitor_change{};
 
@@ -127,8 +141,7 @@ uint32_t    buffer_width{};
 uint32_t    buffer_height{};
 float       surface_scale{1.0f}; // the sharpest monitor's; the others are scaled down from it
 int32_t     exclusive_zone{};
-vector<Liquid::Box> input_boxes{};
-SurfaceRect island_rect{};
+Area        live{};
 
 float pointer_x{};
 float pointer_y{};
@@ -146,6 +159,14 @@ constexpr wl_callback_listener k_frame_listener{.done = frame_done};
 Output* find_output(const wl_surface* surface) {
 	const auto it{ranges::find_if(outputs, [surface](const auto& o) { return o->surface.get() == surface; })};
 	return it == outputs.end() ? nullptr : it->get();
+}
+
+bool shows_live(const Output& o) {
+	return is_mirrored || active == &o;
+}
+
+const Area& area_of(const Output& o) {
+	return shows_live(o) ? live : o.own;
 }
 
 int wayland_fd{-1};
@@ -167,7 +188,6 @@ bool                       is_blur_capable{false};
 bool                       is_blur_enabled{false};
 bool                       has_blur_warned{false};
 bool                       is_blur_shaped{false};
-Liquid::Pair               blur_shape{};
 vector<Liquid::Box>        blur_scratch{};
 
 void ctm_blocked(void*, hyprland_ctm_control_manager_v1*) {
@@ -220,7 +240,7 @@ void flush_blur(Output& o) {
 		return;
 
 	if(is_blur_enabled)
-		build_blur_boxes(blur_shape, blur_scratch);
+		build_blur_boxes(area_of(o).blur, blur_scratch);
 	else
 		blur_scratch.clear();
 
@@ -246,16 +266,17 @@ void flush_blur(Output& o) {
 
 // Clicks outside the island reach the window below.
 void flush_input(Output& o) {
-	if(o.has_sent_input && o.input_sent == input_boxes)
+	const vector<Liquid::Box>& boxes{area_of(o).input};
+	if(o.has_sent_input && o.input_sent == boxes)
 		return;
 	wl_region* region{wl_compositor_create_region(compositor.get())};
 	if(!region)
 		return;
-	for(const auto& [x, y, w, h] : input_boxes)
+	for(const auto& [x, y, w, h] : boxes)
 		wl_region_add(region, x, y, w, h);
 	wl_surface_set_input_region(o.surface.get(), region);
 	wl_region_destroy(region);
-	o.input_sent     = input_boxes;
+	o.input_sent     = boxes;
 	o.has_sent_input = true;
 }
 
@@ -265,13 +286,16 @@ void flush_zone(Output& o) {
 }
 
 void flush_pointer_motion() {
+	if(pointer_on && !shows_live(*pointer_on))
+		return; // kept for when the island comes there
 	if(exchange(is_pointer_motion_pending, false) && pointer_callbacks.motion_) {
 		pointer_callbacks.motion_(pointer_x, pointer_y, static_cast<float>(surface_width) * .5f);
 	}
 }
 
 void flush_pointer_scroll() {
-	if(const float dy{exchange(pending_scroll, 0.f)}; dy != 0.f && pointer_callbacks.scroll_)
+	if(const float dy{exchange(pending_scroll, 0.f)};
+		dy != 0.f && pointer_callbacks.scroll_ && pointer_on && shows_live(*pointer_on))
 		pointer_callbacks.scroll_(dy);
 }
 
@@ -319,7 +343,7 @@ void pointer_enter(void*,
 	if(!pointer_on)
 		return;
 	if(pointer_callbacks.enter_)
-		pointer_callbacks.enter_();
+		pointer_callbacks.enter_(pointer_on->global, false);
 	queue_pointer_motion(surface_x, surface_y);
 }
 
@@ -339,11 +363,15 @@ void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t button, uin
 		return;
 	}
 
+	const bool is_pressed{state == WL_POINTER_BUTTON_STATE_PRESSED};
+	if(is_pressed && !shows_live(*pointer_on) && pointer_callbacks.enter_)
+		pointer_callbacks.enter_(pointer_on->global, true);
+
 	// The press must be hit-tested at the position it happened at.
 	flush_pointer_motion();
 
-	if(pointer_callbacks.button_) {
-		pointer_callbacks.button_(to_pointer_button(button), state == WL_POINTER_BUTTON_STATE_PRESSED);
+	if(pointer_callbacks.button_ && shows_live(*pointer_on)) {
+		pointer_callbacks.button_(to_pointer_button(button), is_pressed);
 	}
 }
 
@@ -584,6 +612,22 @@ constexpr wl_seat_listener k_seat_listener{
 	.name         = seat_name,
 };
 
+void output_name(void* data, wl_output*, const char* name) {
+	// The vector moves its entries around, so they are found by their number.
+	const auto global{static_cast<uint32_t>(reinterpret_cast<uintptr_t>(data))};
+	if(const auto it{ranges::find(monitors, global, &Monitor::global)}; it != monitors.end())
+		it->name = name;
+}
+
+constexpr wl_output_listener k_output_listener{
+	.geometry = [](void*, wl_output*, int32_t, int32_t, int32_t, int32_t, int32_t, const char*, const char*, int32_t) {},
+	.mode = [](void*, wl_output*, uint32_t, int32_t, int32_t, int32_t) {},
+	.done = [](void*, wl_output*) {},
+	.scale = [](void*, wl_output*, int32_t) {},
+	.name = output_name,
+	.description = [](void*, wl_output*, const char*) {},
+};
+
 void registry_global(void*, wl_registry* registry, uint32_t name, const char* interface, uint32_t version) {
 	const string_view interface_name{interface};
 
@@ -639,8 +683,10 @@ void registry_global(void*, wl_registry* registry, uint32_t name, const char* in
 			Log::fatal("Failed to add Wayland seat listener");
 		}
 	} else if(interface_name == wl_output_interface.name) {
-		monitors.push_back({.global = name, .output = {}});
-		monitors.back().output.reset(static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, 1u)));
+		monitors.push_back({.global = name, .output = {}, .name = {}});
+		wl_output* const output{static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, min(version, 4u)))};
+		monitors.back().output.reset(output);
+		wl_output_add_listener(output, &k_output_listener, reinterpret_cast<void*>(static_cast<uintptr_t>(name)));
 		has_monitor_change = true;
 	}
 }
@@ -789,6 +835,8 @@ void drop_closed_outputs() {
 			keyboard_on = nullptr;
 			release_keyboard_focus();
 		}
+		if(active == o)
+			active = nullptr;
 		it = outputs.erase(it);
 	}
 }
@@ -810,12 +858,16 @@ void sync_outputs() {
 				add_output(m.global, m.output.get());
 	} else if(!outputs.empty()) {
 		// Keep the one in use; the others go.
-		Output* const kept{pointer_on ? pointer_on : outputs.front().get()};
+		Output* const kept{active ? active : pointer_on ? pointer_on : outputs.front().get()};
 		for(const auto& o : outputs)
 			o->is_closed = o.get() != kept;
 		drop_closed_outputs();
 	} else if(!monitors.empty()) {
 		add_output(0, nullptr);
+	}
+	if(!active && !outputs.empty()) {
+		active              = pointer_on ? pointer_on : outputs.front().get();
+		active->needs_frame = true;
 	}
 	update_scale();
 	has_pending_redraw = true;
@@ -845,6 +897,36 @@ void apply_warmth() {
 			0, cut(k_warm_green_cut), 0,
 			0, 0, cut(k_warm_blue_cut));
 	hyprland_ctm_control_manager_v1_commit(ctm_manager.get());
+}
+
+Output* find_by_global(uint32_t global) {
+	const auto it{ranges::find_if(outputs, [global](const auto& o) { return o->global == global; })};
+	return it == outputs.end() ? nullptr : it->get();
+}
+
+SurfaceRect to_rect(float x, float y, float width, float height) {
+	// One pixel more on each side for the antialiased edge.
+	const int left{static_cast<int>(floor(x)) - 1};
+	const int top{static_cast<int>(floor(y)) - 1};
+	return {left, top, static_cast<int>(ceil(x + width)) + 1 - left, static_cast<int>(ceil(y + height)) + 1 - top};
+}
+
+vector<Liquid::Box> to_boxes(span<const Frame> areas) {
+	vector<Liquid::Box> boxes{};
+	for(const Frame& f : areas) {
+		const int left{static_cast<int>(floor(f.x_))};
+		const int top{static_cast<int>(floor(f.y_))};
+		const int width{static_cast<int>(ceil(f.x_ + f.width_)) - left};
+		const int height{static_cast<int>(ceil(f.y_ + f.height_)) - top};
+		if(width > 0 && height > 0)
+			boxes.push_back({left, top, width, height});
+	}
+	return boxes;
+}
+
+// The monitors an animation runs on set its pace; one at rest is always ready and would let it run free.
+bool is_moving(const Output& o) {
+	return shows_live(o) ? is_live_moving : o.is_moving;
 }
 
 // A hidden surface gets no frame callbacks; do not freeze the animations over it.
@@ -909,12 +991,82 @@ void init(uint16_t width, uint16_t height, int32_t zone, bool is_on_all_monitors
 
 bool has_ready_output() {
 	// With no monitor attached there is nothing to wait for, and the animations should still come to rest.
-	return outputs.empty() || ranges::any_of(outputs, [](const auto& o) { return is_ready(*o); });
+	if(outputs.empty())
+		return true;
+	const bool has_moving{ranges::any_of(outputs, [](const auto& o) { return is_moving(*o); })};
+	return ranges::any_of(outputs, [&](const auto& o) { return (!has_moving || is_moving(*o)) && is_ready(*o); });
 }
 
 void invalidate() {
 	for(const auto& o : outputs)
+		if(shows_live(*o))
+			o->needs_frame = true;
+}
+
+void set_moving(bool is_moving) {
+	is_live_moving = is_moving;
+}
+
+void set_mirrored(bool arg_is_mirrored) {
+	if(exchange(is_mirrored, arg_is_mirrored) == arg_is_mirrored)
+		return;
+	for(const auto& o : outputs)
 		o->needs_frame = true;
+	has_pending_redraw = true;
+}
+
+uint32_t get_active_output() {
+	return active ? active->global : 0;
+}
+
+uint32_t find_output(string_view name) {
+	const auto it{ranges::find(monitors, name, &Monitor::name)};
+	return it == monitors.end() || name.empty() ? 0 : it->global;
+}
+
+vector<uint32_t> get_idle_outputs() {
+	vector<uint32_t> out{};
+	for(const auto& o : outputs)
+		if(!shows_live(*o))
+			out.push_back(o->global);
+	return out;
+}
+
+bool activate(uint32_t output) {
+	Output* const next{find_by_global(output)};
+	if(!next || next == active)
+		return false;
+	for(Output* const o : {active, next})
+		if(o)
+			o->needs_frame = true;
+	active = next;
+	if(is_keyboard_focusable) {
+		keyboard_on          = next;
+		is_grabbing_keyboard = true;
+	}
+	if(pointer_on == next)
+		is_pointer_motion_pending = true;
+	has_pending_redraw = true;
+	return true;
+}
+
+void set_idle_pill(uint32_t output, const Liquid::Shape& pill, const Frame& input, bool is_moving) {
+	Output* const o{find_by_global(output)};
+	if(!o)
+		return;
+	o->own.island = to_rect(pill.x_, pill.y_, pill.width_, pill.height_);
+	o->own.blur   = {.first_ = pill, .second_ = {}, .blend_ = 0.f};
+	o->own.input  = to_boxes(span{&input, 1});
+	o->is_moving  = is_moving;
+	o->needs_frame = true;
+}
+
+uint32_t get_current_output() {
+	return current->global;
+}
+
+bool is_current_live() {
+	return shows_live(*current);
 }
 
 bool begin_output() {
@@ -942,11 +1094,12 @@ void swap_buffer() {
 
 	// Only where the island was or is has changed; the rest of the surface is empty.
 	const auto to_buffer = [](int v) { return static_cast<float>(v) * surface_scale; };
-	const auto from{exchange(o.drawn, island_rect)};
-	const int  left{static_cast<int>(floor(to_buffer(min(from.x, island_rect.x))))};
-	const int  top{static_cast<int>(floor(to_buffer(min(from.y, island_rect.y))))};
-	const int  right{static_cast<int>(ceil(to_buffer(max(from.x + from.width, island_rect.x + island_rect.width))))};
-	const int  bottom{static_cast<int>(ceil(to_buffer(max(from.y + from.height, island_rect.y + island_rect.height))))};
+	const SurfaceRect& now{area_of(o).island};
+	const auto from{exchange(o.drawn, now)};
+	const int  left{static_cast<int>(floor(to_buffer(min(from.x, now.x))))};
+	const int  top{static_cast<int>(floor(to_buffer(min(from.y, now.y))))};
+	const int  right{static_cast<int>(ceil(to_buffer(max(from.x + from.width, now.x + now.width))))};
+	const int  bottom{static_cast<int>(ceil(to_buffer(max(from.y + from.height, now.y + now.height))))};
 	const int  x{clamp(left, 0, static_cast<int>(buffer_width) - 1)};
 	const int  y{clamp(top, 0, static_cast<int>(buffer_height) - 1)};
 	const GpuSurface::Damage damage{x,
@@ -985,15 +1138,7 @@ void set_all_monitors(bool is_on_all) {
 }
 
 void set_input_areas(span<const Frame> areas) {
-	input_boxes.clear();
-	for(const Frame& f : areas) {
-		const int left{static_cast<int>(floor(f.x_))};
-		const int top{static_cast<int>(floor(f.y_))};
-		const int width{static_cast<int>(ceil(f.x_ + f.width_)) - left};
-		const int height{static_cast<int>(ceil(f.y_ + f.height_)) - top};
-		if(width > 0 && height > 0)
-			input_boxes.push_back({left, top, width, height});
-	}
+	live.input = to_boxes(areas);
 }
 
 void grab_input() {
@@ -1006,10 +1151,7 @@ void grab_input() {
 }
 
 void set_island_area(float x, float y, float width, float height) {
-	// One pixel more on each side for the antialiased edge.
-	const int left{static_cast<int>(floor(x)) - 1};
-	const int top{static_cast<int>(floor(y)) - 1};
-	island_rect = {left, top, static_cast<int>(ceil(x + width)) + 1 - left, static_cast<int>(ceil(y + height)) + 1 - top};
+	live.island = to_rect(x, y, width, height);
 }
 
 void set_blur(bool is_enabled) {
@@ -1027,7 +1169,7 @@ void set_blur_shaped(bool is_shaped) {
 }
 
 void set_blur_shape(const Liquid::Pair& shape) {
-	blur_shape = shape;
+	live.blur = shape;
 }
 
 void set_pointer_callbacks(const PointerCallbacks& callbacks) {
@@ -1049,7 +1191,7 @@ void set_keyboard_focusable(bool is_focusable) {
 	is_keyboard_focusable = is_focusable;
 	is_grabbing_keyboard  = is_focusable;
 	if(is_focusable)
-		keyboard_on = pointer_on ? pointer_on : outputs.empty() ? nullptr : outputs.front().get();
+		keyboard_on = is_mirrored && pointer_on ? pointer_on : active;
 	has_pending_redraw = true;
 }
 
@@ -1119,7 +1261,7 @@ void shutdown() {
 
 	ctm_manager.reset();
 	outputs.clear();
-	current = pointer_on = keyboard_on = nullptr;
+	current = pointer_on = keyboard_on = active = nullptr;
 	GpuSurface::shutdown();
 }
 
@@ -1134,7 +1276,7 @@ void set_warmth(float warmth) {
 
 bool has_pending_work(bool is_animating) {
 	return has_pending_redraw || has_monitor_change || ranges::any_of(outputs,
-		[is_animating](const auto& o) { return (is_animating || o->needs_frame) && is_ready(*o); });
+		[is_animating](const auto& o) { return ((is_animating && is_moving(*o)) || o->needs_frame) && is_ready(*o); });
 }
 
 bool get_wayland_redraw() {
