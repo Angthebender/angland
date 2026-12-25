@@ -3,7 +3,7 @@
 A Dynamic Island for Arch Linux + Hyprland that feels as if Apple had made it for the MacBook. GPL-3.0, C++23, Wayland
 layer-shell, sokol on Vulkan/GLES. No Qt or JavaScript in the island process.
 The project is **Angland**. Norden Sherpa (Ang) is its author and the director. The code it started from is credited in
-`ACKNOWLEDGEMENTS.md`, as the license requires, and named nowhere else in what we ship.
+`ACKNOWLEDGEMENTS.md`, as the license requires, and named elsewhere only under "Inspired by" in the README (director, 2026-12-25).
 
 ## Version 2: how we work now
 Set by the director on 2026-12-25. Where it differs from the rest of this file or `docs/`, this section wins.

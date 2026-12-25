@@ -2,8 +2,8 @@
 """A stand-in for NetworkManager, to test Wi-Fi without touching the real one. Needs python-gobject.
 
 Refuses to run on the system bus of the computer. Usage: tools/mock_network_manager.py ADDRESS
-Networks: Home (saved with an outdated password, the right one is "homehome"), Cafe (open, wants a sign-in), CUNY_WIFI and eduroam (login
-"me@login.cuny.edu" / "secret"; the certificate of eduroam cannot be checked), Neighbours (WPA).
+Networks: Home (saved with an outdated password, the right one is "homehome"), Cafe (open, wants a sign-in), Campus and eduroam (login
+"me@login.college.edu" / "secret"; the certificate of eduroam cannot be checked), Neighbours (WPA).
 Every profile it is asked to add or delete is printed, with the secrets blanked.
 """
 import sys
@@ -17,7 +17,7 @@ PROPS = "org.freedesktop.DBus.Properties"
 TREE = "org.freedesktop.DBus.ObjectManager"
 SECRETS = {"psk", "password"}
 PSK, EAP = 0x100, 0x200
-NETWORKS = {1: ("Home", 80, PSK), 2: ("Cafe", 72, 0), 3: ("CUNY_WIFI", 64, EAP), 4: ("eduroam", 55, EAP), 5: ("Neighbours", 30, PSK)}
+NETWORKS = {1: ("Home", 80, PSK), 2: ("Cafe", 72, 0), 3: ("Campus", 64, EAP), 4: ("eduroam", 55, EAP), 5: ("Neighbours", 30, PSK)}
 
 XML = f"""<node>
 <interface name="{TREE}"><method name="GetManagedObjects"><arg type="a{{oa{{sa{{sv}}}}}}" direction="out"/></method></interface>
@@ -105,10 +105,10 @@ class Mock:
             value = settings.get(section, {}).get(key)
             return value and value.unpack()
         name = ssid(settings)
-        if name in ("CUNY_WIFI", "eduroam"):
+        if name in ("Campus", "eduroam"):
             if name == "eduroam" and get("802-1x", "system-ca-certs"):
                 return 10
-            return 0 if (get("802-1x", "identity"), get("802-1x", "password")) == ("me@login.cuny.edu", "secret") else 7
+            return 0 if (get("802-1x", "identity"), get("802-1x", "password")) == ("me@login.college.edu", "secret") else 7
         if name == "Home":
             return 0 if get("802-11-wireless-security", "psk") == "homehome" else 7
         return 0

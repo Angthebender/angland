@@ -80,7 +80,8 @@ void spring_to(Handle h, Prop p, float to, const Spring& spring) {
 	context->animate(Object::SAnimDesc{.h_ = h, .to_ = to, .s_ = spring, .delay_ = 0.f, .p_ = p});
 }
 
-// The ring and the check travel to the chosen picture.
+/// @brief Puts the ring and the check at the chosen picture. They appear there: on the way, the ring would show in the gaps as
+/// the solid block it is.
 void mark_current(bool should_animate) {
 	const size_t current{Wallpapers::get_current()};
 	const bool   is_known{current < Wallpapers::get_entries().size()};
@@ -89,11 +90,17 @@ void mark_current(bool should_animate) {
 	if(!is_known)
 		return;
 	const auto [x, y]{get_place(current)};
-	for(const auto& [h, left, top] : {tuple{ring, x - k_ring, y - k_ring},
-			tuple{badge, x + k_cell_width - k_badge - k_badge_margin, y + k_cell_height - k_badge - k_badge_margin}}) {
-		Widgets::move_to(*context, h, Prop::X, left, should_animate);
-		Widgets::move_to(*context, h, Prop::Y, top, should_animate);
+	const bool is_moved{context->get_frame(ring).x_ != x - k_ring || context->get_frame(ring).y_ != y - k_ring};
+	context->set_pos(ring, x - k_ring, y - k_ring);
+	context->set_pos(badge, x + k_cell_width - k_badge - k_badge_margin, y + k_cell_height - k_badge - k_badge_margin);
+	if(!should_animate || !is_moved)
+		return;
+	for(const Handle h : {ring, badge}) {
+		context->set_opacity(h, 0.f);
+		context->animate(Object::TAnimDesc{.h_ = h, .to_ = 1.f, .t_ = Timings::k_quick, .delay_ = 0.f, .p_ = Prop::Opacity});
 	}
+	context->set_prop(badge, Prop::Scale, .5f);
+	spring_to(badge, Prop::Scale, 1.f, Springs::k_press);
 }
 
 void on_cell(const Object::Event& e) {

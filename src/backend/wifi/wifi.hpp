@@ -109,7 +109,7 @@ void set_listener(void (*listener)(Update));
 /// process() or stop().
 [[nodiscard]] std::span<const std::string_view> get_saved();
 
-/// @brief Returns the domain whose servers may ask for a password: for "me@login.cuny.edu" it is "cuny.edu". Empty without one.
+/// @brief Returns the domain whose servers may ask for a password: for "me@login.college.edu" it is "college.edu". Empty without one.
 [[nodiscard]] std::string_view get_login_domain(std::string_view user);
 
 /// @brief Returns why the last action failed, until the next action is requested.

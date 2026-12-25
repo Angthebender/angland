@@ -266,6 +266,13 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-165 · P2 · closed · the ring on the wallpaper page slid behind the pictures as a blue block
+Seen while filming on 2026-12-25: between two pictures it filled the gaps. It now appears at the chosen one. Evidence: `film.sh wallpaper` and `stills.sh`.
+
+### M-166 · P2 · lesson · the director's college was named in pushed files
+The stand-in for NetworkManager and a test used its name and domain (branches `enterprise` and `events`, 2026-12-25). Replaced by "Campus" and "college.edu";
+older commits still have it, as nothing may be force-pushed. Test data has made-up names from now on.
+
 ### M-164 · P2 · gap · own events: what they cannot do yet
 One time of a repeating event cannot be taken out, they have no place and no reminder, and an event of several days needs a repeat. Days such as
 "Mon and Wed" are two events. Their blue is fixed.
@@ -276,7 +283,7 @@ and held only the test's own line; removed. The test now sets `HOME` and stops i
 `XDG_CONFIG_HOME` is a gap of its own: open.
 
 ### M-162 · P1 · UNVERIFIED · login networks were only tried on a stand-in for NetworkManager
-`tools/mock_network_manager.py` takes the same calls, but it is no radio and no login server. Not tried: a real CUNY or eduroam network, which reason
+`tools/mock_network_manager.py` takes the same calls, but it is no radio and no login server. Not tried: a real college or eduroam network, which reason
 the real daemon gives for a refused login, and whether their certificate passes "Check that the network is genuine". Try it on campus.
 Without an "@" in the user name only the certificate is checked, not whose it is. WPA3 Enterprise with 192 bit is joined as plain `wpa-eap`, which such a network refuses.
 A page that is closed while it connects still leaves the new profile behind (MF-05). With iwd these networks need a profile made by the administrator.
