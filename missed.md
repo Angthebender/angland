@@ -266,6 +266,12 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-167 · P3 · open · the settings window logs a TypeError at the start
+`CustomItemsEditor.qml:70: Cannot call method 'find' of undefined`, at every start on 2026-12-25. The Glance page looks right, so the list is only not there yet.
+
+### M-168 · P3 · open · a closed settings window stays behind as a zombie process
+Two `[angland-settings] <defunct>` below the running v1 island on 2026-12-25. Check whether `spawn()` in `src/app/control.cpp` still leaves them in v2.
+
 ### M-165 · P2 · closed · the ring on the wallpaper page slid behind the pictures as a blue block
 Seen while filming on 2026-12-25: between two pictures it filled the gaps. It now appears at the chosen one. Evidence: `film.sh wallpaper` and `stills.sh`.
 
