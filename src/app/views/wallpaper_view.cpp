@@ -89,6 +89,11 @@ void mark_current(bool should_animate) {
 		context->set_visible(h, is_known);
 	if(!is_known)
 		return;
+	// Behind a picture that is not there yet, or still fades in, the ring would show as the solid block it is.
+	if(!cells[current].has_thumb_) {
+		for(const Handle h : {ring, badge})
+			context->set_opacity(h, 0.f);
+	}
 	const auto [x, y]{get_place(current)};
 	const bool is_moved{context->get_frame(ring).x_ != x - k_ring || context->get_frame(ring).y_ != y - k_ring};
 	context->set_pos(ring, x - k_ring, y - k_ring);
@@ -129,6 +134,13 @@ void show_thumb(size_t index) {
 	context->set_opacity(cell.image_, 0.f);
 	context->animate(Object::TAnimDesc{
 		.h_ = cell.image_, .to_ = 1.f, .t_ = Timings::k_content_in, .delay_ = 0.f, .p_ = Prop::Opacity});
+	if(index != Wallpapers::get_current())
+		return;
+	for(const Handle h : {ring, badge}) {
+		context->set_opacity(h, 0.f);
+		context->animate(Object::TAnimDesc{
+			.h_ = h, .to_ = 1.f, .t_ = Timings::k_quick, .delay_ = Timings::k_content_in.duration_, .p_ = Prop::Opacity});
+	}
 }
 
 void make_cell(size_t index) {
