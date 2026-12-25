@@ -26,8 +26,8 @@ constexpr float  k_presence_step{.2f};  // per frame at 30 fps: dots wake up ove
 constexpr float  k_color_spread{.04f};  // a bar shifts up to half of this either way along the ramp
 constexpr float  k_reach_step{.25f};    // per frame at 30 fps, the share of the way to another style's height
 // The bass is in the middle and the highs are outside, with a slight center emphasis, so the bars read as one shape.
-constexpr array<size_t, Widgets::k_bar_count> k_bar_band{5, 3, 1, 0, 2, 4, 6};
-constexpr array<float, Widgets::k_bar_count>  k_bar_weight{.72f, .84f, .94f, 1.f, .94f, .84f, .72f};
+constexpr array<size_t, Widgets::k_bar_count> k_bar_band{6, 4, 2, 0, 1, 3, 5, 7};
+constexpr array<float, Widgets::k_bar_count>  k_bar_weight{.6f, .78f, .92f, 1.f, 1.f, .92f, .78f, .6f};
 
 static_assert(Widgets::k_bar_count == SysInfo::Spectrum::k_bands, "one spectrum band per bar");
 
@@ -92,31 +92,26 @@ constexpr array<RampStop, 5> k_ramp{{
 	return (ink.top_ + ink.bottom_) * .5f;
 }
 
-// Whole pixels above and below the circle, so a bar's ends are as sharp as its sides.
-[[nodiscard]] float bar_height(float share, float reach) {
-	return Widgets::k_bar_width + 2.f * round(max(share, 0.f) * (reach - Widgets::k_bar_width) * .5f);
+// Whole pixels above and below the dot, so a bar's ends are as sharp as its sides.
+[[nodiscard]] float bar_height(float share, float width, float reach) {
+	return width + 2.f * round(max(share, 0.f) * (reach - width) * .5f);
 }
 
 [[nodiscard]] float bar_x(const Widgets::BarStyle& style, size_t i) {
 	const float slot{static_cast<float>(i) - static_cast<float>(Widgets::k_bar_count - 1) * .5f};
-	return slot * (Widgets::k_bar_width + style.gap_) - Widgets::k_bar_width * .5f;
-}
-
-[[nodiscard]] bool is_bar_shown(const Widgets::BarStyle& style, size_t i) {
-	const size_t hidden{(Widgets::k_bar_count - style.count_) / 2}; // on each side
-	return i >= hidden && i < Widgets::k_bar_count - hidden;
+	return slot * (style.width_ + style.gap_) - style.width_ * .5f;
 }
 
 void settle_bars(Object::Context& ctx, const Widgets::Bars& bars) {
 	for(const Handle bar : bars.bars_) {
 		const float h{ctx.get_anim_target(bar, Prop::H).value_or(ctx.get_frame(bar).height_)};
-		if(h == Widgets::k_bar_width)
+		if(h == bars.style_.width_)
 			continue; // resting, or on the way
 		const auto to = [&](Prop p, float v) {
 			ctx.animate(Object::TAnimDesc{.h_ = bar, .to_ = v, .t_ = k_bar_settle, .delay_ = 0.f, .p_ = p});
 		};
-		to(Prop::H, Widgets::k_bar_width);
-		to(Prop::Y, Widgets::k_bar_width * -.5f);
+		to(Prop::H, bars.style_.width_);
+		to(Prop::Y, bars.style_.width_ * -.5f);
 		to(Prop::ColorR, k_bar_rest[0]);
 		to(Prop::ColorG, k_bar_rest[1]);
 		to(Prop::ColorB, k_bar_rest[2]);
@@ -205,9 +200,9 @@ Bars make_bars(Object::Context& ctx, Handle parent, const BarStyle& style, float
 	for(Handle& bar : bars.bars_)
 		bar = ctx.create_rect(bars.group_,
 			Object::RectDesc{
-				.frame_  = {.x_ = 0.f, .y_ = k_bar_width * -.5f, .width_ = k_bar_width, .height_ = k_bar_width},
+				.frame_  = {.x_ = 0.f, .y_ = style.width_ * -.5f, .width_ = style.width_, .height_ = style.width_},
 				.color_  = k_bar_rest,
-				.radius_ = k_bar_width * .5f,
+				.radius_ = style.width_ * .5f,
 			});
 	shape_bars(ctx, bars, style, false);
 	return bars;
@@ -219,15 +214,13 @@ void shape_bars(Object::Context& ctx, Bars& bars, const BarStyle& style, bool sh
 		bars.reach_ = style.max_;
 	for(size_t i{}; i < bars.bars_.size(); ++i) {
 		const Handle bar{bars.bars_[i]};
-		const float  opacity{is_bar_shown(style, i) ? 1.f : 0.f};
 		move_to(ctx, bar, Prop::X, bar_x(style, i), should_animate);
-		if(should_animate) {
-			ctx.animate(Object::TAnimDesc{
-				.h_ = bar, .to_ = opacity, .t_ = Timings::k_smooth, .delay_ = 0.f, .p_ = Prop::Opacity});
-			continue;
-		}
-		ctx.cancel_animation(bar, Prop::Opacity);
-		ctx.set_opacity(bar, opacity);
+		move_to(ctx, bar, Prop::W, style.width_, should_animate);
+		move_to(ctx, bar, Prop::Radius, style.width_ * .5f, should_animate);
+		if(!bars.is_settled_)
+			continue; // the sound drives the height
+		move_to(ctx, bar, Prop::H, style.width_, should_animate);
+		move_to(ctx, bar, Prop::Y, style.width_ * -.5f, should_animate);
 	}
 }
 
@@ -245,7 +238,7 @@ bool set_bars(Object::Context& ctx, Bars& bars, bool is_active) {
 				ctx.cancel_animation(bar, p);
 		// Music may resume before the bars have settled: go on from the height they have.
 		const float tallest{ctx.get_frame(bars.bars_[k_bar_count / 2]).height_};
-		bars.presence_ = clamp((tallest - k_bar_width) / (bars.style_.max_ - k_bar_width), 0.f, 1.f);
+		bars.presence_ = clamp((tallest - bars.style_.width_) / (bars.style_.max_ - bars.style_.width_), 0.f, 1.f);
 	}
 
 	const auto  levels{SysInfo::Spectrum::get_levels()};
@@ -256,11 +249,11 @@ bool set_bars(Object::Context& ctx, Bars& bars, bool is_active) {
 	for(size_t i{}; i < bars.bars_.size(); ++i) {
 		const Handle bar{bars.bars_[i]};
 		const float  level{levels[k_bar_band[i]] * k_bar_weight[i]};
-		const float  height{bar_height(level * bars.presence_, bars.reach_)};
+		const float  height{bar_height(level * bars.presence_, bars.style_.width_, bars.reach_)};
 		const Color  color{mix(k_bar_rest, loudness_color(loudness + (level - .5f) * k_color_spread), bars.presence_)};
 		if(height == ctx.get_frame(bar).height_ && color == ctx.rect(bar).get_color())
 			continue;
-		ctx.set_size(bar, k_bar_width, height);
+		ctx.set_size(bar, ctx.get_frame(bar).width_, height);
 		ctx.set_pos(bar, ctx.get_frame(bar).x_, height * -.5f);
 		ctx.rect(bar).set_color(color);
 	}

@@ -59,6 +59,10 @@ Evidence:
 
 ## Open
 
+### M-139 · P2 · bug · with a sign lit, the whole pill stood on half pixels
+Found: 2026-12-25, lead, zooming into the thin bars. A dot and its margin were 17 px, so outline, icons and cover were blurred by half a
+pixel. Fixed the same day: 18 px, and Glance's row starts on a whole pixel. Seen with one dot; waiting for the test-engineer.
+
 ### M-138 · P2 · perf · the visualizer page costs 3.1 to 3.4 % with loud music and the glass, and rest is 1 MB over
 Found: 2026-12-25, lead, `scripts/perf.sh` in the rig, 240 + 120 Hz, hyprglass loaded, 8 s each in turns with the build of `glance`:
 3.25 and 3.12 % before, 3.37 and 3.12 % after, so not new (M-037). One 12 s sample read 4.16 %. Time with cover and date: 0.00 %.
@@ -353,6 +357,7 @@ time. Streams at -14 LUFS should be green; a loud master played from a file stay
 Found: 2026-12-23, ui-engineer, reading the code
 Where: `src/app/views/swipe_view.cpp`, `on_tick()`. `Widgets::set_bars` now returns false when the bars rest and
 `Spectrum::set_sound_listener` wakes a sleeping view; the player uses both, this page does not yet.
+Changed: 2026-12-25, the pill's pages do now: 0.6 % instead of 3.8 % in silence, which is the capture. Waiting for the test-engineer.
 
 ### M-034 · P3 · gap · artwork, title and bars fade in when the player opens
 Found: 2026-12-23, ui-engineer

@@ -6,7 +6,7 @@
 namespace SysInfo::Spectrum {
 
 /// @brief Number of frequency bands returned by get_levels.
-inline constexpr size_t k_bands{7};
+inline constexpr size_t k_bands{8};
 
 /// @brief Starts capturing what the default output plays. Does nothing if already started or PipeWire is unavailable.
 void start();

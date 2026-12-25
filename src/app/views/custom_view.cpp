@@ -460,7 +460,7 @@ void relayout() {
 	if(!row)
 		return;
 	const float content{measure()};
-	context->set_pos(row, -content * .5f, 0.f);
+	context->set_pos(row, -floor(content * .5f), 0.f); // on a whole pixel, or thin bars and icons blur
 
 	const float stepped{ceil((content + k_padding * 2.f) / k_width_step) * k_width_step};
 	const float w{clamp(stepped, Widgets::k_page_min_width, Widgets::get_page_max_width())};
@@ -778,11 +778,11 @@ void refresh_music(bool has_new_cover) {
 	Island::request_redraw(true);
 }
 
-void update_bars(bool is_active) {
+bool update_bars(bool is_active) {
 	if(!music.root_)
-		return;
+		return false;
 	Widgets::hold_spectrum(music.is_listening_, is_active);
-	Widgets::set_bars(*context, music.bars_, is_active);
+	return Widgets::set_bars(*context, music.bars_, is_active);
 }
 
 bool has_music() {

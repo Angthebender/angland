@@ -85,7 +85,7 @@ constexpr MusicParts::Layout k_parts{
 	.note_       = k_note_size,
 	.bars_       = Widgets::k_bars_expanded,
 	.bars_x_     = k_right - k_bars_w * .5f - k_center_x,
-	.bars_y_     = k_header_y,
+	.bars_y_     = k_header_y + Widgets::k_bars_expanded.get_nudge(),
 };
 
 constexpr auto k_tick{milliseconds{34}}; // just under 30 fps

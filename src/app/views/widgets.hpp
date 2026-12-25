@@ -26,29 +26,30 @@ inline constexpr float k_page_max_width_with_ball{528.f};
 /// @brief Leaves room for a ball from the next page on, or no longer.
 void reserve_ball(bool is_reserved);
 
-/// @brief How many bars a visualizer shows, how far apart and how tall. Every number is even, so a bar centered on
-/// a whole pixel begins and ends on one.
+/// @brief How wide the bars of a visualizer are, how far apart and how tall at most.
 struct BarStyle {
-	size_t count_{};
-	float  gap_{};
-	float  max_{};
+	float width_{}; // also the height of a silent bar: a dot
+	float gap_{};
+	float max_{};
+
+	/// @brief Returns what to add to a whole pixel for the middle of the bars, so that they begin and end on one.
+	[[nodiscard]] constexpr float get_nudge() const { return static_cast<int>(width_) % 2 == 0 ? 0.f : .5f; }
 };
 
-inline constexpr float    k_bar_width{4.f}; // also the height of a silent bar: a circle
-inline constexpr BarStyle k_bars_compact{5, 2.f, 18.f};
-inline constexpr BarStyle k_bars_expanded{7, 3.f, 28.f};
-inline constexpr size_t   k_bar_count{k_bars_expanded.count_};
+inline constexpr size_t   k_bar_count{8};
+inline constexpr BarStyle k_bars_compact{2.f, 2.f, 18.f};
+inline constexpr BarStyle k_bars_expanded{3.f, 3.f, 27.f};
 
 /// @brief Returns the width of a visualizer.
 [[nodiscard]] constexpr float bars_width(const BarStyle& style) {
-	const auto count{static_cast<float>(style.count_)};
-	return count * k_bar_width + (count - 1.f) * style.gap_;
+	constexpr auto count{static_cast<float>(k_bar_count)};
+	return count * style.width_ + (count - 1.f) * style.gap_;
 }
 
 /// @brief The audio visualizer: height shows each band's energy, color how loud the music is.
 struct Bars {
 	Object::Handle                          group_{}; // without a size, at the middle of the bars
-	std::array<Object::Handle, k_bar_count> bars_{};  // a style with fewer shows the ones in the middle
+	std::array<Object::Handle, k_bar_count> bars_{};
 	BarStyle                                style_{};
 	float                                   reach_{};          // tallest bar now, on its way to style_.max_
 	float                                   presence_{};       // 0 resting dots, 1 fully driven by the sound
@@ -96,7 +97,7 @@ void refresh_art(Object::Context& ctx, Object::Handle image);
 [[nodiscard]] Bars make_bars(
 	Object::Context& ctx, Object::Handle parent, const BarStyle& style, float center_x, float center_y);
 
-/// @brief Changes the style; animated, the bars move apart and the ones that are new grow out of the outer ones.
+/// @brief Changes the style; animated, the bars move apart and get thicker, or the other way round.
 void shape_bars(Object::Context& ctx, Bars& bars, const BarStyle& style, bool should_animate);
 
 /// @brief Moves the bars to the current sound, or lets them settle to dots when not active.

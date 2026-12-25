@@ -21,7 +21,7 @@ namespace {
 constexpr float k_dot{6.f};
 constexpr float k_dot_gap{4.f};
 constexpr float k_dot_alpha{.85f}; // they glow for hours, so not at full strength
-constexpr float k_end{11.f}; // from the last sign to the end of the pill
+constexpr float k_end{12.f}; // from the last sign to the end of the pill; even with the dots, or the island sits on half pixels
 constexpr float k_dot_start{.4f}; // scale a dot grows from
 constexpr auto  k_leave{std::chrono::milliseconds{180}};
 

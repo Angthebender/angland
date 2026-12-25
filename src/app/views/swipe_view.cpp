@@ -13,6 +13,7 @@
 #include "app/views/music_parts.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/widgets.hpp"
+#include "backend/sysinfo/spectrum.hpp"
 #include "backend/timer.hpp"
 #include "music/media.hpp"
 #include "utils/log.hpp"
@@ -192,10 +193,11 @@ void animate_pages(float p) {
 	to(n.custom_, Prop::Opacity, pose.custom_alpha_);
 }
 
-void update_bars() {
-	if(MusicParts::is_alive())
-		MusicParts::update_bars(is_playing());
-	CustomView::update_bars(is_playing());
+// Returns true while they need another call to keep moving.
+bool update_bars() {
+	const bool is_active{is_playing()};
+	const bool is_shared_moving{MusicParts::is_alive() && MusicParts::update_bars(is_active)};
+	return CustomView::update_bars(is_active) || is_shared_moving;
 }
 
 // Only the pages that can be seen are alive, like the other views: a hidden page is stopped, not just made transparent.
@@ -275,9 +277,10 @@ void on_tick() {
 		MusicParts::listen(false);
 		return;
 	}
-	update_bars();
+	const bool is_moving{update_bars()};
 	Island::request_redraw(true);
-	schedule_tick();
+	if(is_moving)
+		schedule_tick(); // else on_sound() goes on
 }
 
 void schedule_tick() {
@@ -286,6 +289,12 @@ void schedule_tick() {
 	if(!should_tick || Timer::is_pending(s->ticker_))
 		return;
 	s->ticker_ = Api::push_event(duration_cast<microseconds>(k_tick), on_tick, 0);
+}
+
+// Runs inside the capture stream's callback, so it only wakes the clock.
+void on_sound() {
+	if(s && !Timer::is_pending(s->ticker_))
+		s->ticker_ = Api::push_event(duration_cast<microseconds>(k_tick), on_tick, 0);
 }
 
 void plan_cull(milliseconds after) {
@@ -582,12 +591,14 @@ void start(Handle bg, StateType page) {
 
 	context->on(bg, Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd, on_drag);
 	Media::set_listener(on_media);
+	SysInfo::Spectrum::set_sound_listener(on_sound);
 }
 
 void stop() {
 	if(!s)
 		return;
 	Media::set_listener(nullptr);
+	SysInfo::Spectrum::set_sound_listener(nullptr);
 	Api::cancel_event(s->ticker_);
 	Api::cancel_event(s->cull_timer_);
 	Api::cancel_event(s->yield_timer_);

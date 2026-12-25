@@ -22,7 +22,7 @@ void refresh_weather();
 void refresh_music(bool has_new_cover);
 
 /// @brief Moves the bars to the current sound, or lets them rest and stops listening.
-void update_bars(bool is_active);
+bool update_bars(bool is_active);
 
 /// @brief Returns true if the music is one of the page's items.
 [[nodiscard]] bool has_music();

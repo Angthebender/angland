@@ -26,7 +26,7 @@ constexpr size_t k_hop{512};
 constexpr float  k_rate{48000.f};
 
 // Band edges in Hz, log spaced; band i covers [edge i, edge i + 1).
-constexpr array<float, k_bands + 1> k_edges{40.f, 100.f, 220.f, 480.f, 1050.f, 2300.f, 4800.f, 10000.f};
+constexpr array<float, k_bands + 1> k_edges{40.f, 100.f, 200.f, 400.f, 800.f, 1600.f, 3100.f, 5800.f, 10500.f};
 // Below this a band counts as silent: its bar rests and its average stays put.
 constexpr float                     k_floor_db{-80.f};
 // Each band is shown against its own recent average, so loudness, volume and the weak highs of

@@ -242,10 +242,10 @@ player hand to each other (`MusicParts`): they travel on the island's own spring
 ("Fri Dec 25"); it is as wide as its content, about 206. It stays 8 s after a pause. No bars, so it costs no redraw. The artwork is the
 shared one and travels to the player and back. The dots stand beside the date instead of in a margin.
 
-**Shape.** Every bar is a pill 4 px wide: a circle when silent, and never smaller. It grows from the middle in whole pixels,
-two at a time, so both ends stay sharp. Compact: 5 bars, 2 px gap, up to 18 high. Expanded: 7 bars, 3 px gap, up to 28 high.
-It is one component; compact shows the 5 in the middle. The bass is in the center and the highs are outside, with a slight
-center emphasis, so it reads as one shape.
+**Shape.** Eight thin bars, like a voice waveform. Each is a dot when silent and grows from the middle in whole pixels, two at a time, so
+both ends stay sharp. In the pill: 2 px wide, 2 px apart, up to 18 high, 30 px in all. In the player: 3, 3 and 27, 45 px. It is one
+component; between the two the same bars move apart and get thicker. The bass is in the center and the highs are outside, with
+a center emphasis, so it reads as one shape. Bars this thin need whole pixels: every page is an even number of pixels wide, signs included.
 
 **Height** = that band's energy. The existing per-band auto-leveling is good for this; keep it.
 
@@ -267,8 +267,8 @@ separate loudness reading:
 | Smoothness | Calm, Normal, Lively |
 
 **Limits.** Redraw at 30 fps at most, only while playing and visible. No strobing: color may not go from one end to the
-other faster than 80 ms. Paused: bars settle to circles (4 x 4, white 40 %) in 250 ms, then capture and redraw stop completely.
-Playing but silent: the same circles, and redraws only follow the time, until sound returns.
+other faster than 80 ms. Paused: bars settle to dots (white 40 %) in 250 ms, then capture and redraw stop completely.
+Playing but silent: the same dots without redraws, until sound returns.
 
 ## 9. Pointer and keyboard
 | Input | Result |
