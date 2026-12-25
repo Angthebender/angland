@@ -59,6 +59,25 @@ Evidence:
 
 ## Open
 
+### M-138 · P2 · perf · the visualizer page costs 3.1 to 3.4 % with loud music and the glass, and rest is 1 MB over
+Found: 2026-12-25, lead, `scripts/perf.sh` in the rig, 240 + 120 Hz, hyprglass loaded, 8 s each in turns with the build of `glance`:
+3.25 and 3.12 % before, 3.37 and 3.12 % after, so not new (M-037). One 12 s sample read 4.16 %. Time with cover and date: 0.00 %.
+Memory at rest 41.0 MB, budget 40; the new build is about 1.4 MB above `glance`.
+
+### M-134 · P2 · design · the rim turned white over a bright wallpaper
+Found: 2026-12-25, by the director. Cause: hyprglass's bevel at 1.0 and fresnel at 0.53 with Liquid at 100, on top of our own edge light.
+Changed: bevel 0.35, fresnel 0.2, edge light 0.3. Compared in the rig with the director's settings over a light gray. Waiting for
+the director's eye on the real desktop.
+
+### M-135 · P2 · bug · an updated island kept the old glass until Hyprland reloaded
+Found: 2026-12-25, lead. The stamp held the sliders, not the recipe. Fixed the same day with `k_recipe`. Waiting for the test-engineer.
+
+### M-136 · P3 · gap · closing the player while paused fades the artwork instead of sending it back
+Found: 2026-12-25, lead. The clock page takes the artwork only while something plays, so a paused player has nowhere to send it.
+
+### M-137 · P3 · untested · the time beside the music at midnight
+Found: 2026-12-25, lead. The change of a minute was seen; the change of the date, and of the width from 12:59 to 1:00, was not.
+
 ### M-130 · P1 · untested · no real device was connected or unplugged for the alerts
 Found: 2026-12-25, lead. The director's devices were identified right while they stood there (DualShock 4, AirPods Pro, AirPods,
 HyperX headset and keyboard, Logitech receiver), but none was disconnected without asking. The Bluetooth path ran against a mock

@@ -298,7 +298,6 @@ void shutdown() {
 	Weather::shutdown();
 	DeviceView::shutdown();
 	SysInfoView::shutdown();
-	ClockView::shutdown();
 	StateManager::stop();
 	TimerView::shutdown();
 	Drop::shutdown();

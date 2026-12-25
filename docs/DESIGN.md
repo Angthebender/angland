@@ -76,7 +76,7 @@ level; one that comes late joins in. It stays 2.5 s. A disconnect is shorter, 1.
 1.5 and 1.0 s. A click opens Bluetooth for a Bluetooth device. Panels and HUDs come first; what waits longer than 10 s is dropped.
 Icons are original, on the 22 px grid with a 1.5 px line, in `resource/device-icons/src`.
 
-**Status signs** sit at the right end of the collapsed pill: plain 8 px dots 4 px apart, microphone (orange in use, red while
+**Status signs** sit at the right end of the collapsed pill: plain 6 px dots at 85 %, 4 px apart, microphone (orange in use, red while
 muted), then camera (green in use). No dot when nothing is in use. Dots sit in the margin beside the time, so they neither
 widen the pill nor move the time; they fade in and out in 180 ms. The director chose dots over icons, as on the iPhone: the one
 exception to "never use color alone". A running timer or stopwatch is not a sign: it is the ball beside the pill.
@@ -178,7 +178,8 @@ high and how strongly it bends, splits color and shines.
 ### Edge light
 The island is lit from the top left, like an app icon: a 1 px line and a soft 7 px glow, brightest in the top left corner,
 55 % of that in the bottom right one, nothing in the other two. Drawn in the rounded-rectangle shader; no extra pass.
-Strength is `Island::k_edge_light`.
+Strength is `Island::k_edge_light`, 0.3. With hyprglass its bevel (0.35) and fresnel (0.2) add to it; at full strength the rim turned
+white over a bright wallpaper.
 
 ### Readability floor
 White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure white window. Below that, show a small
@@ -233,8 +234,12 @@ digit: elapsed on the left, length on the right, `--:--` for what the player doe
 `fill`, pressing it `fill_hover`.
 
 **Pill.** 140 x 38, as wide as the clock. Only the artwork (26, radius 9, 7 from the left) and the bars (13 from the right), no
-text. Without a cover both sizes show the same note on `fill`. Artwork and bars are one pair of nodes that the pill and the
+text. Without a cover both sizes show the same note on `fill`. This page is one swipe right of the time. Artwork and bars are one pair of nodes that the pill and the
 player hand to each other (`MusicParts`): they travel on the island's own spring, the title comes in at the artwork's side.
+
+**Time with music.** While something plays, the clock page shows the artwork (26, 7 from the left), the time, and the date in secondary
+("Fri Dec 25"); it is as wide as its content, about 206. It stays 8 s after a pause. No bars, so it costs no redraw. The artwork is the
+shared one and travels to the player and back. The dots stand beside the date instead of in a margin.
 
 **Shape.** Every bar is a pill 4 px wide: a circle when silent, and never smaller. It grows from the middle in whole pixels,
 two at a time, so both ends stay sharp. Compact: 5 bars, 2 px gap, up to 18 high. Expanded: 7 bars, 3 px gap, up to 28 high.

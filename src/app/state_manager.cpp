@@ -16,6 +16,7 @@
 #include "app/views/calendar_view.hpp"
 #include "app/views/cc_bt.hpp"
 #include "app/views/cc_wifi.hpp"
+#include "app/views/clock_view.hpp"
 #include "app/views/control_center.hpp"
 #include "app/views/device_view.hpp"
 #include "app/views/music_parts.hpp"
@@ -280,8 +281,10 @@ void fade_in(const float delay, const bool has_shared_parts) {
 			continue;
 		if(!has_shared_parts || !has_inside(h, MusicParts::get_root()))
 			kids.push_back(h);
-		else if(const Object::Handle rest{MusicPlayerView::get_rest()})
-			kids.push_back(rest);
+		else
+			for(const Object::Handle rest : {MusicPlayerView::get_rest(), ClockView::get_rest()})
+				if(rest)
+					kids.push_back(rest);
 	}
 	for(const Object::Handle h : kids) {
 		ctx.set_opacity(h, 0.f);
@@ -644,8 +647,8 @@ void refresh_size() {
 
 namespace {
 void start_view(const StateType state, const float delay) {
-	const auto                   is_music = [](StateType t) { return t == StateType::Music || t == StateType::MusicPlayer; };
-	const bool                   has_shared_parts{is_music(state) && is_music(Island::get_state()) && MusicParts::pick_up()};
+	const bool                   takes_parts{state == StateType::MusicPlayer || SwipeView::takes_parts(state)};
+	const bool                   has_shared_parts{takes_parts && MusicParts::pick_up()};
 	const vector<Object::Handle> ghosts{take_ghosts()};
 	StateManager::stop();
 	// The next state looks up again whatever fallback it needs, e.g. for a CJK title.

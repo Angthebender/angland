@@ -17,6 +17,9 @@ struct Cover {
 /// @brief Creates a cover without a size.
 [[nodiscard]] Cover make_cover(Object::Context& ctx, Object::Handle parent);
 
+/// @brief Creates one as large as in the pill and shows the current cover on it.
+[[nodiscard]] Cover make_pill_cover(Object::Context& ctx, Object::Handle parent);
+
 /// @brief Shows the current cover, or the note without one.
 void refresh_cover(Object::Context& ctx, const Cover& cover);
 
@@ -28,6 +31,7 @@ struct Layout {
 	Widgets::BarStyle bars_{};
 	float             bars_x_{}; // middle of the visualizer
 	float             bars_y_{};
+	bool              has_bars_{true};
 };
 
 /// @brief The pill: as wide as the clock, so swiping between them moves only the content.
@@ -50,6 +54,9 @@ bool pick_up();
 /// @brief Puts the parts into `parent`, whose point (`center_x`, 0) is the island's middle at its top.
 /// Parts that were picked up set off to their new places, others are created there.
 void start(Object::Context& ctx, Object::Handle parent, float center_x, const Layout& layout);
+
+/// @brief Moves the parts to other places in the same view.
+void move(const Layout& layout);
 
 /// @brief Lets picked up parts start exactly where they were seen last. Call once the new view stands.
 void land();

@@ -36,6 +36,16 @@ void place(Handle h, Prop p, float to, bool should_animate) {
 	context->set_prop(h, p, to);
 }
 
+void fade(Handle h, float to, bool should_animate) {
+	if(should_animate) {
+		context->animate(Object::TAnimDesc{
+			.h_ = h, .to_ = to, .t_ = Timings::k_content_in, .delay_ = 0.f, .p_ = Prop::Opacity});
+		return;
+	}
+	context->cancel_animation(h, Prop::Opacity);
+	context->set_opacity(h, to);
+}
+
 void place_all(const MusicParts::Layout& l, bool should_animate) {
 	place(n.cover_.group_, Prop::X, l.art_.x_, should_animate);
 	place(n.cover_.group_, Prop::Y, l.art_.y_, should_animate);
@@ -49,6 +59,7 @@ void place_all(const MusicParts::Layout& l, bool should_animate) {
 	place(n.bars_.group_, Prop::X, l.bars_x_, should_animate);
 	place(n.bars_.group_, Prop::Y, l.bars_y_, should_animate);
 	Widgets::shape_bars(*context, n.bars_, l.bars_, should_animate);
+	fade(n.bars_.group_, l.has_bars_ ? 1.f : 0.f, should_animate);
 	art_side  = l.art_.width_;
 	art_right = l.art_.x_ + l.art_.width_;
 }
@@ -73,6 +84,18 @@ Cover make_cover(Object::Context& ctx, Handle parent) {
 	ctx.set_size_mode(c.art_, Object::Axis::Horizontal, Object::SizeMode::Fixed);
 	ctx.set_size_mode(c.art_, Object::Axis::Vertical, Object::SizeMode::Fixed);
 	return c;
+}
+
+Cover make_pill_cover(Object::Context& ctx, Handle parent) {
+	const Cover cover{make_cover(ctx, parent)};
+	ctx.set_pos(cover.group_, 0.f, k_pill.art_.y_);
+	for(const Handle h : {cover.tile_, cover.art_}) {
+		ctx.set_size(h, k_pill_art, k_pill_art);
+		ctx.set_prop(h, Prop::Radius, k_pill.art_radius_);
+	}
+	ctx.set_size(cover.note_, k_pill.note_, k_pill.note_);
+	refresh_cover(ctx, cover);
+	return cover;
 }
 
 void refresh_cover(Object::Context& ctx, const Cover& cover) {
@@ -104,6 +127,11 @@ void start(Object::Context& ctx, Handle parent, float center_x, const Layout& la
 	context->set_pos(n.root_, home_x, 0.f);
 	place_all(layout, false);
 	refresh_artwork();
+}
+
+void move(const Layout& layout) {
+	spring = &Springs::k_expand;
+	place_all(layout, true);
 }
 
 void land() {
@@ -149,14 +177,7 @@ void refresh_artwork() {
 }
 
 void show(bool is_shown, bool should_animate) {
-	const float to{is_shown ? 1.f : 0.f};
-	if(should_animate) {
-		context->animate(Object::TAnimDesc{
-			.h_ = n.root_, .to_ = to, .t_ = Timings::k_content_in, .delay_ = 0.f, .p_ = Prop::Opacity});
-		return;
-	}
-	context->cancel_animation(n.root_, Prop::Opacity);
-	context->set_opacity(n.root_, to);
+	fade(n.root_, is_shown ? 1.f : 0.f, should_animate);
 }
 
 void listen(bool should_listen) {

@@ -1,45 +1,117 @@
 #include "app/views/clock_view.hpp"
 
 #include <chrono>
+#include <cmath>
+#include <format>
 #include <string>
 
 #include "app/API.hpp"
+#include "app/island.hpp"
+#include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/timer.hpp"
-#include "utils/log.hpp"
+#include "graphics/text.hpp"
 
 using namespace std;
+using Object::Handle;
 
 namespace {
 
+constexpr float k_alone_width{static_cast<float>(Island::k_rest_width)};
+constexpr float k_cover_gap{9.f};
+constexpr float k_date_gap{8.f};
+constexpr float k_end{15.f}; // from the date to the end of the pill
+constexpr float k_time_x{MusicParts::k_pill_art_margin + MusicParts::k_pill_art + k_cover_gap};
+
+struct Label {
+	Handle cell_{}; // as high as the page, so the text in it is centered
+	Handle text_{};
+	string shown_{};
+	float  width_{};
+};
+
 Object::Context*   context{};
-Object::Handle     time_text{};
+FontHandle         font{};
+Handle             page{};
+Handle             rest{}; // time and date
+Label              time_label{};
+Label              date_label{};
+MusicParts::Cover  cover{};
+bool               has_music{};
 Timer::EventHandle next_tick{};
-bool               is_running{};
-string             last{};
+
+void (*on_resize)(){};
+
+Label make_label(const Color& color) {
+	Label label{};
+	label.cell_ = context->create_group(rest, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = Widgets::k_page_height});
+	context->set_layout(label.cell_, Widgets::row(0.f));
+	context->set_size_mode(label.cell_, Object::Axis::Horizontal, Object::SizeMode::Fit);
+	label.text_ = Widgets::make_text(*context, label.cell_, font, color);
+	return label;
+}
+
+void show(Label& label, string text) {
+	if(text == label.shown_)
+		return;
+	label.width_ = ceil(Text::draw(text, font).advance_x_);
+	label.shown_ = std::move(text);
+	context->text(label.text_).set_text(label.shown_);
+}
+
+// "Fri Dec 25", like the Mac's menu bar.
+string format_date() {
+	const auto today{chrono::floor<chrono::days>(chrono::current_zone()->to_local(chrono::system_clock::now()))};
+	return format("{:%a %b} {}", today, static_cast<unsigned>(chrono::year_month_day{today}.day()));
+}
+
+void place(Handle h, float x, bool should_animate) {
+	if(should_animate) {
+		// The spring the pill itself takes for this change.
+		context->animate(Object::SAnimDesc{
+			.h_ = h, .to_ = x, .s_ = has_music ? Springs::k_expand : Springs::k_collapse, .delay_ = 0.f, .p_ = Prop::X});
+		return;
+	}
+	context->cancel_animation(h, Prop::X);
+	context->set_prop(h, Prop::X, x);
+}
+
+void place_all(bool should_animate) {
+	const float left{ClockView::get_width() * -.5f};
+	const float time_x{has_music ? left + k_time_x : round(time_label.width_ * -.5f)};
+	place(time_label.cell_, time_x, should_animate);
+	place(date_label.cell_, time_x + time_label.width_ + k_date_gap, should_animate);
+	if(cover.group_)
+		context->set_prop(cover.group_, Prop::X, left + MusicParts::k_pill_art_margin);
+
+	const float opacity{has_music ? 1.f : 0.f};
+	if(should_animate) {
+		context->animate(Object::TAnimDesc{
+			.h_ = date_label.cell_, .to_ = opacity, .t_ = Timings::k_content_in, .delay_ = 0.f, .p_ = Prop::Opacity});
+	} else {
+		context->cancel_animation(date_label.cell_, Prop::Opacity);
+		context->set_opacity(date_label.cell_, opacity);
+	}
+}
 
 void update() {
-	string const time{Widgets::format_time()};
-	if(time != last) {
-		last = time;
-		context->text(time_text).set_text(time);
-	}
+	show(time_label, Widgets::format_time());
+	show(date_label, format_date());
 }
 
 void schedule_next_tick();
 
 void on_tick() {
 	next_tick = {};
-	if(!is_running)
-		return;
+	const float width{ClockView::get_width()};
 	update();
+	place_all(false);
+	if(ClockView::get_width() != width)
+		on_resize();
 	schedule_next_tick();
 }
 
 void schedule_next_tick() {
-	if(Timer::is_pending(next_tick))
-		return;
-
 	using namespace chrono;
 	const auto now{system_clock::now()};
 	const auto next{floor<minutes>(now) + minutes{1}};
@@ -49,51 +121,77 @@ void schedule_next_tick() {
 }
 
 namespace ClockView {
-void start(Object::Context& ctx, Object::Handle bg, FontHandle font, std::source_location location) {
-	if(!font.id_) {
-		Log::logger(Log::LogLevel::Error, "{}:{}: Invalid font id", location.file_name(), location.line());
-		return;
-	}
 
-	if(!bg) {
-		Log::logger(Log::LogLevel::Error, "{}:{}: Invalid root", location.file_name(), location.line());
-		return;
-	}
-
+void start(Object::Context& ctx, Handle arg_page, FontHandle arg_font, bool arg_has_music, void (*arg_on_resize)()) {
 	stop();
-
-	context = &ctx;
-
-	time_text = ctx.create_text(bg, {});
-	ctx.text(time_text).set_font(font).set_color(Color::k_white);
-
-	Object::LayoutData layout{};
-	layout.align_   = Object::Alignment::Center;
-	layout.justify_ = Object::Justify::Center;
-	ctx.set_layout(bg, layout);
-
-	last       = {};
-	is_running = true;
+	context    = &ctx;
+	page       = arg_page;
+	font       = arg_font;
+	has_music  = arg_has_music;
+	on_resize  = arg_on_resize;
+	rest       = ctx.create_group(page, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = Widgets::k_page_height});
+	time_label = make_label(Color::k_white);
+	date_label = make_label(Panel::k_secondary);
 	update();
+	place_all(false);
 	schedule_next_tick();
 }
 
 void stop() {
-	is_running = false;
 	Api::cancel_event(next_tick);
 	next_tick = {};
-	if(time_text) {
-		context->destroy(time_text);
-		time_text = {};
-	}
+	if(!rest)
+		return;
+	show_own_cover(false);
+	context->destroy(rest);
+	rest       = {};
+	time_label = {};
+	date_label = {};
 }
 
 bool is_alive() {
-	return is_running;
+	return static_cast<bool>(rest);
 }
 
-void shutdown() {
-	stop();
+void set_music(bool arg_has_music, bool should_animate) {
+	has_music = arg_has_music;
+	place_all(should_animate);
+}
+
+float get_width() {
+	// Even, so that the middle of the pill is a whole pixel.
+	return has_music && is_alive()
+		? 2.f * ceil((k_time_x + time_label.width_ + k_date_gap + date_label.width_ + k_end) * .5f)
+		: k_alone_width;
+}
+
+MusicParts::Layout get_cover_layout() {
+	MusicParts::Layout layout{MusicParts::k_pill};
+	layout.art_.x_    = get_width() * -.5f + MusicParts::k_pill_art_margin;
+	layout.bars_x_    = get_width() * .5f - MusicParts::k_pill_bars_margin - Widgets::bars_width(layout.bars_) * .5f;
+	layout.has_bars_  = false;
+	return layout;
+}
+
+void show_own_cover(bool is_shown) {
+	if(is_shown == static_cast<bool>(cover.group_))
+		return;
+	if(!is_shown) {
+		context->destroy(cover.group_);
+		cover = {};
+		return;
+	}
+	cover = MusicParts::make_pill_cover(*context, page);
+	context->set_prop(cover.group_, Prop::X, get_width() * -.5f + MusicParts::k_pill_art_margin);
+}
+
+void refresh_own_cover() {
+	if(cover.group_)
+		MusicParts::refresh_cover(*context, cover);
+}
+
+Handle get_rest() {
+	return rest;
 }
 
 }

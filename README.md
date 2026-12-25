@@ -38,7 +38,8 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
-- **Music in the pill.** Drag it to the right: the cover and the bars, and a click opens them into the player.
+- **Music in the pill.** While something plays, the cover stands beside the time and the date. Drag it to the right for the cover and
+  the bars. A click opens them into the player.
 - **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
   plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.

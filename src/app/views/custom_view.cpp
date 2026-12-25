@@ -433,16 +433,9 @@ void show_music() {
 void make_music() {
 	music.root_ = context->create_group(
 		row, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = k_music_width, .height_ = Widgets::k_page_height});
-	music.cover_ = MusicParts::make_cover(*context, music.root_);
-	context->set_pos(music.cover_.group_, 0.f, MusicParts::k_pill.art_.y_);
-	for(const Handle h : {music.cover_.tile_, music.cover_.art_}) {
-		context->set_size(h, k_cover, k_cover);
-		context->set_prop(h, Prop::Radius, MusicParts::k_pill.art_radius_);
-	}
-	context->set_size(music.cover_.note_, MusicParts::k_pill.note_, MusicParts::k_pill.note_);
+	music.cover_ = MusicParts::make_pill_cover(*context, music.root_);
 	music.bars_ = Widgets::make_bars(*context, music.root_, Widgets::k_bars_compact,
 		k_music_width - Widgets::bars_width(Widgets::k_bars_compact) * .5f, MusicParts::k_pill.bars_y_);
-	MusicParts::refresh_cover(*context, music.cover_);
 	show_music();
 }
 

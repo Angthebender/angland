@@ -25,7 +25,6 @@ namespace {
 
 constexpr float k_height{Widgets::k_page_height};
 constexpr float k_radius{19.f};
-constexpr float k_clock_w{140.f};
 constexpr float k_hidden_gap{4.f};
 
 constexpr float k_vertical_tolerance{24.f};
@@ -40,6 +39,7 @@ constexpr Timing k_settle{.duration_ = 220.f, .ease_ = Ease::OutCubic};
 constexpr auto   k_tick{milliseconds{33}};
 constexpr auto   k_notice{milliseconds{600}}; // before music that plays already takes the weather's place
 constexpr auto   k_linger{seconds{8}};        // the pause between two songs is shorter
+constexpr auto   k_fade_time{milliseconds{240}}; // what fades out is gone by then
 
 struct Nodes {
 	Handle content_{};
@@ -79,6 +79,7 @@ struct Session {
 	Timer::EventHandle ticker_{};
 	Timer::EventHandle cull_timer_{};
 	Timer::EventHandle yield_timer_{};
+	Timer::EventHandle linger_timer_{};
 };
 
 optional<Session> s{};
@@ -87,6 +88,8 @@ optional<Session> s{};
 // shows the music itself.
 bool is_covered{};   // the music page is there instead of Glance
 bool is_dismissed{}; // the user wants Glance, although music plays
+
+bool has_clock_music{}; // the cover and the date stand beside the time
 
 // The bars only move while they can be seen.
 bool is_music_shown() {
@@ -126,17 +129,17 @@ StateType page_of(float p, source_location l = source_location::current()) {
 
 float width_of(float p) {
 	const float other{p >= 0.f ? MusicParts::k_pill_width : CustomView::get_width()};
-	return k_clock_w + (other - k_clock_w) * abs(p);
+	return ClockView::get_width() + (other - ClockView::get_width()) * abs(p);
 }
 
 float distance_of(float side) {
-	return (k_clock_w + (side >= 0.f ? MusicParts::k_pill_width : CustomView::get_width())) * .5f + k_hidden_gap;
+	return (ClockView::get_width() + (side >= 0.f ? MusicParts::k_pill_width : CustomView::get_width())) * .5f + k_hidden_gap;
 }
 
 Pose pose_of(float p) {
 	const float clock_center{p * distance_of(p)};
 	return {
-		.clock_x_      = clock_center - k_clock_w * .5f,
+		.clock_x_      = clock_center,
 		.music_x_      = clock_center - distance_of(1.f),
 		.custom_x_     = clock_center + distance_of(-1.f),
 		.clock_alpha_  = 1.f - abs(p),
@@ -157,15 +160,21 @@ void place_pages(float p) {
 	context->set_opacity(n.custom_, pose.custom_alpha_);
 }
 
+// How much of the time's empty margin is in view; with music beside the time there is none.
+float margin_share(float p) {
+	return has_clock_music ? 0.f : 1.f - abs(p);
+}
+
 // What the signs add to a page; beside the time they fit into its margin.
-float signs_width(float clock_share) {
-	return StatusItems::get_width() * (1.f - clock_share);
+float signs_width(float share) {
+	return StatusItems::get_width() * (1.f - share);
 }
 
 void follow_pointer() {
 	place_pages(s->progress_);
-	StatusItems::set_clock_share(1.f - abs(s->progress_));
-	context->set_size(s->bg_, pose_of(s->progress_).width_ + signs_width(1.f - abs(s->progress_)), k_height);
+	const float share{margin_share(s->progress_)};
+	StatusItems::set_clock_share(share);
+	context->set_size(s->bg_, pose_of(s->progress_).width_ + signs_width(share), k_height);
 }
 
 void animate_pages(float p) {
@@ -174,7 +183,7 @@ void animate_pages(float p) {
 	const auto   to = [&](Handle h, Prop prop, float v) {
 		context->animate(Object::TAnimDesc{.h_ = h, .to_ = v, .t_ = k_settle, .delay_ = 0.f, .p_ = prop});
 	};
-	StatusItems::set_clock_share(pose.clock_alpha_, &k_settle);
+	StatusItems::set_clock_share(margin_share(p), &k_settle);
 	to(n.clock_, Prop::X, pose.clock_x_);
 	to(n.music_, Prop::X, pose.music_x_);
 	to(n.custom_, Prop::X, pose.custom_x_);
@@ -190,9 +199,26 @@ void update_bars() {
 }
 
 // Only the pages that can be seen are alive, like the other views: a hidden page is stopped, not just made transparent.
+void on_clock_resize() {
+	if(!s)
+		return;
+	if(MusicParts::is_alive() && context->parent(MusicParts::get_root()) == s->n_.clock_)
+		MusicParts::move(ClockView::get_cover_layout());
+	if(s->drag_)
+		follow_pointer();
+	else if(s->page_ == StateType::Clock)
+		on_page(s->page_);
+}
+
 void show_clock() {
 	if(!ClockView::is_alive())
-		ClockView::start(*context, s->n_.clock_, fonts.clock_);
+		ClockView::start(*context, s->n_.clock_, fonts.clock_, has_clock_music, on_clock_resize);
+}
+
+// The shared cover belongs to the page the pill rests on, from where the player can take it.
+void bring_parts_to_clock() {
+	MusicParts::start(*context, s->n_.clock_, 0.f, ClockView::get_cover_layout());
+	ClockView::show_own_cover(false);
 }
 
 void on_custom_resize() {
@@ -222,8 +248,12 @@ void drop_hidden() {
 		return;
 	if(s->page_ != StateType::Clock)
 		ClockView::stop();
-	if(s->page_ != StateType::Music)
+	if(s->page_ == StateType::Clock && has_clock_music) {
+		if(context->parent(MusicParts::get_root()) != s->n_.clock_)
+			bring_parts_to_clock();
+	} else if(s->page_ != StateType::Music) {
 		MusicParts::stop();
+	}
 	if(s->page_ != StateType::Custom)
 		CustomView::stop();
 }
@@ -256,6 +286,58 @@ void schedule_tick() {
 	if(!should_tick || Timer::is_pending(s->ticker_))
 		return;
 	s->ticker_ = Api::push_event(duration_cast<microseconds>(k_tick), on_tick, 0);
+}
+
+void plan_cull(milliseconds after) {
+	Api::cancel_event(s->cull_timer_);
+	s->cull_timer_ = Api::push_event(duration_cast<microseconds>(after), on_cull, 0);
+}
+
+void set_clock_music(bool is_shown) {
+	if(exchange(has_clock_music, is_shown) == is_shown || !ClockView::is_alive())
+		return;
+	const bool is_moving{s->drag_ || Timer::is_pending(s->cull_timer_)};
+	ClockView::set_music(is_shown, !is_moving);
+	if(s->drag_ || (is_moving && s->page_ != StateType::Clock)) {
+		ClockView::show_own_cover(is_shown);
+		if(s->drag_)
+			follow_pointer();
+		return;
+	}
+	if(is_shown) {
+		// It may still be fading out from the last song.
+		if(context->parent(MusicParts::get_root()) != s->n_.clock_) {
+			bring_parts_to_clock();
+			MusicParts::show(false, false);
+		}
+		MusicParts::move(ClockView::get_cover_layout());
+		MusicParts::show(true, true);
+	} else {
+		if(MusicParts::is_alive())
+			MusicParts::show(false, true);
+		ClockView::show_own_cover(false);
+		plan_cull(k_fade_time);
+	}
+	StatusItems::set_clock_share(margin_share(s->progress_), &k_settle);
+	on_page(s->page_);
+}
+
+void on_linger() {
+	if(!s)
+		return;
+	s->linger_timer_ = {};
+	set_clock_music(is_playing());
+}
+
+// It comes at once and stays through the gap between two songs.
+void follow_playback() {
+	if(is_playing()) {
+		Api::cancel_event(s->linger_timer_);
+		s->linger_timer_ = {};
+		set_clock_music(true);
+	} else if(has_clock_music && !Timer::is_pending(s->linger_timer_)) {
+		s->linger_timer_ = Api::push_event(k_linger, on_linger, 0);
+	}
 }
 
 void go_to(StateType page);
@@ -291,10 +373,14 @@ void plan_yield(milliseconds notice) {
 void on_media(Media::Update u) {
 	if(!s)
 		return;
-	if(Media::has_flag(u, Media::Update::State))
+	if(Media::has_flag(u, Media::Update::State)) {
 		plan_yield({});
+		follow_playback();
+	}
 	const bool has_new_cover{Media::has_flag(u, Media::Update::Artwork)};
 	CustomView::refresh_music(has_new_cover);
+	if(has_new_cover)
+		ClockView::refresh_own_cover();
 	if(!MusicParts::is_alive() && !CustomView::has_music())
 		return;
 	if(MusicParts::is_alive() && has_new_cover)
@@ -320,6 +406,7 @@ void begin_drag(const Object::Event& e) {
 	Api::cancel_event(s->cull_timer_);
 	s->cull_timer_ = {};
 	show_clock();
+	ClockView::show_own_cover(has_clock_music); // the shared one goes to the music page
 	show_music();
 	show_custom();
 
@@ -404,9 +491,7 @@ void settle() {
 	schedule_tick();
 
 	// Stop the pages that slid out once the settle animation is over.
-	Api::cancel_event(s->cull_timer_);
-	s->cull_timer_ = Api::push_event(
-		duration_cast<microseconds>(milliseconds{static_cast<long>(k_settle.duration_) + 40}), on_cull, 0);
+	plan_cull(milliseconds{static_cast<long>(k_settle.duration_) + 40});
 }
 
 void on_drag(const Object::Event& e) {
@@ -453,12 +538,11 @@ void build() {
 	context->set_size_mode(s->room_, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	centered.justify_ = Object::Justify::Center;
 	context->set_layout(s->room_, centered);
-	StatusItems::start(bg, 1.f - abs(s->progress_));
+	StatusItems::start(bg, margin_share(s->progress_));
 
 	// A zero-width anchor at the page's center. It has no layout, so page positions stick.
 	n.content_ = context->create_group(s->room_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
-	n.clock_   = context->create_group(n.content_,
-		Frame{.x_ = -k_clock_w * .5f, .y_ = 0.f, .width_ = k_clock_w, .height_ = k_height});
+	n.clock_   = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.music_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.custom_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 }
@@ -479,12 +563,15 @@ void start(Handle bg, StateType page) {
 	if(!bg)
 		return;
 
+	has_clock_music = is_playing();
 	s.emplace(Session{.bg_ = bg, .page_ = page, .progress_ = progress_of(page)});
 	build();
 
-	if(page == StateType::Clock)
+	if(page == StateType::Clock) {
 		show_clock();
-	else if(page == StateType::Music)
+		if(has_clock_music)
+			bring_parts_to_clock();
+	} else if(page == StateType::Music)
 		show_music();
 	else if(page == StateType::Custom)
 		show_custom();
@@ -504,6 +591,7 @@ void stop() {
 	Api::cancel_event(s->ticker_);
 	Api::cancel_event(s->cull_timer_);
 	Api::cancel_event(s->yield_timer_);
+	Api::cancel_event(s->linger_timer_);
 	ClockView::stop();
 	MusicParts::stop();
 	CustomView::stop();
@@ -528,13 +616,17 @@ bool is_weather_at(float x) {
 	return s && s->page_ == StateType::Custom && CustomView::is_weather_at(x);
 }
 
+bool takes_parts(StateType page) {
+	return page == StateType::Music || (page == StateType::Clock && is_playing());
+}
+
 uint32_t get_width(StateType state) {
-	float width{k_clock_w};
+	float width{ClockView::get_width()};
 	if(state == StateType::Music)
 		width = MusicParts::k_pill_width;
 	else if(state == StateType::Custom)
 		width = CustomView::get_width();
-	return static_cast<uint32_t>(ceil(width + signs_width(state == StateType::Clock ? 1.f : 0.f)));
+	return static_cast<uint32_t>(ceil(width + signs_width(margin_share(progress_of(state)))));
 }
 
 }

@@ -33,6 +33,9 @@ void choose(StateType page);
 /// @brief Returns true if Glance is there and shows the weather at this x of the surface.
 [[nodiscard]] bool is_weather_at(float x);
 
+/// @brief Returns true if the page would take the cover over from the player.
+[[nodiscard]] bool takes_parts(StateType page);
+
 /// @brief Returns the island width in pixels for a collapsed page.
 [[nodiscard]] uint32_t get_width(StateType state);
 
