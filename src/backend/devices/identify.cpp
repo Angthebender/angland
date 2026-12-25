@@ -11,9 +11,9 @@ namespace Devices {
 
 namespace {
 
-constexpr array<string_view, k_kind_count> k_labels{"AirPods", "AirPods Pro", "AirPods Max", "Earbuds", "Headphones",
-	"Headset", "Speaker", "Xbox Controller", "PlayStation Controller", "Controller", "Keyboard", "Mouse", "Phone",
-	"USB Drive", "Device"};
+constexpr array<string_view, k_kind_count> k_labels{"AirPods", "AirPods 3", "AirPods 4", "AirPods Pro",
+	"AirPods Pro 3", "AirPods Max", "Earbuds", "Headphones", "Headset", "Speaker", "Xbox Controller", "PlayStation Controller",
+	"Controller", "Keyboard", "Mouse", "Magic Mouse", "Magic Trackpad", "Phone", "iPhone", "iPad", "USB Drive", "Device"};
 
 constexpr size_t k_max_name{60};
 
@@ -54,7 +54,11 @@ int family_of(Kind kind) {
 		return 0;
 	if(kind <= Kind::Gamepad)
 		return 1;
-	return static_cast<int>(kind);
+	if(kind >= Kind::Mouse && kind <= Kind::MagicTrackpad)
+		return 2;
+	if(kind >= Kind::Phone && kind <= Kind::IPad)
+		return 3;
+	return 4 + static_cast<int>(kind);
 }
 
 string make_id(Authority authority, uint16_t vendor, uint16_t product) {

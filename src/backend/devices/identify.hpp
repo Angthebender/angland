@@ -16,7 +16,10 @@ namespace Devices {
 /// @brief What a device looks like; every kind has an icon of its own.
 enum class Kind : uint8_t {
 	AirPods,
+	AirPods3,
+	AirPods4,
 	AirPodsPro,
+	AirPodsPro3,
 	AirPodsMax,
 	Earbuds,
 	Headphones,
@@ -27,16 +30,21 @@ enum class Kind : uint8_t {
 	Gamepad,
 	Keyboard,
 	Mouse,
+	MagicMouse,
+	MagicTrackpad,
 	Phone,
+	IPhone,
+	IPad,
 	Drive,
 	Other,
 };
 
-inline constexpr size_t k_kind_count{15};
+inline constexpr size_t k_kind_count{22};
 
 /// @brief Names in devices.txt, in the config and of the icon files, in the order of Kind.
-inline constexpr std::array<std::string_view, k_kind_count> k_kind_names{"airpods", "airpods-pro", "airpods-max", "earbuds",
-	"headphones", "headset", "speaker", "xbox", "playstation", "gamepad", "keyboard", "mouse", "phone", "drive", "device"};
+inline constexpr std::array<std::string_view, k_kind_count> k_kind_names{"airpods", "airpods-3", "airpods-4",
+	"airpods-pro", "airpods-pro-3", "airpods-max", "earbuds", "headphones", "headset", "speaker", "xbox", "playstation", "gamepad",
+	"keyboard", "mouse", "magic-mouse", "magic-trackpad", "phone", "iphone", "ipad", "drive", "device"};
 
 [[nodiscard]] std::string_view get_name(Kind kind);
 

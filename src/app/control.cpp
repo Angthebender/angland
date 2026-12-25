@@ -180,8 +180,9 @@ constexpr array k_commands{
 	}},
 	Command{"device", "pretend that a device connects, to see its icon: `device airpods-pro`, with a battery\n"
 		"             `device airpods-pro 80`, and `device airpods-pro off` for the end; or `device all`.\n"
-		"             Icons: airpods airpods-pro airpods-max earbuds headphones headset speaker xbox\n"
-		"             playstation gamepad keyboard mouse phone drive device",
+		"             Icons: airpods airpods-3 airpods-4 airpods-pro airpods-pro-3 airpods-max earbuds headphones\n"
+		"             headset speaker xbox playstation gamepad keyboard mouse magic-mouse magic-trackpad\n"
+		"             phone iphone ipad drive device",
 		run_device, [](string_view argument) { return read_device(argument).has_value(); }},
 	Command{"mic", "mute or unmute the microphone", [](string_view) { Privacy::toggle_mic_mute(); }},
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},

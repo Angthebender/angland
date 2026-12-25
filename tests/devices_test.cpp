@@ -56,6 +56,13 @@ void test_mapping_file() {
 	read_modalias("bluetooth:v004Cp200EdA100", airpods);
 	check(airpods.authority_ == Authority::Bluetooth && airpods.vendor_ == 0x4c && airpods.product_ == 0x200e, "modalias");
 	check(kind_of(airpods) == Kind::AirPodsPro, "numbers win over the reported type, whatever the name");
+	Traits third{.name_ = "Somebody’s", .reported_ = Kind::Headphones};
+	read_modalias("bluetooth:v004Cp2013dD415", third);
+	check(kind_of(third) == Kind::AirPods3, "every generation has its own icon");
+	read_modalias("bluetooth:v004Cp2027d242F", third);
+	check(kind_of(third) == Kind::AirPodsPro3, "every generation of the Pro too");
+	check(named("AirPods Pro 3") == Kind::AirPodsPro3 && named("My AirPods 4") == Kind::AirPods4, "by name as well");
+	check(named("Magic Mouse", Kind::Mouse) == Kind::MagicMouse && named("Ang’s iPad", Kind::Phone) == Kind::IPad, "Apple's others");
 	Traits pad{.name_ = "Wireless Controller", .reported_ = Kind::Gamepad};
 	read_modalias("usb:v054Cp09CCd0100", pad);
 	check(kind_of(pad) == Kind::PlayStation, "a controller over Bluetooth has USB numbers");

@@ -7,19 +7,19 @@
 #
 # The NAME is optional and replaces what the device calls itself.
 #
-# Icons: airpods airpods-pro airpods-max earbuds headphones headset speaker xbox playstation gamepad keyboard mouse phone
-#        drive device
+# Icons: airpods airpods-3 airpods-4 airpods-pro airpods-pro-3 airpods-max earbuds headphones headset speaker xbox
+#        playstation gamepad keyboard mouse magic-mouse magic-trackpad phone iphone ipad drive device
 
 # --- Apple and Beats ---
 bt 004c:2002 = airpods
 bt 004c:200f = airpods
-bt 004c:2013 = airpods
-bt 004c:2019 = airpods
-bt 004c:201b = airpods
+bt 004c:2013 = airpods-3
+bt 004c:2019 = airpods-4
+bt 004c:201b = airpods-4
 bt 004c:200e = airpods-pro
 bt 004c:2014 = airpods-pro
 bt 004c:2024 = airpods-pro
-bt 004c:2027 = airpods-pro
+bt 004c:2027 = airpods-pro-3
 bt 004c:200a = airpods-max
 bt 004c:201f = airpods-max
 bt 004c:2003 = earbuds
@@ -37,8 +37,18 @@ bt 004c:2009 = headphones
 bt 004c:200c = headphones
 bt 004c:2017 = headphones
 bt 004c:2025 = headphones
-usb 05ac:12a8 = phone, iPhone
-usb 05ac:12ab = phone, iPad
+usb 05ac:12a8 = iphone, iPhone
+usb 05ac:12ab = ipad, iPad
+usb 05ac:030d = magic-mouse, Magic Mouse
+usb 05ac:0269 = magic-mouse, Magic Mouse
+usb 05ac:0323 = magic-mouse, Magic Mouse
+usb 05ac:030e = magic-trackpad, Magic Trackpad
+usb 05ac:0265 = magic-trackpad, Magic Trackpad
+usb 05ac:0324 = magic-trackpad, Magic Trackpad
+bt 004c:0269 = magic-mouse
+bt 004c:0323 = magic-mouse
+bt 004c:0265 = magic-trackpad
+bt 004c:0324 = magic-trackpad
 
 # --- PlayStation ---
 usb 054c:0268 = playstation, DualShock 3
@@ -82,8 +92,11 @@ usb 046d:c548 = mouse, Logi Bolt Receiver
 usb 03f0:0696 = headset, HyperX Cloud II Wireless
 
 # --- Names. Longer ones first: "airpods" is in "airpods pro" too. ---
+name airpods pro 3 = airpods-pro-3
 name airpods pro = airpods-pro
 name airpods max = airpods-max
+name airpods 3 = airpods-3
+name airpods 4 = airpods-4
 name airpods = airpods
 name dualsense = playstation
 name dualshock = playstation
@@ -115,8 +128,11 @@ name controller = gamepad
 name joystick = gamepad
 name keyboard = keyboard
 name keychron = keyboard
+name magic mouse = magic-mouse
+name magic trackpad = magic-trackpad
 name mouse = mouse
 name trackball = mouse
-name iphone = phone
+name iphone = iphone
+name ipad = ipad
 name pixel = phone
 name android = phone

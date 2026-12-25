@@ -115,7 +115,7 @@ bool is_airpods(const Traits& traits) {
 	if(traits.authority_ != Authority::Bluetooth || traits.vendor_ != k_apple)
 		return false;
 	const Kind kind{identify(traits, rules, {}).kind_};
-	return kind == Kind::AirPods || kind == Kind::AirPodsPro || kind == Kind::AirPodsMax;
+	return kind >= Kind::AirPods && kind <= Kind::AirPodsMax;
 }
 
 string make_fake_id(Kind kind, string_view name) {
