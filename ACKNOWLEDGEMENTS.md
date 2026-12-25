@@ -1,7 +1,7 @@
 # Acknowledgements
 
 Angland is free software under the [GNU General Public License 3.0](LICENSE).
-Copyright © 2026 Norden Sherpa and the Angland contributors.
+Copyright © 2026 Norden Sherpa.
 
 Portions of this software come from the projects below. Thank you to everyone who wrote them.
 

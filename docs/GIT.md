@@ -4,12 +4,12 @@
 | Remote | Repo | Use |
 | --- | --- | --- |
 | `origin` | The user's own GitHub repo | Push here |
-| `upstream` | `enhaoswen/Tide-Island-New` | Fetch only. Never push or open PRs there |
+| `upstream` | The project we started from, see `ACKNOWLEDGEMENTS.md` | Fetch only. Never push or open PRs there |
 
 First-time setup, done by Claude:
 ```bash
 gh auth status                      # if this fails, stop and ask the user to run: gh auth login
-git remote rename origin upstream   # only if origin still points at enhaoswen
+git remote rename origin upstream   # only if origin still points at the original
 git remote set-url --push upstream DISABLED
 git config core.hooksPath .githooks
 git switch main
@@ -50,6 +50,7 @@ perf(visualizer): stop capture when music is paused
 3. When the module is done and tested, open a PR into `main` with `gh pr create`: what changed, how it was tested, perf
    before and after, screenshots, what is UNVERIFIED.
 4. Merge only after the required review passes and the user says yes: `gh pr merge --merge --delete-branch`.
-5. Never commit product code to `main`. Never force-push. Never delete unmerged work.
+5. Never commit product code to `main`. Never force-push (the director had it done once, on 2026-12-25, to leave out
+   the history from before Angland). Never delete unmerged work.
 6. Before every push, read the diff for passwords, tokens, SSIDs, private paths and screenshots with personal content.
 7. If a module needs another unmerged branch, merge that one first. Do not stack branches.

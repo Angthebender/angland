@@ -4,7 +4,7 @@
 ```bash
 sudo pacman -S --needed git github-cli
 gh auth login
-git clone https://github.com/enhaoswen/Tide-Island-New.git ~/Projects/island
+git clone <the project this one started from, see ACKNOWLEDGEMENTS.md> ~/Projects/island
 mkdir -p /tmp/kit && bsdtar -xf ~/Downloads/island-kit.zip -C /tmp/kit
 cp -r --update=none /tmp/kit/island-kit/. ~/Projects/island/
 cd ~/Projects/island && claude

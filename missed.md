@@ -289,7 +289,7 @@ Fixed on `timer`: `stop()` destroys what is left. Waiting for the test-engineer.
 Found: 2026-12-23, ui-engineer (timer), ASan build switching quickly between Wi-Fi and the timer: `IMAGE_POOL_EXHAUSTED`, exit.
 Cause: a page that fades out keeps its textures. Wi-Fi has up to about 96, the timer's wheels, presets and tabs about 27, the
 pool had 128. The release build passed the same script, so this depends on timing and on how many networks are near.
-Fixed by c73d200 on `foundation` (pool of 512, no exit when full). Waiting for the test-engineer.
+Fixed by 7b5e11b on `foundation` (pool of 512, no exit when full). Waiting for the test-engineer.
 
 ### M-064 · P3 · process · M-052 was found and fixed twice
 Found: 2026-12-23, ui-engineer (timer), merging `foundation`: both branches had fixed `is_inside()`. The version of `foundation` is kept.
@@ -348,7 +348,7 @@ so those were not seen in dark and light. The rest of every page was.
 ### M-086 · P3 · bug · reloads were ignored when Hyprland refused the blur rule
 Found: 2026-12-23, systems-engineer, reading `compositor_effects.cpp`: `start()` closed the event socket when `apply()` failed.
 Then a changed window gap was missed, and keybinds would have been lost on a reload. Also `connect_unix()` set its timeouts only after
-connecting, where a full backlog can block. Both changed in 9c67d9c, not seen failing. Waiting for the test-engineer.
+connecting, where a full backlog can block. Both changed in f5d9d2f, not seen failing. Waiting for the test-engineer.
 
 ### M-087 · P3 · design · "Pill shows" can differ from the pill
 Found: 2026-12-23, ui-engineer
@@ -404,10 +404,10 @@ Where: `StateManager` reads the constant `MusicPlayerView::k_height`. "Not Playi
 height follows content.
 
 ### M-030 · P1 · bug · dragging the progress bar ends at the first move
-Found: 2026-12-23, ui-engineer; the base at b270299 does it too
+Found: 2026-12-23, ui-engineer; the base at 81dcba7 does it too
 Where: `src/app/API.cpp`, `sync_drag_padding()`: the surface grows, the compositor sends a leave, the drag is cancelled.
 Evidence: dragged to 2:39 of 3:34, `SetPosition` got 88 s (base: 87 s for 150 s). With both paddings set to 0 in a test copy it got
-159.467 s, exactly the expected value. The fixed surface of e9152fc fixes it: retested after the merge, it sent 158.279 s. The track
+159.467 s, exactly the expected value. The fixed surface of 4b60188 fixes it: retested after the merge, it sent 158.279 s. The track
 measured in the screenshot (left 824, width 265) gives (1020 - 824) / 265 * 214 s = 158.279 s. To close: the test-engineer repeats the drag.
 
 ### M-057 · P3 · untested · password prompt at the new panel width
@@ -527,7 +527,7 @@ What happens: opening the player on one monitor opens it on the other too. Only 
 ### M-026 · P2 · bug · jitter: the island jumped sideways on every open, close and volume change
 Found: 2026-12-23, the director, on the real desktop. Phase 0 missed it: animations were off in the nested session.
 Cause: the layer surface was resized; Hyprland re-centered and animated it apart from the buffer.
-Measured before: up to -105 px on close, -43 px on the volume HUD. Fixed in e9152fc: one fixed surface, 0 off-center
+Measured before: up to -105 px on close, -43 px on the volume HUD. Fixed in 4b60188: one fixed surface, 0 off-center
 frames in about 1,190. To close: test-engineer repeats `build/rig/center.py` and the director confirms on the desktop.
 
 ### M-025 · P2 · design · gap above the pill was 2 px and 22 px below
@@ -582,7 +582,7 @@ Found: 2026-12-23, completeness judge, from `rig` screenshots showing a second c
 Cause: proven for the screenshots: the lead's earlier ASan process ignored SIGINT and was still running. `hyprctl layers`
 listed two layers. The lead's samples were taken before it started, and no island was running
 when the judges began. The base has no single-instance guard.
-Fixed in e9152fc: a second island on the same display exits with a message. Waiting for the test-engineer.
+Fixed in 4b60188: a second island on the same display exits with a message. Waiting for the test-engineer.
 
 ### M-019 · P2 · gap · audio controls and panel states missing
 Found: 2026-12-23, completeness judge; confirmed by the lead with grep
@@ -623,7 +623,7 @@ Where: `src/command/command.cpp:82`, `exit(EXIT_SUCCESS)` without `Api::shutdown
 What happens: SEGV jumping to an unmapped address during exit, so the leak check never runs: **leaks are UNVERIFIED**.
 Every page visited before it gave no ASan report. The log was not kept.
 Cause: not proven. Likely static destructors running after the GPU driver was unloaded.
-Fixed in e9152fc: `quit` leaves the loop instead of calling exit(). The leak check now runs: 1.6 kB in 5 one-time blocks, in libdbus and an unloaded driver module. Waiting for the test-engineer.
+Fixed in 4b60188: `quit` leaves the loop instead of calling exit(). The leak check now runs: 1.6 kB in 5 one-time blocks, in libdbus and an unloaded driver module. Waiting for the test-engineer.
 
 ### M-012 · P2 · gap · slow work on the frame loop
 Found: 2026-12-23, lead, reading the code
@@ -634,13 +634,13 @@ art is also decoded on the main thread. CLAUDE.md forbids this. Not measured yet
 Found: 2026-12-23, lead, reading the code
 Where: `src/app/state_manager.cpp`, `resize()`: W and H use `Springs::k_smooth`, radius uses `Timings::k_smooth`.
 What should happen: DESIGN section 7, all three from the same spring. Phase 2.
-Fixed in e9152fc: width, height and radius use one spring. Waiting for the design judge.
+Fixed in 4b60188: width, height and radius use one spring. Waiting for the design judge.
 
 ### M-010 · P2 · gap · no clean shutdown on SIGTERM
 Found: 2026-12-23, lead, reading the code
 What happens: no signal handler exists, so systemd stopping the island kills it without `Api::shutdown()`. Needed before the
 IPC socket (it must be removed on exit).
-Fixed in e9152fc with signalfd; TERM ended the ASan build cleanly after every page. Waiting for the test-engineer.
+Fixed in 4b60188 with signalfd; TERM ended the ASan build cleanly after every page. Waiting for the test-engineer.
 
 ### M-009 · P1 · untested · real desktop, 240 Hz, frame pacing and glass cost not measured
 Found: 2026-12-23, lead, phase 0
