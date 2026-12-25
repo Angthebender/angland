@@ -3,6 +3,8 @@ add_library(angland_calendar STATIC
         accounts.cpp
         feed.cpp
         ics.cpp
+        own.cpp
+        private_file.cpp
         recurrence.cpp
         status.cpp
         zones.cpp

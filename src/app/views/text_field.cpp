@@ -95,6 +95,8 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 		});
 
 	focus();
+	text_  = desc.text_.substr(0, desc.max_length_);
+	caret_ = text_.size();
 	refresh();
 }
 
@@ -197,6 +199,8 @@ void TextField::insert(string_view s) {
 	text_.insert(caret_, s);
 	caret_ += s.size();
 	refresh();
+	if(desc_.on_change_)
+		desc_.on_change_();
 }
 
 void TextField::erase(size_t from, size_t to) {
@@ -205,6 +209,8 @@ void TextField::erase(size_t from, size_t to) {
 	text_.erase(from, to - from);
 	caret_ = from;
 	refresh();
+	if(desc_.on_change_)
+		desc_.on_change_();
 }
 
 float TextField::refresh_dots() {

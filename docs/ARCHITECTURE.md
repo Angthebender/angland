@@ -181,6 +181,11 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
 - `Wifi::Portal` waits for NetworkManager to say "portal", also while the page is closed, and shows a card. A click opens a plain http page in the
   browser, which the network then replaces by its own.
 
+## Events of one's own
+- `events.json` beside the config, readable for the user only, holds what was made in the island. A file that cannot be read is never replaced.
+- `Own::read_line()` turns "Lunch 1pm-2pm" into an event and `write_line()` back, so making and changing are the same line. The day is the one
+  chosen in the month. Calendars from the web stay read-only.
+
 ## Notifications
 `src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them on `Card`,
 a layer surface of its own at the top right that exists only while one is shown, and `Inbox` keeps them in memory for `InboxView`.

@@ -122,6 +122,8 @@ set(SRC
         src/app/views/digits.cpp
         src/app/views/calendar_view.cpp
         src/app/views/day_list.cpp
+        src/app/views/event_editor.cpp
+        src/app/views/event_editor.hpp
         src/app/views/device_view.cpp
         src/app/views/notification_view.cpp
         src/app/views/weather_view.cpp
@@ -262,6 +264,10 @@ add_executable(processes_test tests/processes_test.cpp)
 target_link_libraries(processes_test PRIVATE angland_sysinfo)
 target_compile_options(processes_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME processes COMMAND processes_test)
+add_executable(own_events_test tests/own_events_test.cpp)
+target_link_libraries(own_events_test PRIVATE angland_calendar)
+target_compile_options(own_events_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME own_events COMMAND own_events_test)
 add_executable(wifi_test tests/wifi_test.cpp)
 target_link_libraries(wifi_test PRIVATE angland_wifi)
 target_compile_options(wifi_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

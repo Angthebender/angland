@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "backend/calendar/private_file.hpp"
+
 // The connected calendars, in calendars.json. Their links open them to whoever has them, so they have a file of their
 // own that only the user can read, and they never appear in a log line, an error text or on the control socket.
 namespace Accounts {
@@ -29,13 +31,7 @@ struct Account {
 	bool operator==(const Account&) const = default;
 };
 
-/// @brief Why the file could not be used.
-enum class FileError : uint8_t {
-	Link,       // a symbolic link: the links would land wherever it points
-	Unreadable, // no access, not a file, or far too large
-	Broken,     // not the JSON we expect
-	Unwritable,
-};
+using FileError = PrivateFile::Error;
 
 /// @brief Why an address cannot be a calendar.
 enum class LinkError : uint8_t {

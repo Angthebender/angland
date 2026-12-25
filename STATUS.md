@@ -15,8 +15,9 @@
 - 5c `monitor`: Activity page with CPU, memory in % or GB, programs, and Quit
 - 5d `plugins`: `docs/PLUGINS.md`, samples in `plugins/`, a page in Settings
 - 5g `enterprise`: login networks and sign-in pages; test with `build/rig/wifi.sh` and `tools/mock_network_manager.py`
+- 5b `events`: `events.json`, `src/backend/calendar/own.*`, `event_editor.*`; test with `build/rig/events.sh`
 
-**Next:** 5b `events`, 5e `polish`, 5f `readme`, then push; then misfits.md and item 6
+**Next:** 5e `polish`, 5f `readme`, then push; then misfits.md and item 6
 
 **Good to know**
 - The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.
