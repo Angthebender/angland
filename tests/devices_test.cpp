@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include "backend/devices/airpods.hpp"
 #include "backend/devices/identify.hpp"
 #include "backend/devices/queue.hpp"
 #include "backend/devices/tracker.hpp"
@@ -231,9 +235,72 @@ void test_queue() {
 	check(q.is_empty(), "old news");
 }
 
+void test_airpods() {
+	using Bytes = vector<uint8_t>;
+	const auto level = [](const Bytes& packet) { return AirPods::read_battery(packet); };
+	const Bytes both{4, 0, 4, 0, 4, 0, 3, 2, 1, 0x64, 2, 1, 4, 1, 0x3f, 2, 1, 8, 1, 0x11, 2, 1};
+	check(level(both) == 63, "the lower earbud, not the case");
+	check(level({4, 0, 4, 0, 4, 0, 2, 2, 1, 80, 2, 1, 4, 1, 20, 1, 1}) == 80, "one in the ear, one charging");
+	check(level({4, 0, 4, 0, 4, 0, 1, 1, 1, 42, 2, 1}) == 42, "headphones");
+	check(!level({4, 0, 4, 0, 4, 0, 2, 2, 1, 0, 4, 1, 8, 1, 50, 2, 1}), "no earbud there, only the case");
+	check(!level({4, 0, 4, 0, 4, 0, 1, 2, 1, 0, 0, 1}) && !level({4, 0, 4, 0, 4, 0, 1, 2, 1, 101, 2, 1}), "no made-up number");
+	check(!level({}) && !level({4, 0, 4, 0, 4, 0}) && !level({4, 0, 4, 0, 4, 0, 0}) && !level({4, 0, 4, 0, 6, 0, 1, 2, 1, 9, 2, 1}),
+		"other packets");
+	for(size_t n{}; n < both.size(); ++n)
+		check(!level({both.begin(), both.begin() + static_cast<ptrdiff_t>(n)}), format("cut off after {}", n));
+
+	check(AirPods::read_address("/org/bluez/hci0/dev_01_23_45_67_89_AB") == array<uint8_t, 6>{0xab, 0x89, 0x67, 0x45, 0x23, 1}, "address");
+	for(const string_view bad : {"", "/dev_", "/org/bluez/hci0/dev_01_23_45_67_89_A", "/x/dev_01_23_45_67_89_XY", "/x/dev_01:23:45:67:89:AB"})
+		check(!AirPods::read_address(bad), format("no address: {}", bad));
+
+	const auto now{AirPods::Link::Clock::now()};
+	const auto open = [&](AirPods::Link& link) {
+		int fds[2]{-1, -1};
+		check(socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fds) == 0, "socketpair");
+		link.ask("x", fds[0], now);
+		return fds[1];
+	};
+	const auto say  = [](int fd, const Bytes& packet) { check(write(fd, packet.data(), packet.size()) > 0, "write"); };
+	const auto hear = [](int fd) {
+		Bytes         packet(64);
+		const ssize_t n{recv(fd, packet.data(), packet.size(), MSG_DONTWAIT)};
+		packet.resize(n > 0 ? static_cast<size_t>(n) : 0);
+		return packet;
+	};
+	{
+		AirPods::Link link{};
+		const int     peer{open(link)};
+		check(!link.process(now) && hear(peer).size() == 16 && hear(peer).empty(), "says hello, then waits");
+		say(peer, {1, 0, 4, 0, 0, 0, 1, 0});
+		check(!link.process(now) && hear(peer).size() == 10, "asks once it is answered");
+		say(peer, {4, 0, 4, 0, 6, 0, 0, 0});
+		say(peer, both);
+		check(link.process(now) == 63 && link.get_id() == "x", "the level");
+		check(link.get_poll_fd().fd == -1 && !link.get_deadline() && !link.process(now), "and hangs up");
+		::close(peer);
+	}
+	{
+		AirPods::Link link{};
+		const int     peer{open(link)};
+		(void)link.process(now);
+		check(!link.process(now + 7s) && !link.get_deadline(), "gives up");
+		::close(peer);
+	}
+	{
+		AirPods::Link link{};
+		::close(open(link));
+		check(!link.process(now) && link.get_poll_fd().fd == -1 && link.get_deadline() > now, "hung up on: tries again later");
+		link.drop("someone else");
+		check(link.get_deadline().has_value(), "not meant");
+		link.drop("x");
+		check(!link.get_deadline(), "dropped");
+	}
+}
+
 }
 
 int main() {
+	test_airpods();
 	test_mapping_file();
 	test_reading();
 	test_tracker();

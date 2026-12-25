@@ -5,6 +5,7 @@
 #include <iterator>
 #include <utility>
 
+#include "backend/devices/airpods.hpp"
 #include "backend/devices/recent.hpp"
 #include "backend/devices/source.hpp"
 #include "utils/log.hpp"
@@ -25,6 +26,7 @@ Options                           options{};
 Rules                             rules{};
 Tracker                           tracker{};
 Utils::Worker                     worker{};
+AirPods::Link                     airpods{};
 bool                              is_running{};
 Tracker::Clock::time_point        started{};
 map<string, Detail::Sighting, less<>> sightings{}; // what is there now, to look at again when an icon changes
@@ -96,6 +98,7 @@ void start() {
 void stop() {
 	if(!exchange(is_running, false))
 		return;
+	airpods.close();
 	Jack::shutdown();
 	SystemBus::shutdown();
 	Usb::shutdown();
@@ -104,6 +107,15 @@ void stop() {
 	recent.clear();
 	has_new_recent = false;
 	Recent::remove();
+}
+
+// Whatever icon the user chose: this is about how to ask.
+bool is_airpods(const Traits& traits) {
+	constexpr uint16_t k_apple{0x004c};
+	if(traits.authority_ != Authority::Bluetooth || traits.vendor_ != k_apple)
+		return false;
+	const Kind kind{identify(traits, rules, {}).kind_};
+	return kind == Kind::AirPods || kind == Kind::AirPodsPro || kind == Kind::AirPodsMax;
 }
 
 string make_fake_id(Kind kind, string_view name) {
@@ -117,7 +129,10 @@ namespace Devices::Detail {
 void on_added(Sighting sighting, bool is_silent) {
 	const auto now{Tracker::Clock::now()};
 	remember(sighting.traits_);
-	tracker.add(make_device(sighting), now, is_silent || now - started < k_quiet);
+	const bool is_quiet{is_silent || now - started < k_quiet};
+	tracker.add(make_device(sighting), now, is_quiet);
+	if(!is_quiet && !sighting.battery_ && sighting.bus_ == Bus::Bluetooth && is_airpods(sighting.traits_))
+		airpods.ask(sighting.id_, now);
 	const string id{sighting.id_};
 	sightings.insert_or_assign(id, std::move(sighting));
 }
@@ -130,12 +145,14 @@ void on_updated(Sighting sighting) {
 }
 
 void on_removed(string_view id) {
+	airpods.drop(id);
 	tracker.remove(id, Tracker::Clock::now());
 	if(const auto it{sightings.find(id)}; it != sightings.end())
 		sightings.erase(it);
 }
 
 void on_forgotten(string_view id) {
+	airpods.drop(id);
 	tracker.forget(id);
 	if(const auto it{sightings.find(id)}; it != sightings.end())
 		sightings.erase(it);
@@ -210,10 +227,13 @@ void append_poll_fds(vector<pollfd>& out) {
 	out.push_back(SystemBus::get_poll_fd());
 	out.push_back({.fd = Usb::get_fd(), .events = POLLIN, .revents = 0});
 	out.push_back({.fd = worker.get_fd(), .events = POLLIN, .revents = 0});
+	out.push_back(airpods.get_poll_fd());
 }
 
 optional<steady_clock::time_point> get_next_deadline() {
-	return tracker.get_deadline();
+	const auto a{tracker.get_deadline()};
+	const auto b{airpods.get_deadline()};
+	return a && b ? min(*a, *b) : a ? a : b;
 }
 
 void process(span<const pollfd> ready) {
@@ -225,6 +245,9 @@ void process(span<const pollfd> ready) {
 		if(ready[2].revents != 0)
 			worker.process();
 	}
+	// Not only when its fd is ready: a try can be due.
+	if(const auto level{airpods.process(Tracker::Clock::now())})
+		Detail::on_battery(string{airpods.get_id()}, *level);
 	save_recent();
 	for(const Alert& alert : tracker.take(Tracker::Clock::now()))
 		if(listeners.on_alert_)

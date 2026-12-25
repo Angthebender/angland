@@ -12,6 +12,7 @@ target_link_libraries(angland_device_kinds
 target_compile_options(angland_device_kinds PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(angland_devices STATIC
+        airpods.cpp
         devices.cpp
         jack.cpp
         system_bus.cpp

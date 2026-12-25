@@ -158,6 +158,9 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
 - What is there at the start, and in the first 3 s, is silent. So are unpaired Bluetooth devices.
 - **Battery:** `Battery1` of BlueZ, else UPower, only with a real percentage. Never estimated.
 - `$XDG_RUNTIME_DIR/angland-<display>-devices.json` (0600, no addresses) lists what Settings can give another icon.
+- **AirPods** tell their battery only on an L2CAP channel of their own (PSM 0x1001), in a protocol Apple does not document.
+  `AirPods::Link` opens it when they connect, reads one battery packet and hangs up, within 6 s; nothing stays open. The lower earbud
+  counts, not the case. Anything unexpected means no number. Facts from the LibrePods project's notes; the code is ours.
 - `angland device airpods-pro 80`, `... off` and `angland device all` pretend, through the same tracker, queue and view.
 
 ## Keybinds
