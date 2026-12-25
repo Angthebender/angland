@@ -1,6 +1,7 @@
 #include "app/views/sysinfo.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -37,7 +38,7 @@ enum class Level : uint8_t {
 	Muted,
 };
 
-constexpr uint32_t k_progress_w{248};
+constexpr uint32_t k_progress_w{212}; // about as wide as the clock, so the pill hardly moves
 constexpr uint32_t k_icon_w{140}; // icon-only split, as in the QML island
 constexpr float    k_height{38.f};
 constexpr float    k_icon{36.f};
@@ -62,7 +63,8 @@ constexpr Sprites k_brightness{"brightness-icons", "brightness", 26, {3.f / 64.f
 constexpr Art     k_battery_art{6.f / 64.f, 59.f / 64.f, 32.f / 64.f};
 
 constexpr int   k_frames{30};
-constexpr int   k_mute_end{22};
+constexpr int   k_mute_end{21};
+constexpr array k_mute_starts{10, 7, 4, 0}; // where only the waves of this level are left
 constexpr int   k_plug_end{18};
 constexpr int   k_unplug_end{15};
 constexpr float k_sign_shift{5.f}; // pulls the sign toward the icon
@@ -76,6 +78,7 @@ constexpr float k_scroll_range{300.f}; // scroll distance from silent to full, a
 constexpr auto  k_scroll_memory{400ms};
 
 const Color k_track{1.f, 1.f, 1.f, .16f};
+const Color k_ring_muted{1.f, 1.f, 1.f, .4f}; // as the sliders
 
 struct Clip {
 	Object::Handle node_{};
@@ -229,14 +232,14 @@ void step_level() {
 		return;
 	}
 	if(want == Level::Muted) {
+		const int from{k_mute_starts[to_underlying(osd.shown_)]};
 		osd.shown_ = Level::Muted;
-		play(osd.icon_, mute, 0, k_mute_end);
+		play(osd.icon_, mute, from, k_mute_end);
 		return;
 	}
 	if(osd.shown_ == Level::Muted) {
-		// The mute strip is drawn at another size, so unmuting ends on a cut to the static icon.
 		osd.shown_ = want;
-		play(osd.icon_, mute, k_mute_end, 0);
+		play(osd.icon_, mute, k_mute_end, k_mute_starts[to_underlying(want)]);
 		return;
 	}
 	const bool is_up{to_underlying(want) > to_underlying(osd.shown_)};
@@ -411,7 +414,10 @@ void refresh(bool should_animate) {
 			const auto v{SysInfo::get_volume()};
 			if(!v)
 				return;
-			context->text(osd.value_).set_text(format("{}%", percent(v->level_)));
+			context->text(osd.value_)
+				.set_text(v->is_muted_ ? string{"Muted"} : format("{}%", percent(v->level_)))
+				.set_color(v->is_muted_ ? Panel::k_secondary : Panel::k_primary);
+			context->ring(osd.ring_).set_color(v->is_muted_ ? k_ring_muted : Panel::k_primary);
 			progress = v->level_;
 			break;
 		}
