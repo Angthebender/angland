@@ -27,7 +27,6 @@ Column {
     readonly property int musicId: 8
     // What the island can show on this compositor; an item without support is not offered.
     readonly property bool hasWorkspaces: ConfigStore.workspace_support !== 0
-    readonly property bool hasWindowCounts: ConfigStore.workspace_support === 2
     readonly property bool hasWeather: ConfigStore.weather_city.length > 0
     readonly property bool hasFocusedWindow: ConfigStore.focused_window_support
     readonly property var definitions: allDefinitions.filter(d => (d.itemId !== workspacesId || hasWorkspaces)
@@ -482,8 +481,7 @@ Column {
         }
     }
 
-    // Sample workspaces: a column of squares per workspace, one square per window up to three, or a row of dots on
-    // compositors without window counts.
+    // Sample workspaces as the island draws them: dots, and a capsule with the number of the active one.
     component Workspaces: Row {
         id: workspaces
 
@@ -493,45 +491,39 @@ Column {
         readonly property var shown: {
             const count = Math.min(def.bars.length, limit)
             const first = Math.max(0, Math.min(def.active - 1 - Math.floor(count / 2), def.bars.length - count))
-            return def.bars.slice(first, first + count).map((windows, i) => ({windows, isActive: first + i + 1 === def.active}))
+            return def.bars.slice(first, first + count).map((windows, i) => ({windows, number: first + i + 1}))
         }
 
-        spacing: editor.hasWindowCounts ? 7 : 5
+        spacing: 5
 
         Repeater {
             model: workspaces.shown
 
             Item {
-                id: bar
+                id: slot
 
                 required property var modelData
+                readonly property bool isActive: modelData.number === workspaces.def.active
+                readonly property int dot: modelData.windows > 0 ? 6 : 4
 
-                width: editor.hasWindowCounts ? 5 : (modelData.isActive ? 20 : 6)
-                height: editor.hasWindowCounts ? 16 : 6
-                opacity: modelData.isActive ? 1 : (!editor.hasWindowCounts ? 0.4 : (modelData.windows > 0 ? 0.55 : 0.2))
+                width: isActive ? 26 : 8
+                height: 22
 
                 Rectangle {
-                    visible: !editor.hasWindowCounts
-                    anchors.fill: parent
-                    radius: 3
+                    anchors.centerIn: parent
+                    width: slot.isActive ? 26 : slot.dot
+                    height: slot.isActive ? 22 : slot.dot
+                    radius: height / 2
                     color: "#FFFFFF"
+                    opacity: slot.isActive ? 0.16 : (slot.modelData.windows > 0 ? 0.6 : 0.3)
                 }
 
-                Column {
-                    visible: editor.hasWindowCounts
-                    anchors.bottom: parent.bottom
-                    spacing: 2
-
-                    Repeater {
-                        model: Math.max(1, Math.min(bar.modelData.windows, 3))
-
-                        Rectangle {
-                            width: 5
-                            height: 4
-                            radius: 1.5
-                            color: "#FFFFFF"
-                        }
-                    }
+                TextLabel {
+                    anchors.centerIn: parent
+                    visible: slot.isActive
+                    text: slot.modelData.number
+                    color: "#E6FFFFFF"
+                    font.weight: Font.Medium
                 }
             }
         }

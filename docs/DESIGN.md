@@ -28,7 +28,8 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
 | HUD | 248 x 38 | 19 | Volume, brightness, power |
 | Device | 200-340 x 56 | 28 | A device came or went |
-| Expanded | 372 x 84-160 | 36 | Player, notification, timer alert |
+| Expanded | 372 x 84-160 | 36 | Player, timer alert |
+| Notification | 372 x 72-160 | half the height, at most 36 | What an app says |
 | Drop panel | 372 x 84-238 | 36 | Timer page and its alert, 10 px below the pill, which keeps showing the time |
 | Panel | 372 x up to 420, calendar with events 480 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
 
@@ -53,10 +54,18 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Control Center**, top to bottom: time and date in one capsule (opens the calendar), battery ring, Silent, Night Mode and
   settings; Wi-Fi and Bluetooth capsules, whose circle switches the radio and whose rest opens its page; one bar per slider.
 - **Sliders** are 40 px capsules that fill from the left, with the glyph inside. No knob, title or number.
-- **Weather:** picture 48 px and temperature 44 px on the left, condition and high and low on the right; two capsules for feels
-  like and rain; six hours below. The header says how old it is. Control Center has its picture beside the date.
-- **Weather in Glance:** picture and temperature, off by default. While music plays, the music page takes its place and leaves
-  8 s after the music; a swipe back to Glance wins until the music stops. With the music in Glance itself, Glance stays.
+- **Weather:** picture 48 px and temperature 44 px on the left; condition, feels like and rain on the right; six hours; then today
+  and six days in rows of 28 px: name, picture, chance of rain from 20 % on, low, a line, high. The line of a day covers its part of
+  the week's range, colored by temperature; a white dot on today's is now. The header says how old it is. Control Center has its
+  picture beside the date. A click on the weather in Glance opens it.
+- **Tools**, one swipe from the clock: calendar with the date in it, weather with its picture, timer, wallpaper, Control Center and
+  settings as round 30 px buttons, no text. The music needs no page: it is in the clock's pill and in Glance.
+- **Wallpaper:** the pictures of one folder in two columns, 164 x 92. The one in use has a 3 px accent ring and a check, both of
+  which spring to the next choice. The new wallpaper spreads from the island. The page stays open, to try another.
+- A page's back button leads to where it was opened: Control Center, or the pill.
+- **Workspaces in Glance** are dots: 4 px and faint when empty, 6 px with windows. The one in use opens into a 26 x 22 capsule with its
+  number. An app that wants something turns its workspace's dot accent blue, 8 px, with one small bounce; a visit answers it.
+  Every dot has 8 px of room, so nothing beside them moves.
 - **Glance** reads like the Mac's menu bar: "Thu Dec 24  9:41 am", then icon and value, white, one weight. If the row
   does not fit, the date goes first. CPU and memory have room for two digits, so the pill keeps its width. Volume keeps
   all its waves and dims the silent ones, so the number never moves; muted is a cross and dimmed. Music is the cover
@@ -70,11 +79,22 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Calendar colors:** `#0A84FF` `#30D158` `#FF9F0A` `#BF5AF2` `#FF453A` `#64D2FF` `#FFD60A` `#AC8E68`.
 - One quiet 11 px line at the bottom offers to connect a calendar, or says that one is offline or does not load. Never two.
 
+**Notifications.** The pill opens to 372 px: a 40 px picture (what was sent, else the app's icon, else a bell), the title, up to three
+lines of text, up to three buttons of 32 px. They stay 5 s, 3 s if more wait, and as long as the pointer is on them; critical ones
+stay until answered. A click goes to the app, a right click or a push up puts it away. The volume may interrupt one, which then
+comes back. An open panel is never replaced: they wait. A hidden island comes down for them and leaves again. Silent in Control Center
+lets only critical ones through; the workspace is marked anyway.
+
+**Monitors.** There is one island, on the monitor in use; the others show a pill with the time and the privacy dots. Pointing at one of
+those brings the island over, unless something is open: then it takes a click. Alerts and commands go to the monitor with the
+focus. "Same on every monitor" in Settings mirrors it instead.
+
 **Devices.** When one connects, the pill opens to 56 px: its icon (32) grows into the left round end from 0.4 on `expand`, then name
 and "Connected" slide in 8 px, then the battery ring (34, green, red from 20 %) fills in the right end. No ring without a real
 level; one that comes late joins in. It stays 2.5 s. A disconnect is shorter, 1.4 s, and dims the icon to 40 %. With more waiting:
 1.5 and 1.0 s. A click opens Bluetooth for a Bluetooth device. Panels and HUDs come first; what waits longer than 10 s is dropped.
-Icons are original, on the 22 px grid with a 1.5 px line, in `resource/device-icons/src`.
+Icons are original, on the 22 px grid, in `resource/device-icons/src`. Apple's devices are filled shapes and every AirPods model has its
+own, drawn by `tools/make_apple_icons.py` after the products, not after Apple's symbols; the others have a 1.5 px line.
 
 **Status signs** sit at the right end of the collapsed pill: plain 6 px dots at 85 %, 4 px apart, microphone (orange in use, red while
 muted), then camera (green in use). No dot when nothing is in use. Dots sit in the margin beside the time, so they neither

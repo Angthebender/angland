@@ -163,6 +163,25 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
   counts, not the case. Anything unexpected means no number. Facts from the LibrePods project's notes; the code is ours.
 - `angland device airpods-pro 80`, `... off` and `angland device all` pretend, through the same tracker, queue and view.
 
+## Notifications
+`src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them.
+- **The name** is asked for with `QUEUE` and `ALLOW_REPLACEMENT`, never `REPLACE_EXISTING`: another service keeps it, and Angland gets it
+  when that one ends. The switch in Settings gives the name back at once.
+- **Contents** are in memory while they wait or show, and nowhere else: no log, no file, no history, no command returns them.
+- Everything from outside is cut down first (`message.*`): no markup, one paragraph, 160 and 600 bytes, three buttons, pictures up to
+  1024 px whose numbers fit together, 20 waiting at most. Pictures and app icons are read on a worker thread. No SVG.
+- `src/app/attention.cpp` knows which workspaces are wanted, from `urgent` events and the app's name matched with window classes
+  (`j/clients`, asked on a worker thread). Hyprland only.
+
+## Wallpapers
+`src/app/wallpapers.cpp` lists the folder, makes thumbnails and runs `awww` (or `swww`), all on a worker thread that ends with the
+page. Only pictures that have come into view are decoded; closing the page frees them. Without either program the page says so.
+
+## Monitors
+Every output has its own surface. The live scene is drawn on the active one, or on all when mirrored; `IdlePills` draws a small scene
+of its own on each other one, once a minute. `StateManager::move_to()` carries the island over and leaves its shape behind to shrink.
+`CompositorEffects` knows the focused monitor from Hyprland's events; elsewhere the island follows the pointer only.
+
 ## Keybinds
 `shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in
 the running Hyprland over its request socket (`src/backend/shortcuts`) and removes them on exit. No file of Hyprland is touched.

@@ -59,6 +59,26 @@ Evidence:
 
 ## Open
 
+### M-140 · P1 · untested · notifications of real apps
+Found: 2026-12-25, lead. Tried with `notify-send` in the nested session only: text, buttons, critical, replaced, withdrawn, hidden,
+behind a panel, interrupted by the volume. UNVERIFIED: Discord, browsers, Spotify, and whether their names match their windows for the
+mark on the workspace.
+
+### M-141 · P2 · gap · a missed notification cannot be read again
+Found: 2026-12-25, lead. Only the workspace stays marked. A list would have to live in memory only, as the rules ask.
+
+### M-142 · P3 · gap · apps whose icon is only an SVG show a bell
+Found: 2026-12-25, lead. The island has no SVG reader, and a new dependency needs the director's yes.
+
+### M-143 · P2 · untested · one island on two real monitors
+Found: 2026-12-25, lead. Seen with two virtual 1080p monitors. UNVERIFIED with different scales and refresh rates.
+
+### M-144 · P3 · gap · workspaces are marked on Hyprland only
+Found: 2026-12-25, lead. niri and Sway report urgent windows too, through other messages.
+
+### M-145 · P3 · gap · WebP, AVIF and JPEG XL wallpapers are not listed
+Found: 2026-12-25, lead. stb_image cannot read them, though `awww` can show some.
+
 ### M-139 · P2 · bug · with a sign lit, the whole pill stood on half pixels
 Found: 2026-12-25, lead, zooming into the thin bars. A dot and its margin were 17 px, so outline, icons and cover were blurred by half a
 pixel. Fixed the same day: 18 px, and Glance's row starts on a whole pixel. Seen with one dot; waiting for the test-engineer.

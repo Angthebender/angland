@@ -27,6 +27,9 @@ class ConfigStore : public QObject {
 	Q_PROPERTY(int anchor_top_min READ get_anchor_top_min CONSTANT)
 	Q_PROPERTY(int anchor_top_max READ get_anchor_top_max CONSTANT)
 	Q_PROPERTY(bool all_monitors READ get_all_monitors WRITE set_all_monitors NOTIFY changed)
+	Q_PROPERTY(bool mirror_monitors READ get_mirror_monitors WRITE set_mirror_monitors NOTIFY changed)
+	Q_PROPERTY(bool notifications READ get_notifications WRITE set_notifications NOTIFY changed)
+	Q_PROPERTY(QString wallpaper_folder READ get_wallpaper_folder WRITE set_wallpaper_folder NOTIFY changed)
 	// The two halves of the config's `color`: #RRGGBB, and 100 % minus its alpha.
 	Q_PROPERTY(QString tint READ get_tint WRITE set_tint NOTIFY changed)
 	Q_PROPERTY(int transparency READ get_transparency WRITE set_transparency NOTIFY changed)
@@ -97,6 +100,9 @@ public:
 	int        get_anchor_top_min() const { return Config::k_anchor_top_min; }
 	int        get_anchor_top_max() const { return Config::k_anchor_top_max; }
 	bool       get_all_monitors() const { return config_.all_monitors; }
+	bool       get_mirror_monitors() const { return config_.mirror_monitors; }
+	bool       get_notifications() const { return config_.notifications; }
+	QString    get_wallpaper_folder() const { return QString::fromStdString(config_.wallpaper_folder); }
 	QString    get_tint() const;
 	int        get_transparency() const;
 	int        get_fps() const { return config_.fps; }
@@ -142,6 +148,9 @@ public:
 	void set_zone(int value);
 	void set_anchor_top(int value);
 	void set_all_monitors(bool value);
+	void set_mirror_monitors(bool value);
+	void set_notifications(bool value);
+	void set_wallpaper_folder(const QString& value);
 	void set_tint(const QString& value);
 	void set_transparency(int value);
 	void set_fps(int value);

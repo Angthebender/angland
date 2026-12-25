@@ -168,6 +168,30 @@ SettingsPage {
         }
     }
 
+    SettingsGroup {
+        SettingRow {
+            title: "Wallpaper folder"
+            description: "What the wallpaper page of the pill shows"
+
+            Row {
+                spacing: 8
+
+                PushButton {
+                    visible: ConfigStore.wallpaper_folder !== ""
+                    text: "Default"
+                    onClicked: ConfigStore.wallpaper_folder = ""
+                }
+
+                LineField {
+                    value: ConfigStore.wallpaper_folder
+                    placeholderText: "~/Wallpaper"
+                    Accessible.name: "Wallpaper folder"
+                    onEdited: text => ConfigStore.wallpaper_folder = text
+                }
+            }
+        }
+    }
+
     // The line may have been added in an editor meanwhile.
     Connections {
         target: Qt.application

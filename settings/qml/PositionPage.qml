@@ -66,5 +66,17 @@ SettingsPage {
                 onToggled: ConfigStore.all_monitors = checked
             }
         }
+
+        SettingRow {
+            visible: ConfigStore.all_monitors
+            title: "Same on every monitor"
+            description: ConfigStore.mirror_monitors ? "" : "The island is where you work; the others show the time"
+
+            ToggleSwitch {
+                checked: ConfigStore.mirror_monitors
+                Accessible.name: "Same on every monitor"
+                onToggled: ConfigStore.mirror_monitors = checked
+            }
+        }
     }
 }

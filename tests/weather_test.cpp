@@ -40,7 +40,7 @@ string make_answer() {
 		rain += i == 5 ? format("{}null", comma) : format("{}{}", comma, i);
 	}
 	return format(
-		R"({{"utc_offset_seconds":3600,"unknown":[1],"current":{{"time":1,"temperature_2m":-0.4,"apparent_temperature":-3.6,"weather_code":80,"is_day":0}},"hourly":{{"time":[{}],"temperature_2m":[{}],"weather_code":[{}],"is_day":[{}],"precipitation_probability":[{}]}},"daily":{{"time":[{},{}],"temperature_2m_max":[9.5,11.0],"temperature_2m_min":[2.0,3.0]}}}})",
+		R"({{"utc_offset_seconds":3600,"unknown":[1],"current":{{"time":1,"temperature_2m":-0.4,"apparent_temperature":-3.6,"weather_code":80,"is_day":0}},"hourly":{{"time":[{}],"temperature_2m":[{}],"weather_code":[{}],"is_day":[{}],"precipitation_probability":[{}]}},"daily":{{"time":[{},{}],"temperature_2m_max":[9.5,11.0],"temperature_2m_min":[2.0,3.0],"weather_code":[61,null],"precipitation_probability_max":[70]}}}})",
 		time, temperature, code, is_day, rain, k_midnight, k_midnight + 86'400);
 }
 
@@ -68,6 +68,14 @@ void test_forecast() {
 
 	const auto next{OpenMeteo::get_outlook(*forecast, k_midnight + 24h, 6)};
 	CHECK(next.day_ && next.day_->high_ == 11.f);
+
+	CHECK(OpenMeteo::get_week(*forecast, k_midnight + 12h).size() == 2);
+	CHECK(OpenMeteo::get_week(*forecast, k_midnight + 24h).size() == 1); // today comes first
+	CHECK(OpenMeteo::get_week(*forecast, k_midnight - 1h).size() == 2);
+	CHECK(OpenMeteo::get_week(*forecast, k_midnight + days{9}).size() == 1);
+	CHECK(OpenMeteo::get_week({}, k_midnight).empty());
+	CHECK(forecast->days_[0].code_ == 61 && forecast->days_[0].rain_ == 70);
+	CHECK(!forecast->days_[1].code_ && !forecast->days_[1].rain_); // unknown stays unknown
 
 	// Offline for days: the last day stays, there are no hours to come and no chance is made up.
 	const auto old{OpenMeteo::get_outlook(*forecast, k_midnight + days{9}, 6)};
@@ -111,6 +119,7 @@ void test_looks() {
 	CHECK(OpenMeteo::format_temperature(21.5f, true) == "71°");
 	CHECK(OpenMeteo::format_temperature(-40.f, true) == "-40°");
 	CHECK(OpenMeteo::make_forecast_link({48.85341, -2.3488}).contains("latitude=48.85&longitude=-2.35&"));
+	CHECK(OpenMeteo::make_forecast_link({}).contains("forecast_days=8"));
 }
 
 void test_cache() {

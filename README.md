@@ -31,22 +31,27 @@ I also wanted to find out what Claude can do. This is what it got me.
   red when it gets loud.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
-- **Weather.** Choose your city in Settings > Weather, then click the cloud in Control Center, or let Glance show it.
+- **Weather.** Now, the next hours and the whole week. Choose your city in Settings > Weather, then click the cloud.
+- **Notifications.** The pill opens for them. A click goes to the app, and Glance marks the workspace where something waits. If you run
+  mako, dunst or swaync, they keep the job until you stop them.
+- **Tools.** One swipe from the clock: calendar, weather, timer, wallpaper, Control Center and settings.
+- **Wallpaper.** Pick a picture and it spreads out from the pill. It shows `~/Wallpaper`, or the folder you choose in Settings >
+  Appearance, and needs `awww`.
 - **Calendar.** Click the date in Control Center. Connect Google, iCloud or Outlook in Settings > Calendars to see your events.
 - **Devices.** The pill opens for a moment when headphones, a controller or a USB device connects, with its battery if it tells one.
   Another icon for a device: Settings > Devices. `angland device all` shows them all.
 - **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
   `angland mic` mutes the microphone.
-- **Music in the pill.** While something plays, the cover stands beside the time and the date. Drag it to the right for the cover and
-  the bars. A click opens them into the player.
+- **Music in the pill.** While something plays, the cover stands beside the time and the date. Glance shows the
+  bars. A click opens the player.
 - **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
   plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
-- **Every monitor.** Each one draws at its own refresh rate and scale.
+- **Every monitor.** The island is where you work; the others show the time. Settings > Position can make them all the same.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** notifications, battery and charging, AirPods-style popups.
+**On the way:** battery and charging, a list of missed notifications.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
@@ -96,7 +101,7 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
-| Drag it left or right | Switch between the clock, music and Glance, your own page |
+| Drag it left or right | Switch between the clock, the tools and Glance, your own page |
 | Drag it up | Hide it |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
 

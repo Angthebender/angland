@@ -211,6 +211,18 @@ void ConfigStore::set_all_monitors(bool value) {
 	update(config_.all_monitors, value);
 }
 
+void ConfigStore::set_mirror_monitors(bool value) {
+	update(config_.mirror_monitors, value);
+}
+
+void ConfigStore::set_notifications(bool value) {
+	update(config_.notifications, value);
+}
+
+void ConfigStore::set_wallpaper_folder(const QString& value) {
+	update(config_.wallpaper_folder, value.trimmed().toStdString());
+}
+
 void ConfigStore::set_fps(int value) {
 	update(config_.fps, std::clamp(value, 0, int{std::numeric_limits<uint16_t>::max()}));
 }

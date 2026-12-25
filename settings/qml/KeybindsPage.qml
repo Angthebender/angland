@@ -11,6 +11,8 @@ SettingsPage {
         controls: {title: "Control Center", description: "Open or close the switches and sliders"},
         calendar: {title: "Calendar", description: "Open or close the month"},
         weather: {title: "Weather", description: "Open or close the weather"},
+        wallpaper: {title: "Wallpaper", description: "Open or close the wallpapers"},
+        tools: {title: "Tools", description: "Show the page of tools in the pill"},
         wifi: {title: "Wi-Fi", description: "Open or close the list of networks"},
         bluetooth: {title: "Bluetooth", description: "Open or close the list of devices"},
         glance: {title: "Glance", description: "Switch the pill between the time and Glance"},

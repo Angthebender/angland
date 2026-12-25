@@ -21,28 +21,28 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Charging, unplugged, low battery | yes | part | yes | Complete; hide on desktops with no battery | 5 |
 | Wi-Fi list, join, forget | yes | part: no forget in the UI | no | Finish every state | 5 |
 | Bluetooth list, pair, connect | yes | part: no PIN prompts or forget | ? | Finish every state, add PIN prompts | 5 |
-| Device-connected card with battery | yes | no | ? | Bluetooth, USB and headphone jack; 15 icons, own choice in Settings | 5 |
+| Device-connected card with battery | yes | no | ? | Bluetooth, USB and headphone jack; 22 icons, one per AirPods model, own choice in Settings | 5 |
 | Ethernet and VPN status | no | no | no | Show; VPN toggle for saved profiles | 5 |
 | Night Light | yes | toggle looks like a stub | no | Wire to `hyprsunset` | 5 |
-| Silent / Do Not Disturb | yes | toggle looks like a stub | part | Wire to our notifications | 6 |
+| Silent / Do Not Disturb | yes | toggle looks like a stub | part | Holds back all but critical notifications | 6 |
 | Power profile | yes | no | no | `power-profiles-daemon` over D-Bus | 5 |
 | Power menu | yes | no | no | Build, with confirm | 5 |
-| Notifications and history | yes | no | yes | Build, opt-in | 6 |
+| Notifications | yes | no | yes | On, if no other service has the name; marks the app's workspace (director, 2026-12-25). No history yet | 6 |
 | Two activities at once | part | no | yes | Attached pill plus detached bubble | 6 |
 | Timer | yes | no | no | Build | 6 |
 | Mic, camera, screen-share dot | recording dot | no | ? | Build from PipeWire | 6 |
 | Calendar glance | yes, with notes | no | yes | Month view with the events of Google, iCloud, Outlook and other iCal links; read-only | 7 |
-| Weather | yes | no | no | Now, high and low, rain, next hours; in Glance if wanted; off until a city is set | 7 |
+| Weather | yes | no | no | Now, rain, next hours, seven days; in Glance if wanted; off until a city is set | 7 |
 | Clipboard history | yes | no | no | Via `cliphist`, opt-in | 7 |
 | File shelf | yes | no | no | Build | 7 |
 | App launcher | yes | no | no | Optional module, off by default | 7 |
 | CPU, RAM, workspaces page | yes | yes | no | Glance: also date and time, volume, weather and music; sample only while visible | 7 |
 | Auto-hide, hide in fullscreen | auto-hide | no | ? | Both | 2 |
-| Choose monitor | one per screen | compositor picks | ? | Setting: active, named, all | 2 |
+| Monitors | one per screen | compositor picks | ? | The island where the user is, the time on the others; mirrored if wanted | 2 |
 | Keybinds and IPC | yes | debug stdin only | ? | `islandctl` | 1 |
 | Live settings reload | yes | restart needed | yes | inotify, instant | 1 |
 | Settings app | yes | yes | yes | Restyle, live preview | 3 |
-| Wallpaper picker | yes | no | no | Later. Ask first | n/a |
+| Wallpaper picker | yes | no | no | From the tools page, through `awww` (director, 2026-12-25) | 7 |
 | Workspace overview | yes | no | no | Later. Hyprland tools do this | n/a |
 | Lock screen | yes | no | widgets | Later. Security-critical, use `hyprlock` | n/a |
 

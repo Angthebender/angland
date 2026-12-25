@@ -38,6 +38,7 @@ Window {
             {title: "Glance", glyph: "custom"},
             {title: "Weather", glyph: "weather"},
             {title: "Calendars", glyph: "calendar"},
+            {title: "Notifications", glyph: "bell"},
             {title: "Devices", glyph: "devices"},
             {title: "Keybinds", glyph: "keyboard"},
             {title: "Advanced", glyph: "advanced"},
@@ -85,6 +86,9 @@ Window {
             enabled: stack.isEditable
         }
         CalendarsPage {}
+        NotificationsPage {
+            enabled: stack.isEditable
+        }
         DevicesPage {
             enabled: stack.isEditable
         }

@@ -28,6 +28,7 @@ set(ANGLAND_SETTINGS_QML
         qml/KeybindsPage.qml
         qml/LineField.qml
         qml/NumberField.qml
+        qml/NotificationsPage.qml
         qml/PercentSlider.qml
         qml/PositionPage.qml
         qml/PushButton.qml
