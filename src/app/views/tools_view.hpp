@@ -25,8 +25,9 @@ inline constexpr std::array k_tools{
 inline constexpr float k_button{30.f};
 inline constexpr float k_margin{(Widgets::k_page_height - k_button) / 2.f}; // the outer buttons sit in the round ends
 inline constexpr float k_gap{8.f};
-inline constexpr float k_width{
-	2.f * k_margin + static_cast<float>(k_tools.size()) * (k_button + k_gap) - k_gap};
+
+/// @brief Returns the width of the page, which grows with the plugins that have a button there.
+[[nodiscard]] float get_width();
 
 /// @brief Builds the page inside `page`, a zero-width group whose x is the page center. `on_open` runs when a tool is
 /// clicked; `on_drag` gets the drags that begin on a button.
@@ -36,6 +37,9 @@ void start(Object::Context& ctx, Object::Handle page, void (*on_open)(Tool), voi
 void stop();
 
 [[nodiscard]] bool is_alive();
+
+/// @brief Shows which state the plugins are in.
+void refresh_plugins();
 
 /// @brief Shows the weather as it is known now.
 void refresh_weather();

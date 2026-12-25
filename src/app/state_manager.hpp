@@ -31,6 +31,12 @@ void switch_state(StateType state);
 /// @brief Springs to the size of the active page again after its content changed.
 void refresh_size();
 
+/// @brief Shows what the plugins say now.
+void refresh_plugins();
+
+/// @brief Builds the resting pill anew, after what belongs in it has changed.
+void rebuild_pill();
+
 /// @brief Lets the timer page out of the pill, or grows the ball into it; closes what else was open.
 void open_timer();
 

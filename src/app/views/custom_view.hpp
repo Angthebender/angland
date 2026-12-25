@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
@@ -34,6 +35,12 @@ bool update_bars(bool is_active);
 
 /// @brief Returns true while the page shows the weather.
 [[nodiscard]] bool has_weather();
+
+/// @brief Shows what the plugins say now.
+void refresh_plugins();
+
+/// @brief Returns the plugin at `x`, or an empty string.
+[[nodiscard]] std::string get_plugin_at(float x);
 
 /// @brief Returns the page that belongs to what is shown at `x`: the weather, the activity, the sound.
 [[nodiscard]] std::optional<StateType> get_page_at(float x);

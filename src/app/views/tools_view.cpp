@@ -6,10 +6,14 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "app/API.hpp"
 #include "app/island.hpp"
+#include "app/plugins.hpp"
+#include "app/views/palette.hpp"
 #include "app/views/panel.hpp"
+#include "app/views/plugin_items.hpp"
 #include "app/weather.hpp"
 
 using namespace std;
@@ -26,6 +30,13 @@ Object::Context* context{};
 FontHandle       day_font{};
 Handle           row{};
 Handle           weather{};
+
+struct PluginTool {
+	string id_{};
+	Handle icon_{};
+};
+vector<PluginTool> plugins{};
+
 string           weather_file{};
 void (*on_open)(ToolsView::Tool){};
 
@@ -57,6 +68,11 @@ void write_day(Handle icon) {
 }
 
 void on_click(const Object::Event& e) {
+	if(e.tag_ >= ToolsView::k_tools.size() && e.button_ != Object::Button::Right) {
+		if(const size_t index{e.tag_ - ToolsView::k_tools.size()}; index < plugins.size())
+			Plugins::click(plugins[index].id_);
+		return;
+	}
 	const auto tool{static_cast<ToolsView::Tool>(e.tag_)};
 	on_open(e.button_ == Object::Button::Right ? ToolsView::Tool::Controls : tool);
 }
@@ -69,27 +85,39 @@ void start(Object::Context& ctx, Handle page, void (*arg_on_open)(Tool), void (*
 	stop();
 	context = &ctx;
 	on_open = arg_on_open;
-	row     = ctx.create_group(page, {.x_ = -k_width / 2.f, .width_ = k_width, .height_ = Widgets::k_page_height});
-	float x{k_margin};
-	for(const Tool tool : k_tools) {
+	const float width{get_width()};
+	row = ctx.create_group(page, {.x_ = -width / 2.f, .width_ = width, .height_ = Widgets::k_page_height});
+	float      x{k_margin};
+	const auto make_tool = [&](size_t tag) {
 		const Handle button{Panel::make_button(ctx,
 			row,
 			{.x_ = x, .y_ = k_margin, .width_ = k_button, .height_ = k_button},
 			k_button / 2.f,
 			Panel::Style::Plain,
 			on_click,
-			to_underlying(tool))};
+			static_cast<uint32_t>(tag))};
 		// Events do not bubble, and a swipe may begin anywhere on the pill.
 		ctx.on(button, EventType::DragStart | EventType::Drag | EventType::DragEnd, on_drag);
 		const Handle icon{Panel::make_image(ctx, button, k_glyph)};
 		ctx.image(icon).set_tint(Panel::k_primary);
+		x += k_button + k_gap;
+		return icon;
+	};
+	for(const Tool tool : k_tools) {
+		const Handle icon{make_tool(to_underlying(tool))};
 		Panel::upload(ctx, icon, get_glyph(tool), k_glyph);
 		if(tool == Tool::Calendar)
 			write_day(icon);
 		else if(tool == Tool::Weather)
 			weather = icon;
-		x += k_button + k_gap;
 	}
+	for(const Plugins::Entry& entry : Plugins::get_entries(Plugins::Place::Tools)) {
+		const Handle icon{make_tool(k_tools.size() + plugins.size())};
+		if(!load_plugin_icon(ctx, icon, entry.icon_, k_glyph))
+			Panel::upload(ctx, icon, "glyph-icons/puzzle", k_glyph);
+		plugins.push_back({.id_ = entry.id_, .icon_ = icon});
+	}
+	refresh_plugins();
 	refresh_weather();
 }
 
@@ -99,6 +127,22 @@ void stop() {
 	row     = {};
 	weather = {};
 	weather_file.clear();
+	plugins.clear();
+}
+
+float get_width() {
+	const size_t count{k_tools.size() + (row ? plugins.size() : Plugins::get_entries(Plugins::Place::Tools).size())};
+	return 2.f * k_margin + static_cast<float>(count) * (k_button + k_gap) - k_gap;
+}
+
+void refresh_plugins() {
+	if(plugins.empty())
+		return;
+	for(const Plugins::Entry& entry : Plugins::get_entries(Plugins::Place::Tools))
+		for(const PluginTool& tool : plugins)
+			if(tool.id_ == entry.id_)
+				context->image(tool.icon_).set_tint(entry.reading_.level_ == Plugin::Level::Error ? Panel::k_red
+					: entry.reading_.level_ == Plugin::Level::Warning ? Palette::k_orange : Panel::k_primary);
 }
 
 bool is_alive() {

@@ -30,6 +30,7 @@ set(ANGLAND_SETTINGS_QML
         qml/NumberField.qml
         qml/NotificationsPage.qml
         qml/PercentSlider.qml
+        qml/PluginsPage.qml
         qml/PositionPage.qml
         qml/PushButton.qml
         qml/Segmented.qml
@@ -68,7 +69,7 @@ target_compile_definitions(angland_settings PRIVATE
         ANGLAND_VERSION="${PROJECT_VERSION}"
 )
 target_link_libraries(angland_settings PRIVATE Qt6::Quick Qt6::QuickControls2 angland_config angland_platform angland_wminfo_detect
-        angland_shortcuts angland_calendar angland_weather angland_device_kinds PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
+        angland_plugins angland_shortcuts angland_calendar angland_weather angland_device_kinds PkgConfig::XKBCOMMON ${WAYLAND_CLIENT_LIBRARIES})
 
 set_target_properties(angland_settings PROPERTIES OUTPUT_NAME angland-settings)
 install(TARGETS angland_settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

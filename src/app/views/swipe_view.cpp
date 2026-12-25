@@ -120,12 +120,12 @@ StateType page_of(float p, source_location l = source_location::current()) {
 }
 
 float width_of(float p) {
-	const float other{p >= 0.f ? ToolsView::k_width : CustomView::get_width()};
+	const float other{p >= 0.f ? ToolsView::get_width() : CustomView::get_width()};
 	return ClockView::get_width() + (other - ClockView::get_width()) * abs(p);
 }
 
 float distance_of(float side) {
-	return (ClockView::get_width() + (side >= 0.f ? ToolsView::k_width : CustomView::get_width())) * .5f + k_hidden_gap;
+	return (ClockView::get_width() + (side >= 0.f ? ToolsView::get_width() : CustomView::get_width())) * .5f + k_hidden_gap;
 }
 
 Pose pose_of(float p) {
@@ -152,9 +152,9 @@ void place_pages(float p) {
 	context->set_opacity(n.custom_, pose.custom_alpha_);
 }
 
-// How much of the time's empty margin is in view; with music beside the time there is none.
+// How much of the time's empty margin is in view; with music or a plugin beside the time there is none.
 float margin_share(float p) {
-	return has_clock_music ? 0.f : 1.f - abs(p);
+	return ClockView::has_margin() ? 1.f - abs(p) : 0.f;
 }
 
 // What the signs add to a page; beside the time they fit into its margin.
@@ -561,6 +561,20 @@ void stop() {
 	s.reset();
 }
 
+void refresh_plugins() {
+	if(!s)
+		return;
+	CustomView::refresh_plugins();
+	ClockView::refresh_plugins();
+	ToolsView::refresh_plugins();
+}
+
+string get_plugin_at(float x) {
+	if(!s)
+		return {};
+	return s->page_ == StateType::Custom ? CustomView::get_plugin_at(x) : s->page_ == StateType::Clock ? ClockView::get_plugin_at(x) : string{};
+}
+
 optional<StateType> get_page_at(float x) {
 	return s && s->page_ == StateType::Custom ? CustomView::get_page_at(x) : nullopt;
 }
@@ -572,7 +586,7 @@ bool takes_parts(StateType page) {
 uint32_t get_width(StateType state) {
 	float width{ClockView::get_width()};
 	if(state == StateType::Tools)
-		width = ToolsView::k_width;
+		width = ToolsView::get_width();
 	else if(state == StateType::Custom)
 		width = CustomView::get_width();
 	return static_cast<uint32_t>(ceil(width + signs_width(margin_share(progress_of(state)))));

@@ -28,6 +28,7 @@
 #include "app/clock_math.hpp"
 #include "app/clock_tools.hpp"
 #include "app/island.hpp"
+#include "app/plugins.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/timer_view.hpp"
 #include "backend/calendar/ics.hpp"
@@ -187,6 +188,7 @@ constexpr array k_commands{
 		"             headset speaker xbox playstation gamepad keyboard mouse magic-mouse magic-trackpad\n"
 		"             phone iphone ipad drive device",
 		run_device, [](string_view argument) { return read_device(argument).has_value(); }},
+	Command{"plugins", "read the plugins again, after changing one", [](string_view) { Plugins::apply_config(); }},
 	Command{"mic", "mute or unmute the microphone", [](string_view) { Privacy::toggle_mic_mute(); }},
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };

@@ -15,6 +15,7 @@
 #include "app/idle_pills.hpp"
 #include "app/inbox.hpp"
 #include "app/island.hpp"
+#include "app/plugins.hpp"
 #include "app/views/inbox_view.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
@@ -203,6 +204,7 @@ void init() {
 	});
 
 	Card::init();
+	Plugins::init(StateManager::refresh_plugins, StateManager::rebuild_pill);
 	Inbox::set_listener([] {
 		InboxView::refresh();
 		ControlCenter::refresh_inbox();
@@ -319,6 +321,7 @@ void apply_config() {
 	Glass::apply(Settings::get_glass());
 	Shortcuts::apply(config.shortcuts);
 	Weather::apply_config();
+	Plugins::apply_config();
 	DeviceView::apply_config();
 	NotificationView::apply_config();
 	if(old.resting_page_ != now.resting_page_)
@@ -343,6 +346,7 @@ void shutdown() {
 	TimerView::shutdown();
 	IdlePills::shutdown();
 	Card::shutdown();
+	Plugins::shutdown();
 	Drop::shutdown();
 	SpotifyBridge::shutdown();
 	Media::shutdown();

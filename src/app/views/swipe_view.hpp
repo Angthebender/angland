@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 
 #include <cstdint>
 
@@ -30,6 +31,12 @@ void start(Object::Handle bg, StateType page);
 
 /// @brief Destroys the pages and unbinds the drag handlers.
 void stop();
+
+/// @brief Shows what the plugins say now, on the pages that are there.
+void refresh_plugins();
+
+/// @brief Returns the plugin whose text or icon is at `x` and that a click means something to, or an empty string.
+[[nodiscard]] std::string get_plugin_at(float x);
 
 /// @brief Returns the page that belongs to what Glance shows at `x`, or nullopt.
 [[nodiscard]] std::optional<StateType> get_page_at(float x);

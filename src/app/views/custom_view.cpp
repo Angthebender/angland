@@ -18,6 +18,7 @@
 #include "app/settings.hpp"
 #include "app/views/music_parts.hpp"
 #include "app/views/panel.hpp"
+#include "app/views/plugin_items.hpp"
 #include "app/views/widgets.hpp"
 #include "app/weather.hpp"
 #include "backend/app_info.hpp"
@@ -152,6 +153,7 @@ Handle            row{};
 Item              cpu{}, memory{}, battery{}, weather{}, volume{};
 string            weather_sprite{}; // what weather.sprite_ points to
 Workspaces        workspaces{};
+PluginItems       plugins{};
 ClockItem         clock_item{};
 Music             music{};
 WindowItem        window{};
@@ -656,6 +658,8 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 		}
 	}
 
+	plugins.start(ctx, row, font, Plugins::Place::Glance);
+
 	show_all(); // Usage::start already took a sample
 	// The caller reads the first width itself, so the callback is only set afterwards.
 	relayout();
@@ -673,6 +677,7 @@ void stop() {
 	Widgets::hold_spectrum(music.is_listening_, false);
 	WmInfo::set_listener(nullptr);
 	WmInfo::stop();
+	plugins.stop();
 	context->destroy(row);
 	row        = {};
 	cpu        = {};
@@ -724,6 +729,15 @@ bool has_music() {
 
 bool has_weather() {
 	return weather.group_ && Weather::has_place();
+}
+
+void refresh_plugins() {
+	if(row && plugins.refresh())
+		relayout();
+}
+
+string get_plugin_at(float x) {
+	return row ? plugins.get_at(x, Settings::get_settings().custom_gap_ * .5f) : string{};
 }
 
 optional<StateType> get_page_at(float x) {

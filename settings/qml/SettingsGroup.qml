@@ -1,14 +1,22 @@
 import QtQuick
 
-// Rounded card that holds rows, with an optional note under it.
+// Rounded card that holds rows, with an optional title over it and an optional note under it.
 Column {
     id: group
 
+    property string title
     property string footer
     default property alias rows: rowColumn.data
 
     width: parent ? parent.width : 0
     spacing: 8
+
+    TextLabel {
+        x: 12
+        visible: text.length > 0
+        text: group.title
+        font.weight: Font.DemiBold
+    }
 
     Rectangle {
         width: parent.width
