@@ -59,6 +59,54 @@ Evidence:
 
 ## Open
 
+### M-157 · P0 · bug · 50 findings of a full read are in `misfits.md`
+Found: 2026-12-25, audit of commit `059c5ff` asked for by the director. Nothing is fixed yet, and only MF-01 was seen running.
+Each gets its own M-number here when work on it starts. First: MF-01 (settings overwritten), MF-02 (saved Wi-Fi networks deleted).
+
+### M-156 · P2 · design · UI review of every page, asked for by the director
+Found: 2026-12-25, lead, from 15 screenshots at scale 1 and 2.
+Fixed on `visuals`: the muted speaker was half erased by its slash and changed size; the popup said "100%" with a bright ring while muted, and
+was 33 px wider than the clock with nothing in the middle; the calendar's title stood 6 px off the other pages; one message was centered.
+Still open, each with its own roadmap item: secondary text over bright windows (M-055, `contrast`); the Bluetooth page keeps empty space under a
+short list (`bluetooth`); names cut at 80 px in the Wi-Fi and Bluetooth capsules (M-056, `wifi`); old README pictures (M-121).
+
+### M-155 · P2 · untested · choosing real sound devices
+Found: 2026-12-25, lead. Seen in the rig with invented outputs and microphones: choosing, both mutes, unplugging the one in use, none at all, rapid
+clicks under ASan. UNVERIFIED on the director's HyperX, HDMI and digital output, with a real stream moving over, and with Bluetooth.
+
+### M-153 · P3 · untested · fullscreen with real games and films
+Found: 2026-12-25, lead. Seen in the rig with a terminal made fullscreen: two monitors, one, workspace changes, a monitor removed, 8 quick
+switches under ASan. UNVERIFIED: a game that owns the display directly, tearing, hyprglass, mirrored monitors, niri and Sway (nothing happens there).
+
+### M-154 · P3 · gap · with one monitor the volume popup does not show over a fullscreen window
+Found: 2026-12-25, lead. As in v1. On two monitors it appears on the free one.
+
+### M-151 · P2 · untested · scrolling and muting on real hardware
+Found: 2026-12-25, lead. Seen in the rig with a virtual sink and pointer: one notch is 5 %, fast notches add up, middle click mutes, and the
+stretch at both ends, also under ASan. UNVERIFIED: a real sound card, where mute is written to the card's route; a touchpad.
+
+### M-152 · P3 · gap · volume keys do not stretch the pill at 100 %
+Found: 2026-12-25, lead. Hyprland's keys call `wpctl`; at the limit nothing changes, so the island hears nothing.
+
+### M-147 · P1 · perf · the open player costs 4.5 % with a loud, busy tone, budget 2 %
+Found: 2026-12-25, lead, v1.0.0 baseline in the rig, twice 4.50 % and 134 wakeups/s (`PERF.md`). Related: M-008, M-037, M-138. Roadmap item 4.
+Traced 2026-12-25 with a sampler inside the process (`build/rig/prof.c`): 50 % of the time is in `GpuSurface::present`, most of it NVIDIA's
+driver reading the clock in a loop inside the buffer swap. That is the unknown caller of M-008. The rig's headless Hyprland does not offer
+`wp_linux_drm_syncobj_manager_v1`, the director's session does. Without it the driver most likely waits for the GPU at every swap, so the
+number follows the clocks of the machine. In turns, 10 s each: v1 1.90 and 1.90 %, v2 1.80 and 2.00 %. No code was changed.
+UNVERIFIED: the cost on the real desktop, where the wait should be gone. 
+
+### M-148 · P3 · perf · a short sample after a pause reads 1.0 to 1.2 % CPU
+Found: 2026-12-25, lead. Probable cause, not traced: the pill drops the cover 8 s after a pause and springs to its new width at 240 Hz.
+The settled pill read 0.05 % in 20 s. Wait 10 s before measuring.
+
+### M-149 · P3 · gap · a closed settings window stays as a dead process under the island
+Found: 2026-12-25, lead: `angland-setting <defunct>` under the director's running v1, two at one time and one later. Harmless:
+`control.cpp:211` collects them, but only when the island starts the next program.
+
+### M-150 · P3 · gap · docs still describe judges, phases and merging into main
+Found: 2026-12-25, lead. `docs/JUDGES.md`, `docs/PLAN.md` and the flow in `docs/GIT.md` are older than the v2 rules in CLAUDE.md, which win.
+
 ### M-140 · P1 · untested · notifications of real apps
 Found: 2026-12-25, lead. Tried with `notify-send` in the nested session only: text, buttons, critical, replaced, withdrawn, hidden,
 behind a panel, interrupted by the volume. UNVERIFIED: Discord, browsers, Spotify, and whether their names match their windows for the
@@ -302,6 +350,7 @@ What happens: read in the code, not reproduced. After waking, the pill shows the
 passed. The timer and the stopwatch are not affected: they have their own CLOCK_BOOTTIME timerfd.
 
 ### M-062 · P2 · gap · the timer's alert cannot be seen over a fullscreen window
+Fixed 2026-12-25 on `fullscreen`: screenshots in the rig show the alert over a fullscreen window on one and two monitors.
 Found: 2026-12-23, ui-engineer
 Cause: the island is on the `TOP` layer, below fullscreen windows. The chime still plays. Moving to `OVERLAY` for the time of an
 alert would fix it, but must not cover games or films for anything less.

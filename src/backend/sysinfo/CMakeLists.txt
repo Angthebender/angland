@@ -1,4 +1,5 @@
 add_library(angland_sysinfo STATIC
+        audio.cpp
         backlight.cpp
         chime.cpp
         pipewire.cpp

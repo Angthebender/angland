@@ -31,6 +31,7 @@ I also wanted to find out what Claude can do. This is what it got me.
   red when it gets loud.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
+- **Sound.** Choose the headphones, the speakers or the microphone with one click, and mute either.
 - **Weather.** Now, the next hours and the whole week. Choose your city in Settings > Weather, then click the cloud.
 - **Notifications.** The pill opens for them. A click goes to the app, and Glance marks the workspace where something waits. If you run
   mako, dunst or swaync, they keep the job until you stop them.
@@ -48,6 +49,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
   plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
+- **Fullscreen.** Films and games get the screen to themselves; a ringing timer still comes through.
 - **Every monitor.** The island is where you work; the others show the time. Settings > Position can make them all the same.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
@@ -101,6 +103,8 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
+| Scroll on the pill | Change the volume |
+| Middle-click the pill | Mute the sound |
 | Drag it left or right | Switch between the clock, the tools and Glance, your own page |
 | Drag it up | Hide it |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |

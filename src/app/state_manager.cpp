@@ -11,6 +11,7 @@
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
+#include "app/fullscreen.hpp"
 #include "app/idle_pills.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
@@ -21,6 +22,7 @@
 #include "app/views/control_center.hpp"
 #include "app/views/device_view.hpp"
 #include "app/views/music_parts.hpp"
+#include "app/views/sound_view.hpp"
 #include "app/views/music_player.hpp"
 #include "app/views/notification_view.hpp"
 #include "app/views/status_items.hpp"
@@ -66,11 +68,13 @@ StateSize size_of(StateType t) {
 		case StateType::Device:
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
 		case StateType::Notification:
-			return {.width_ = to_px(NotificationView::k_width), .height_ = to_px(NotificationView::get_height()), .radius_ = NotificationView::get_radius()};
+			return {.width_ = to_px(NotificationView::get_width()), .height_ = to_px(NotificationView::get_height()), .radius_ = NotificationView::get_radius()};
 		case StateType::Wifi:
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
 			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
+		case StateType::Sound:
+			return {.width_ = to_px(SoundView::k_width), .height_ = to_px(SoundView::get_height()), .radius_ = SoundView::k_radius};
 		case StateType::Calendar:
 			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
 		case StateType::Wallpaper:
@@ -93,12 +97,20 @@ constexpr float k_lift_to_hide{14.f};  // how far up a drag has to go to hide th
 constexpr float k_hidden_clearance{6.f};
 constexpr float k_drop_widen_delay{150.f};
 
+// The pill is rubber where the volume ends: it gets longer and thinner, then springs back.
+constexpr float k_max_stretch{18.f};
+constexpr float k_thinning{.3f};       // height lost per pixel stretched
+constexpr float k_stretch_push{42.f};   // speed per pixel scrolled past the end
+constexpr float k_max_stretch_push{640.f};
+
 float anchor_top{};
 
 StateType resting_state{StateType::Clock}; // collapsed page to return to
 bool      is_peeking{}; // a hidden island came back only for an alert, so it leaves the windows their space
 bool      is_from_controls{}; // Control Center opened the page, and its back button returns there
 bool      has_timer_page{}; // its page hangs under the pill
+bool      has_made_way{};   // a fullscreen window left it no monitor, so it went out of the screen
+uint32_t  home{};           // the monitor it left for a fullscreen window
 
 void place_root() {
 	ctx.set_layout(root,
@@ -123,6 +135,7 @@ bool is_expended(StateType type) {
 		case StateType::ControlCenter:
 		case StateType::Wifi:
 		case StateType::Bluetooth:
+		case StateType::Sound:
 		case StateType::Calendar:
 		case StateType::Weather:
 		case StateType::Wallpaper:
@@ -171,13 +184,26 @@ void on_bg_click(const Object::Event& e) {
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : page);
 	} else if(e.button_ == Object::Button::Right) {
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : StateType::ControlCenter);
+	} else if(e.button_ == Object::Button::Middle && !is_expended(Island::get_state())) {
+		SysInfoView::toggle_mute();
 	}
 }
 
 void hover(bool is_on);
 
-void spring_to(const Prop p, const float to, const Spring& spring, const float delay = 0.f, AnimCallback on_done = {}) {
-	ctx.animate(Object::SAnimDesc{.h_ = bg, .to_ = to, .s_ = spring, .delay_ = delay, .p_ = p, .on_done_ = std::move(on_done)});
+void spring_to(const Prop p, const float to, const Spring& spring, const float delay = 0.f, AnimCallback on_done = {}, const float push = 0.f) {
+	ctx.animate(Object::SAnimDesc{
+		.h_ = bg, .to_ = to, .s_ = spring, .delay_ = delay, .p_ = p, .on_done_ = std::move(on_done), .velocity_ = push});
+}
+
+void on_pill_settled() {
+	if(ctx.is_animating(bg, Prop::W) || ctx.is_animating(bg, Prop::H))
+		return;
+	Island::set_priority(Island::k_priority_normal);
+	// Hover events were dropped during the transition; catch up with the pointer.
+	if(ctx.get_hovered() == bg)
+		hover(true);
+	Island::request_redraw(true);
 }
 
 // Width, height and corners share one spring, so the island always changes as one shape.
@@ -187,17 +213,8 @@ void resize(const StateSize& size, bool is_expended, const float delay = 0.f) {
 
 	AnimCallback on_done{};
 
-	if(!is_expended) {
-		on_done = [] {
-			if(ctx.is_animating(bg, Prop::W) || ctx.is_animating(bg, Prop::H))
-				return;
-			Island::set_priority(Island::k_priority_normal);
-			// Hover events were dropped during the transition; catch up with the pointer.
-			if(ctx.get_hovered() == bg)
-				hover(true);
-			Island::request_redraw(true);
-		};
-	}
+	if(!is_expended)
+		on_done = on_pill_settled;
 
 	const auto  width{static_cast<float>(size.width_)};
 	const auto  height{static_cast<float>(size.height_)};
@@ -207,6 +224,31 @@ void resize(const StateSize& size, bool is_expended, const float delay = 0.f) {
 	spring_to(Prop::W, width, spring, delay, on_done);
 	spring_to(Prop::H, height, spring, delay, on_done);
 	spring_to(Prop::Radius, size.radius_, spring, delay);
+}
+
+void stretch_pill(const float past) {
+	const StateSize size{size_of(Island::get_state())};
+	const auto      width{static_cast<float>(size.width_)};
+	const auto      height{static_cast<float>(size.height_)};
+	// The further it is stretched, the less it gives.
+	// Measured by the height, because the width may still be on its way to the popup's.
+	const float room{clamp(1.f - (height - ctx.get_frame(bg).height_) / (k_max_stretch * k_thinning), 0.f, 1.f)};
+	const float speed{max(-ctx.get_velocity(bg, Prop::H) / k_thinning, 0.f)}; // of the pushes before
+	const float push{clamp(abs(past) * k_stretch_push * room, 0.f, max(k_max_stretch_push - speed, 0.f))};
+	Island::set_priority(Island::k_priority_transition);
+	spring_to(Prop::W, width, Springs::k_rubber, 0.f, on_pill_settled, push);
+	spring_to(Prop::H, height, Springs::k_rubber, 0.f, on_pill_settled, -push * k_thinning);
+	spring_to(Prop::Radius, size.radius_, Springs::k_rubber, 0.f, {}, -push * k_thinning * .5f);
+	Island::request_redraw(true);
+}
+
+// Lists and sliders inside a page take their own scrolling; what reaches the pill is for the volume.
+void on_bg_scroll(const Object::Event& e) {
+	const StateType state{Island::get_state()};
+	if(is_expended(state) || state == StateType::Device || state == StateType::Notification)
+		return;
+	if(const float past{SysInfoView::turn_volume(e.dy_)}; past != 0.f && Island::get_state() == StateType::Osd)
+		stretch_pill(past);
 }
 
 void scale_bg(const float to, const Spring& spring = Springs::k_press) {
@@ -230,6 +272,8 @@ void move_island(const float y, const Spring& spring, AnimCallback on_done = {})
 void apply_zone() {
 	const auto& config{Config::get_config()};
 	int         zone{config.zone};
+	if(has_made_way) // the windows below would move for nothing
+		return;
 	if(Island::get_island().is_hidden_ || is_peeking)
 		zone = 0; // hidden means the windows get the space
 	else if(zone < 0)
@@ -314,6 +358,8 @@ void on_bt_clicked();
 void on_date_clicked();
 
 void on_weather_clicked();
+
+void on_sound_clicked();
 
 void on_settings_clicked();
 
@@ -435,15 +481,16 @@ void init(const Resources& arg_resources) {
 	// Hover grows only the capsule: scaled content would move its items by fractions of a pixel each frame.
 	ctx.set_scale_inherited(bg, false);
 	ctx.on(bg, Object::EventType::HoverEnter | Object::EventType::HoverLeave, on_hovered);
+	ctx.on(bg, Object::EventType::Scroll, on_bg_scroll);
 
 	IdlePills::init(resources.main_font_);
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, [](const StateType state) {
 		if(state == StateType::Osd)
-			StateManager::follow_focus();
+			StateManager::avoid_fullscreen();
 		StateManager::switch_state(state);
 	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
-	NotificationView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_});
+	NotificationView::init(ctx, {.title_ = resources.label_, .body_ = resources.artist_});
 	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift, on_tool);
 	TimerView::init();
 	StatusItems::init(ctx, on_status_resize);
@@ -468,6 +515,25 @@ void start() {
 	switch_state(resting_state);
 	scale_bg(1.f, Springs::k_expand);
 }
+
+}
+
+namespace {
+
+bool is_covered(const uint32_t output) {
+	// Mirrored, it is enough that one monitor shows it.
+	return Wayland::is_mirroring() ? ranges::all_of(Wayland::get_outputs(), Fullscreen::covers) : Fullscreen::covers(output);
+}
+
+// Over a fullscreen window it stays only for what cannot wait, or for what the user opened there.
+bool is_needed() {
+	const StateType state{Island::get_state()};
+	return is_expended(state) || state == StateType::Notification || has_timer_page || TimerView::is_alerting();
+}
+
+}
+
+namespace StateManager {
 
 void sync_surface(const float dt_ms) {
 	if(!root)
@@ -496,6 +562,10 @@ void sync_surface(const float dt_ms) {
 		bottom = max(bottom, drop.y_ + drop.height_) + swell;
 	}
 	Wayland::set_island_area(left, top, right - left, bottom - top);
+	// If it is out over a fullscreen window, it is there for a reason, or on its way out.
+	const bool is_over{Wayland::is_mirroring() ? ranges::any_of(Wayland::get_outputs(), Fullscreen::covers) && is_needed()
+	                                           : Fullscreen::covers(Wayland::get_active_output())};
+	Wayland::set_above_fullscreen(is_over && (!is_hidden() || ctx.is_animating(root, Prop::Y)));
 
 	// Input follows where the island is heading, so the pointer meets the final shape right away.
 	if(ctx.is_pressed()) {
@@ -517,28 +587,111 @@ void sync_surface(const float dt_ms) {
 		Wayland::set_blur_shape(shape);
 }
 
+}
+
+namespace {
+
+uint32_t find_free_output() {
+	const vector<uint32_t> all{Wayland::get_outputs()};
+	vector<uint32_t>       outputs{
+		Wayland::find_output(CompositorEffects::get_focused_monitor()), home, Wayland::get_active_output()};
+	outputs.append_range(all);
+	const auto it{ranges::find_if(outputs, [&all](uint32_t o) { return ranges::contains(all, o) && !is_covered(o); })};
+	return it == outputs.end() ? 0 : *it;
+}
+
+void come_down() {
+	if(!StateManager::is_hidden() && ctx.get_anim_target(root, Prop::Y).value_or(ctx.get_prop(root, Prop::Y).value_or(0.f)) != 0.f)
+		move_island(0.f, Springs::k_drop);
+}
+
+void change_monitor() {
+	if(StateManager::is_hidden())
+		return;
+	const uint32_t here{Wayland::get_active_output()};
+	const uint32_t free{find_free_output()};
+	if(is_needed() || !is_covered(here) || free == 0) {
+		come_down();
+		StateManager::refresh_cover();
+		return;
+	}
+	StateManager::move_to(free);
+	home = here;
+	ctx.cancel_animation(root, Prop::Y);
+	ctx.set_prop(root, Prop::Y, 0.f);
+	Island::request_redraw(true);
+}
+
+void slide_away();
+
+}
+
+namespace StateManager {
+
+void refresh_cover() {
+	if(ctx.is_dragging())
+		return;
+	const uint32_t here{Wayland::get_active_output()};
+	const uint32_t free{find_free_output()};
+	if(!is_hidden() && has_made_way && !is_covered(here))
+		has_made_way = is_peeking = false; // the window left while an alert was out, so the island stays
+	if(is_hidden()) {
+		if(!has_made_way || free == 0)
+			return;
+		has_made_way = false;
+		is_peeking   = false;
+		move_to(free);
+		show(resting_state);
+	} else if(is_needed()) {
+		return;
+	} else if(!is_covered(here)) {
+		if(home != 0 && !is_covered(home))
+			move_to(home); // back to where the window was
+	} else if(free == 0) {
+		has_made_way = true;
+		slide_away();
+	} else if(ctx.get_anim_target(root, Prop::Y) != get_hidden_y()) {
+		move_island(get_hidden_y(), Springs::k_collapse, change_monitor);
+	}
+	Island::request_redraw(true);
+}
+
+bool is_put_away() {
+	return has_made_way;
+}
+
 void hide() {
+	has_made_way = false;
+	slide_away();
+}
+}
+
+namespace {
+void slide_away() {
 	if(TimerView::is_alerting())
 		ClockTools::stop_countdown(); // pushing the alert away answers it, and may have hidden the island already
 	if(Island::get_island().is_hidden_)
 		return;
 	if(is_expended(Island::get_state()) || is_passing(Island::get_state()))
-		switch_state(resting_state);
+		start_view(resting_state, 0.f);
 	Island::set_hidden(true);
 	IdlePills::set_hidden(true);
 	is_peeking = false;
-	close_timer();
-	refresh_timer();
+	StateManager::close_timer();
+	StateManager::refresh_timer();
 	apply_zone();
 	move_island(get_hidden_y(), Springs::k_collapse, [] {
 		if(!Island::get_island().is_hidden_)
 			return;
 		// Nobody can see it: no clock, no bars.
-		stop();
+		StateManager::stop();
 		Island::set_priority(Island::k_priority_normal);
 	});
 	Island::request_redraw(true);
 }
+}
+
+namespace StateManager {
 
 void show(const StateType state) {
 	if(!Island::get_island().is_hidden_) {
@@ -568,6 +721,7 @@ void move_to(const uint32_t output) {
 	const auto     there{IdlePills::get_shape(output)};
 	if(!there || output == here)
 		return;
+	home = 0;
 	const Frame now{ctx.get_absolute_frame(bg)};
 	IdlePills::leave_behind(here,
 		{.x_ = now.x_, .y_ = now.y_, .width_ = now.width_, .height_ = now.height_, .radius_ = ctx.rect(bg).get_radius()});
@@ -596,8 +750,19 @@ void move_to(const uint32_t output) {
 }
 
 void follow_focus() {
-	if(const uint32_t output{Wayland::find_output(CompositorEffects::get_focused_monitor())}; output != 0)
+	if(const uint32_t output{Wayland::find_output(CompositorEffects::get_focused_monitor())}; output != 0) {
+		const bool is_new{output != Wayland::get_active_output()};
 		move_to(output);
+		if(is_new && !is_hidden() && is_covered(output))
+			ctx.set_prop(root, Prop::Y, get_hidden_y()); // it comes down over the window
+	}
+	come_down();
+}
+
+void avoid_fullscreen() {
+	if(!is_hidden() && Fullscreen::covers(Wayland::find_output(CompositorEffects::get_focused_monitor())))
+		return; // it is on a free one, or there is none
+	follow_focus();
 }
 
 bool is_busy() {
@@ -619,8 +784,8 @@ void raise_alert() {
 	}
 }
 
-void show_notice() {
-	follow_focus();
+void show_notice(const bool is_critical) {
+	is_critical ? follow_focus() : avoid_fullscreen();
 	if(is_hidden()) {
 		is_peeking = true;
 		show(StateType::Notification);
@@ -631,14 +796,14 @@ void show_notice() {
 
 void end_notice() {
 	if(is_peeking && !TimerView::is_alerting())
-		hide();
+		slide_away();
 	else
 		switch_state(resting_state);
 }
 
 void end_alert() {
 	if(is_peeking) {
-		hide();
+		slide_away();
 	} else if(has_timer_page) {
 		close_timer();
 	} else if(is_expended(Island::get_state())) {
@@ -662,6 +827,7 @@ void close_timer() {
 	TimerView::stop();
 	refresh_focus();
 	refresh_timer();
+	refresh_cover();
 }
 
 bool is_timer_open() {
@@ -729,6 +895,7 @@ void refresh_zone() {
 
 void switch_state(const StateType state) {
 	start_view(state, 0.f);
+	refresh_cover();
 }
 
 void refresh_size() {
@@ -787,6 +954,7 @@ void start_view(const StateType state, const float delay) {
 					.on_bt_clicked   = on_bt_clicked,
 					.on_date_clicked = on_date_clicked,
 					.on_weather_clicked = on_weather_clicked,
+					.on_sound_clicked = on_sound_clicked,
 					.on_settings_clicked = on_settings_clicked,
 				}
 				);
@@ -826,6 +994,18 @@ void start_view(const StateType state, const float delay) {
 					.caption_font = resources.time_,
 				},
 				on_control_center_back);
+			break;
+
+		case StateType::Sound:
+			SoundView::start(ctx,
+				bg,
+				{
+					.major_font   = resources.main_font_,
+					.minor_font   = resources.artist_,
+					.label_font   = resources.label_,
+					.caption_font = resources.time_,
+				},
+				on_page_back);
 			break;
 
 		case StateType::Calendar:
@@ -919,6 +1099,9 @@ void stop() {
 		case StateType::Bluetooth:
 			CcBT::stop();
 			break;
+		case StateType::Sound:
+			SoundView::stop();
+			break;
 		case StateType::Calendar:
 			CalendarView::stop();
 			break;
@@ -955,6 +1138,10 @@ void on_date_clicked() {
 
 void on_weather_clicked() {
 	StateManager::switch_state(StateType::Weather);
+}
+
+void on_sound_clicked() {
+	StateManager::switch_state(StateType::Sound);
 }
 
 void on_settings_clicked() {

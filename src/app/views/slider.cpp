@@ -16,12 +16,12 @@ namespace {
 
 constexpr float k_max_stretch{14.f};
 constexpr float k_give{.55f};                    // how much of the first pixels past the end the bar follows
-constexpr float k_thinning{3.f / k_max_stretch}; // height lost per pixel stretched
+constexpr float k_thinning{7.f / k_max_stretch}; // height lost per pixel stretched
 constexpr float k_grab_reach{12.f};              // a press this close to the end of the fill holds it, without a jump
 constexpr float k_caught_up{1.f};                // the fill counts as under the pointer from this distance on
 constexpr float k_scroll_range{300.f};           // scroll distance that covers the whole bar
-constexpr float k_scroll_push{18.f};             // stretching speed per pixel scrolled past the end
-constexpr float k_max_push{220.f};
+constexpr float k_scroll_push{34.f};             // stretching speed per pixel scrolled past the end
+constexpr float k_max_push{500.f};
 
 constexpr float k_glyph{24.f};
 constexpr float k_glyph_inset{10.f};
@@ -206,5 +206,7 @@ void Slider::on_scroll(const Object::Event& e) {
 	const float past{(wanted - level) * k_scroll_range};
 	const float stretched{ctx_->get_frame(track_).width_ - desc_.width_};
 	const float room{clamp(1.f - stretched / k_max_stretch, 0.f, 1.f)};
-	stretch(0.f, Springs::k_rubber, clamp(past * k_scroll_push, -k_max_push, k_max_push) * room);
+	const float speed{max(ctx_->get_velocity(track_, Prop::W), 0.f)}; // of the pushes before
+	const float push{clamp(abs(past) * k_scroll_push * room, 0.f, max(k_max_push - speed, 0.f))};
+	stretch(0.f, Springs::k_rubber, copysign(push, past));
 }

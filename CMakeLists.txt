@@ -99,6 +99,7 @@ set(SRC
         src/app/weather.cpp
         src/app/wallpapers.cpp
         src/app/attention.cpp
+        src/app/fullscreen.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/idle_pills.cpp
@@ -137,6 +138,8 @@ set(SRC
         src/app/views/cc_wifi.cpp
         src/app/views/cc_wifi.hpp
         src/app/views/cc_bt.cpp
+        src/app/views/levels.cpp
+        src/app/views/sound_view.cpp
         src/app/views/cc_bt.hpp
 )
 
@@ -237,6 +240,14 @@ add_executable(worker_test tests/worker_test.cpp)
 target_link_libraries(worker_test PRIVATE angland_utils)
 target_compile_options(worker_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME worker COMMAND worker_test)
+add_executable(config_test tests/config_test.cpp)
+target_link_libraries(config_test PRIVATE angland_config)
+target_compile_options(config_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME config COMMAND config_test)
+add_executable(audio_test tests/audio_test.cpp)
+target_link_libraries(audio_test PRIVATE angland_sysinfo)
+target_compile_options(audio_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME audio COMMAND audio_test)
 add_executable(glass_test tests/glass_test.cpp)
 target_link_libraries(glass_test PRIVATE angland_platform)
 target_compile_options(glass_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

@@ -1,0 +1,45 @@
+# Roadmap: version 2
+
+The target is Alcove, on Arch with Hyprland. Ranked by how much you notice it every day against the work it takes (S, M, L).
+v1 already has springs that reverse in motion, Liquid Glass with sliders, the player with cover and seek bar, a visualizer colored
+by loudness, volume popups, device cards, notifications, timer, calendar, weather, wallpapers, one island per monitor and a
+settings window. Those are not rebuilt.
+
+## Now
+| # | Item | Branch | Work | Done when |
+| --- | --- | --- | --- | --- |
+| [x] 1 | **Scroll on the pill changes the volume**, and a middle click mutes | `scroll` | S | A wheel notch over the resting pill moves the volume 5 %, the popup shows it, and lists still scroll. Past the end the pill and the sliders stretch like rubber |
+| [x] 2 | **Fullscreen**: the island leaves for films and games, and a ringing timer or critical notification still shows | `fullscreen` | M | A fullscreen window hides it on that monitor only, 0 % CPU, and an alert appears above the window |
+| [x] 3 | **Choose the sound output and microphone** in Control Center, with mute | `audio` | M | Click the speaker, pick a device, sound moves there; unplugging it falls back without an empty list |
+| [x] 4 | **Lighter player**: 4.5 % CPU with loud music today | `player` | M | The same tone reads at most 2 % and the bars look the same in screenshots |
+| [ ] 5 | **Missed notifications** list, in memory only, with clear all | `inbox` | M | Three missed ones are listed by app, one click opens the app, and a restart leaves nothing on disk |
+| [ ] 6 | **Wi-Fi finished**: joined network first, forget, clear states for off, empty, wrong password, no adapter | `wifi` | M | Every state is reached against a mock and seen in a screenshot; rows never move under the pointer |
+| [ ] 7 | **Bluetooth finished**: real pairing prompts, forget, clear states | `bluetooth` | M | A mock device asks for a number and nothing pairs before you confirm it (fixes M-016) |
+| [ ] 8 | **File shelf**: drop files on the pill, drag them out later | `shelf` | L | Files dropped from a file manager wait in the pill, survive a restart and can be dragged into another app |
+| [ ] 9 | **Next event in the pill**, ten minutes before it starts, with a join button for calls | `agenda` | M | A test event shows a countdown at 10 min, leaves at its start, and costs one timer |
+| [ ] 10 | **Readable on bright windows**, plus reduce motion, reduce transparency and more contrast | `contrast` | M | Secondary text reaches 4.5:1 over white, and each switch in Settings shows at once |
+
+## Next
+| # | Item | Branch | Work | Done when |
+| --- | --- | --- | --- | --- |
+| [ ] 11 | Screenshot card: a new screenshot appears in the pill, to copy, open or put on the shelf | `capture` | M | Taking one with `grim` shows its picture within 0.5 s, and only the chosen folder is watched |
+| [ ] 12 | Right time at once after sleep | `wake` | S | The clock uses a wall-clock timer; setting the test clock forward redraws it (M-053, M-063) |
+| [ ] 13 | Two live activities: music and timer side by side, one click swaps them | `activities` | L | With both running each is one click away, and either can end first without a jump |
+| [ ] 14 | Charging, unplugged and low battery | `power` | S | A mock UPower shows all three; nothing shows on a desktop without a battery |
+| [ ] 15 | Clipboard history, opt-in | `clipboard` | M | The last 20 entries come from `cliphist`, one click copies, passwords marked as secret never show |
+| [ ] 16 | Keyboard in every panel, with a visible focus ring | `keyboard` | M | Control Center, Wi-Fi and Bluetooth work with Tab, arrows, Return and Esc alone |
+| [ ] 17 | Screen sharing and recording sign | `privacy` | S | A PipeWire screen cast lights a dot in under 0.5 s and it leaves with the stream |
+| [ ] 18 | Swipe on the music pill to change the track | `gestures` | S | A flick skips once, the cover follows the finger, and it can be switched off |
+| [ ] 19 | Quick settings inside the island: glass, pill page, monitors | `quick` | M | The three most used settings change without opening the window |
+| [ ] 20 | Cover art off the frame loop | `artwork` | S | A 16 MB cover decodes on the worker and no frame is late (M-012) |
+| [ ] 21 | Monitors: unplug, replug, other scales | `monitors` | M | Ten unplug cycles in the rig with a page open: no crash, no lost island, right bend (M-115) |
+| [ ] 22 | Keyboard layout and Caps Lock popup | `keys` | S | Switching the layout shows its name for a second, from Hyprland's events |
+| [ ] 23 | Power menu: lock, sleep, restart, shut down, held to confirm | `session` | S | Each needs a hold of 0.6 s; tested with fake commands only |
+| [ ] 24 | Memory that stays put after use | `memory` | M | 200 open and close cycles add under 2 MB (M-007, M-146) |
+| [ ] 25 | SVG app icons and WebP pictures, without a new dependency | `images` | L | Common app icons replace the bell, or the item is dropped with the reason |
+| [ ] 26 | Package for Arch and a changelog for 2.0 | `release` | S | `makepkg` builds a clean checkout and the README shows v2 |
+
+## Left out on purpose
+- Lyrics or a song title in the pill: you decided against text there.
+- Lock screen: `hyprlock` does it, and a bug there would be a security hole.
+- App launcher and window overview: other tools do these better, and they would make the island heavier.

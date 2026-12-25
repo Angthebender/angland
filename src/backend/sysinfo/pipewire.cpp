@@ -3,7 +3,11 @@
 #include <charconv>
 #include <cmath>
 #include <cstring>
+#include <format>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include <pipewire/device.h>
@@ -26,12 +30,13 @@ using namespace std::chrono_literals;
 
 namespace {
 
-struct Sink {
-	uint32_t id_{};
-	string   name_{};
-};
-
 constexpr size_t k_max_channels{64};
+
+/// What to write to the sink; what is left out stays as it is.
+struct Wanted {
+	optional<float> level_{};
+	optional<bool>  is_muted_{};
+};
 
 // Hardware volume belongs to the card's active route; writing the node alone would bypass the mixer and
 // not be remembered by the session manager. Bound only while the volume is being controlled.
@@ -41,7 +46,7 @@ struct Card {
 	int             sync_{};
 	bool            is_ready_{}; // the routes known so far are complete
 	optional<int>   route_{};
-	optional<float> pending_{};
+	optional<Wanted> pending_{};
 };
 
 pw_loop*     loop{};
@@ -59,8 +64,10 @@ spa_hook node_hook{};
 uint32_t metadata_id{SPA_ID_INVALID};
 uint32_t node_id{SPA_ID_INVALID};
 
-vector<Sink>              sinks{};
+vector<SysInfo::AudioDevice> devices{};
 string                    default_sink{};
+string                    default_source{};
+bool                      has_device_change{};
 optional<SysInfo::Volume> current{};
 bool                      has_pending_change{};
 bool                      is_lost{};
@@ -129,29 +136,30 @@ const pw_node_events k_node_events{[] {
 	return e;
 }()};
 
-void add_volume_props(spa_pod_builder& b, float level) {
-	array<float, k_max_channels> vols{};
-	const float                  peak{level * level * level};
-	ranges::transform(balance, vols.begin(), [peak](float share) { return share * peak; });
-
+void add_volume_props(spa_pod_builder& b, const Wanted& wanted) {
 	spa_pod_frame frame{};
 	spa_pod_builder_push_object(&b, &frame, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
-	if(level > 0.f) {
+	if(wanted.is_muted_) {
 		spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
-		spa_pod_builder_bool(&b, false);
+		spa_pod_builder_bool(&b, *wanted.is_muted_);
 	}
-	spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
-	spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float, channel_count, vols.data());
+	if(wanted.level_) {
+		array<float, k_max_channels> vols{};
+		const float                  peak{*wanted.level_ * *wanted.level_ * *wanted.level_};
+		ranges::transform(balance, vols.begin(), [peak](float share) { return share * peak; });
+		spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
+		spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float, channel_count, vols.data());
+	}
 	spa_pod_builder_pop(&b, &frame);
 }
 
-void write_volume(float level) {
+void write_volume(const Wanted& wanted) {
 	alignas(8) array<uint8_t, 1024> buf{};
 	spa_pod_builder                 b{};
 	spa_pod_builder_init(&b, buf.data(), buf.size());
 
 	if(!card.route_) {
-		add_volume_props(b, level);
+		add_volume_props(b, wanted);
 		pw_node_set_param(node, SPA_PARAM_Props, 0, reinterpret_cast<const spa_pod*>(buf.data()));
 		return;
 	}
@@ -163,7 +171,7 @@ void write_volume(float level) {
 	spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_device, 0);
 	spa_pod_builder_int(&b, profile_device);
 	spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_props, 0);
-	add_volume_props(b, level);
+	add_volume_props(b, wanted);
 	spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_save, 0);
 	spa_pod_builder_bool(&b, true);
 	spa_pod_builder_pop(&b, &frame);
@@ -225,8 +233,8 @@ void unbind_node() {
 }
 
 void rebind_node() {
-	const auto it{ranges::find(sinks, default_sink, &Sink::name_)};
-	const auto id{it == sinks.end() ? SPA_ID_INVALID : it->id_};
+	const auto it{ranges::find_if(devices, [](const auto& d) { return !d.is_input_ && d.node_ == default_sink; })};
+	const auto id{it == devices.end() ? SPA_ID_INVALID : it->id_};
 	if(id == node_id)
 		return;
 	unbind_node();
@@ -244,14 +252,21 @@ void rebind_node() {
 }
 
 int on_metadata_property(void*, uint32_t subject, const char* key, const char*, const char* value) {
-	if(subject != PW_ID_CORE || (key && strcmp(key, "default.audio.sink") != 0))
+	const bool is_sink{!key || strcmp(key, "default.audio.sink") == 0}; // no key means all of them are gone
+	const bool is_source{!key || strcmp(key, "default.audio.source") == 0};
+	if(subject != PW_ID_CORE || (!is_sink && !is_source))
 		return 0;
 	// value is JSON: { "name": "alsa_output..." }
 	array<char, 256> name{};
 	if(!value || spa_json_str_object_find(value, strlen(value), "name", name.data(), name.size()) <= 0)
 		name[0] = '\0';
-	default_sink = name.data();
-	rebind_node();
+	if(is_source)
+		default_source = name.data();
+	if(is_sink) {
+		default_sink = name.data();
+		rebind_node();
+	}
+	has_device_change = true;
 	return 0;
 }
 
@@ -266,10 +281,15 @@ void on_global(void*, uint32_t id, uint32_t, const char* type, uint32_t, const s
 	if(strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
 		const char* cls{spa_dict_lookup(props, PW_KEY_MEDIA_CLASS)};
 		const char* name{spa_dict_lookup(props, PW_KEY_NODE_NAME)};
-		if(!cls || !name || strcmp(cls, "Audio/Sink") != 0)
+		if(!cls || !name)
 			return;
-		sinks.push_back({id, name});
-		if(default_sink == name)
+		const bool is_input{string_view{cls}.starts_with("Audio/Source")}; // also "Audio/Source/Virtual"
+		if(!is_input && strcmp(cls, "Audio/Sink") != 0)
+			return;
+		const char* text{spa_dict_lookup(props, PW_KEY_NODE_DESCRIPTION)};
+		devices.push_back({.id_ = id, .node_ = name, .label_ = SysInfo::describe_audio(name, text ? text : "", is_input), .is_input_ = is_input});
+		has_device_change = true;
+		if(!is_input && default_sink == name)
 			rebind_node();
 	} else if(strcmp(type, PW_TYPE_INTERFACE_Metadata) == 0 && !metadata) {
 		const char* name{spa_dict_lookup(props, PW_KEY_METADATA_NAME)};
@@ -285,7 +305,8 @@ void on_global(void*, uint32_t id, uint32_t, const char* type, uint32_t, const s
 }
 
 void on_global_remove(void*, uint32_t id) {
-	erase_if(sinks, [id](const Sink& s) { return s.id_ == id; });
+	if(erase_if(devices, [id](const auto& d) { return d.id_ == id; }) > 0)
+		has_device_change = true;
 	if(id == card_id) {
 		unbind_card();
 		card_id = SPA_ID_INVALID;
@@ -316,8 +337,8 @@ void on_core_done(void*, uint32_t id, int seq) {
 	if(id != PW_ID_CORE || !card.proxy_ || card.is_ready_ || seq != card.sync_)
 		return;
 	card.is_ready_ = true;
-	if(const auto level{exchange(card.pending_, nullopt)})
-		write_volume(*level);
+	if(const auto wanted{exchange(card.pending_, nullopt)})
+		write_volume(*wanted);
 }
 
 const pw_core_events k_core_events{[] {
@@ -349,8 +370,10 @@ void disconnect() {
 		core = nullptr;
 	}
 	metadata_id = SPA_ID_INVALID;
-	sinks.clear();
+	devices.clear();
 	default_sink.clear();
+	default_source.clear();
+	has_device_change = true;
 	set_volume(nullopt);
 }
 
@@ -467,19 +490,59 @@ optional<Volume> get_volume() {
 	return current;
 }
 
-void set_volume(float level) {
+void change(const Wanted& wanted) {
 	if(!node || !current)
 		return;
-	level = max(level, 0.f);
 	if(card_id != SPA_ID_INVALID && profile_device >= 0) {
 		if(!card.proxy_)
 			bind_card();
 		if(card.proxy_ && !card.is_ready_) {
-			card.pending_ = level;
+			// Both can wait for the card; the newer one of each kind counts.
+			Wanted& pending{card.pending_ ? *card.pending_ : card.pending_.emplace()};
+			if(wanted.level_)
+				pending.level_ = wanted.level_;
+			if(wanted.is_muted_)
+				pending.is_muted_ = wanted.is_muted_;
 			return;
 		}
 	}
-	write_volume(level);
+	write_volume(wanted);
+}
+
+void set_volume(float level) {
+	level = max(level, 0.f);
+	change({.level_ = level, .is_muted_ = level > 0.f ? optional{false} : nullopt});
+}
+
+bool take_device_change() {
+	return exchange(has_device_change, false);
+}
+
+vector<AudioDevice> get_audio_devices() {
+	vector<AudioDevice> out{devices};
+	erase_if(out, [](const AudioDevice& d) { return d.node_ == "auto_null"; }); // stands in while there is no output
+	for(AudioDevice& d : out)
+		d.is_default_ = d.node_ == (d.is_input_ ? default_source : default_sink);
+	return out;
+}
+
+void set_default_audio_device(uint32_t id) {
+	const auto it{ranges::find(devices, id, &AudioDevice::id_)};
+	if(!metadata || it == devices.end())
+		return;
+	array<char, 512> name{};
+	if(const int size{spa_json_encode_string(name.data(), static_cast<int>(name.size()), it->node_.c_str())};
+		size <= 0 || size >= static_cast<int>(name.size()))
+		return;
+	pw_metadata_set_property(metadata,
+		PW_ID_CORE,
+		it->is_input_ ? "default.configured.audio.source" : "default.configured.audio.sink",
+		"Spa:String:JSON",
+		format("{{ \"name\": {} }}", name.data()).c_str());
+}
+
+void set_muted(bool is_muted) {
+	change({.is_muted_ = is_muted});
 }
 
 void release_control() {

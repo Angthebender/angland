@@ -167,6 +167,10 @@ bool read(T& t, std::source_location location = std::source_location::current())
 template<typename T>
 bool write(const T& t, std::source_location location = std::source_location::current());
 
+/// @brief Reads the file, lets `edit` change it and writes it back, so that nothing else in it is touched. Returns false, and
+/// leaves the file as it is, if it cannot be read. Safe away from the main thread; the watch then loads the new values.
+bool change(void (*edit)(AnglandConfig& config, std::string_view value), std::string_view value = {});
+
 extern template bool read<AnglandConfig>(AnglandConfig&, std::source_location);
 
 extern template bool write<AnglandConfig>(const AnglandConfig&, std::source_location);

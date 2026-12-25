@@ -1,6 +1,7 @@
 #include "app/views/sysinfo.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -37,7 +38,7 @@ enum class Level : uint8_t {
 	Muted,
 };
 
-constexpr uint32_t k_progress_w{248};
+constexpr uint32_t k_progress_w{212}; // about as wide as the clock, so the pill hardly moves
 constexpr uint32_t k_icon_w{140}; // icon-only split, as in the QML island
 constexpr float    k_height{38.f};
 constexpr float    k_icon{36.f};
@@ -62,7 +63,8 @@ constexpr Sprites k_brightness{"brightness-icons", "brightness", 26, {3.f / 64.f
 constexpr Art     k_battery_art{6.f / 64.f, 59.f / 64.f, 32.f / 64.f};
 
 constexpr int   k_frames{30};
-constexpr int   k_mute_end{22};
+constexpr int   k_mute_end{21};
+constexpr array k_mute_starts{10, 7, 4, 0}; // where only the waves of this level are left
 constexpr int   k_plug_end{18};
 constexpr int   k_unplug_end{15};
 constexpr float k_sign_shift{5.f}; // pulls the sign toward the icon
@@ -72,7 +74,11 @@ constexpr float k_sign_shift{5.f}; // pulls the sign toward the icon
 constexpr auto k_frame_time{16667us};
 constexpr auto k_hide_after{1250ms};
 
+constexpr float k_scroll_range{300.f}; // scroll distance from silent to full, as on the sliders: 5 % a notch
+constexpr auto  k_scroll_memory{400ms};
+
 const Color k_track{1.f, 1.f, 1.f, .16f};
+const Color k_ring_muted{1.f, 1.f, 1.f, .4f}; // as the sliders
 
 struct Clip {
 	Object::Handle node_{};
@@ -99,6 +105,10 @@ Osd                osd{};
 SysInfoView::Fonts fonts{};
 Kind               kind{};
 StateType          previous{StateType::Clock};
+
+// Where scrolling has taken the volume. The system answers later than the next notch comes.
+float                    scrolled_level{};
+steady_clock::time_point scrolled_at{};
 
 optional<SysInfo::Volume> last_volume{};
 optional<float>           last_brightness{};
@@ -222,14 +232,14 @@ void step_level() {
 		return;
 	}
 	if(want == Level::Muted) {
+		const int from{k_mute_starts[to_underlying(osd.shown_)]};
 		osd.shown_ = Level::Muted;
-		play(osd.icon_, mute, 0, k_mute_end);
+		play(osd.icon_, mute, from, k_mute_end);
 		return;
 	}
 	if(osd.shown_ == Level::Muted) {
-		// The mute strip is drawn at another size, so unmuting ends on a cut to the static icon.
 		osd.shown_ = want;
-		play(osd.icon_, mute, k_mute_end, 0);
+		play(osd.icon_, mute, k_mute_end, k_mute_starts[to_underlying(want)]);
 		return;
 	}
 	const bool is_up{to_underlying(want) > to_underlying(osd.shown_)};
@@ -351,7 +361,7 @@ Object::Handle make_icon_box(Object::Handle parent, const Art& art, float shrink
 void build(Object::Handle bg) {
 
 	Object::LayoutData centered{};
-	centered.align_   = Object::Alignment::Start;
+	centered.align_   = Object::Alignment::Center;
 	centered.justify_ = Object::Justify::Center;
 	context->set_layout(bg, centered);
 	context->set_clip(bg, true);
@@ -404,7 +414,10 @@ void refresh(bool should_animate) {
 			const auto v{SysInfo::get_volume()};
 			if(!v)
 				return;
-			context->text(osd.value_).set_text(format("{}%", percent(v->level_)));
+			context->text(osd.value_)
+				.set_text(v->is_muted_ ? string{"Muted"} : format("{}%", percent(v->level_)))
+				.set_color(v->is_muted_ ? Panel::k_secondary : Panel::k_primary);
+			context->ring(osd.ring_).set_color(v->is_muted_ ? k_ring_muted : Panel::k_primary);
 			progress = v->level_;
 			break;
 		}
@@ -478,6 +491,10 @@ void level_changed(Kind k, Level from, Level to, int was, int now, bool has_sign
 	}
 	if(has_sign && now != was)
 		play_sign(now > was ? 1 : -1);
+	else if(!has_sign && exchange(osd.sign_.is_active_, false)) {
+		osd.is_sign_again_ = false; // muting ends the + or - of the change before
+		fade_sign(0.f);
+	}
 }
 
 void on_sysinfo(SysInfo::Update u) {
@@ -560,8 +577,32 @@ void stop() {
 	if(osd.content_) {
 		context->set_clip(context->parent(osd.content_), false);
 		context->destroy(osd.content_);
+		SysInfo::release_controls();
 	}
 	osd = {};
+}
+
+float turn_volume(float dy) {
+	const auto v{SysInfo::get_volume()};
+	if(!v || dy == 0.f)
+		return 0.f;
+	const auto now{steady_clock::now()};
+	if(now - exchange(scrolled_at, now) > k_scroll_memory)
+		scrolled_level = v->level_;
+	const float wanted{scrolled_level - dy / k_scroll_range};
+	const float loudest{max(1.f, scrolled_level)}; // another program may have gone past 100 %
+	const float level{clamp(wanted, 0.f, loudest)};
+	if(level != scrolled_level || v->is_muted_) {
+		scrolled_level = level;
+		SysInfo::set_volume(level);
+	} else if(show(Kind::Volume))
+		Island::request_redraw(true); // nothing changes at the end, so nobody else would open it
+	return (wanted - level) * k_scroll_range;
+}
+
+void toggle_mute() {
+	if(const auto v{SysInfo::get_volume()})
+		SysInfo::set_muted(!v->is_muted_);
 }
 
 uint32_t get_width() {

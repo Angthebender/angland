@@ -51,6 +51,7 @@ enum class StateType : uint8_t {
 	Osd,
 	Wifi,
 	Bluetooth,
+	Sound,
 	Calendar,
 	Weather,
 	Wallpaper,

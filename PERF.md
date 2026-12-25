@@ -1,0 +1,37 @@
+# Performance
+
+`scripts/perf.sh` counts the island process and its children: CPU in percent of one core, memory as PSS.
+Every v2 feature is compared with this table. Rest must stay near the baseline.
+
+## Baseline: v1.0.0 (e5e76b4)
+Measured 2026-12-25 in the private rig: nested Hyprland, two headless 1080p monitors at 240 and 120 Hz, GLES on an RTX 3060 Ti,
+release build, warm shader cache, default settings, no hyprglass, load average about 3 from the desktop in use.
+
+| State | CPU | Memory | Wakeups/s | Sample |
+| --- | --- | --- | --- | --- |
+| **Idle**, fresh start | 0.00 % | 43.0 MB | 1.7 | 20 s |
+| **Idle**, after the pages were used | 0.05 % | 47.0 MB | 1.1 | 20 s |
+| Hidden | 0.00 % | 47.0 MB | 1.2 | 22 s |
+| Control Center open, still | 0.12 % | 43.1 MB | 2.1 | 8 s |
+| Time with cover, music playing | 0.00 % | 43.1 MB | 3.3 | 10 s |
+| Glance (CPU, memory), music playing | 0.20 % | 46.9 MB | 5.8 | 10 s |
+| **Active:** player open, loud test tone | 4.50 %, twice | 44.2 and 48.2 MB | 134 | 2 x 10 s |
+| **Active:** Control Center opened or closed every 0.6 s | 25 % | 47.0 MB | 506 | 8 s |
+
+- The open player misses its 2 % budget. Older notes say 2.4 to 3.4 %; the tone here moves every bar all the time.
+- Idle memory misses its 40 MB budget by 3 MB, 7 after use. The growth is the graphics driver's (M-007, M-146).
+- Not measured: the real 240 Hz desktop, hyprglass, GPU time, and Hyprland's own share.
+
+## How to compare
+1. Rig up, start the build twice so that the shader cache is warm, and look at a screenshot of the state before trusting a number.
+2. `scripts/perf.sh idle 20 PID` on a fresh start, then the state the feature touches.
+3. Wait 10 s after a pause: the pill drops the cover after 8 s, and that animation alone reads as 1 % in a short sample.
+
+## Log
+| Date | Branch | Idle CPU / memory | Touched state | Verdict |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 | `scroll` | 0.05 % / 42.7 MB | Scrolling without a pause: 7 % | Same as v1 at rest |
+| 2026-12-25 | `fullscreen` | 0.00 % / 41.7 MB | Under a fullscreen window: 0.05 % | Same as v1 |
+| 2026-12-25 | `audio` | 0.00 % / 41.0 MB | Sound page: not measured apart | Same as v1 at rest |
+| 2026-12-25 | `visuals` | 0.00 % / 42.8 MB | | After muting; within v1's 43.0 to 47.0 MB |
+| 2026-12-25 | `player` | not measured again | Player, loud tone: v1 1.90, 1.90 %; v2 1.80, 2.00 % | In turns. No code change; the 4.50 % above came from the machine's state (M-147). Compare builds only in turns |

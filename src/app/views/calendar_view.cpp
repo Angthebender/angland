@@ -609,7 +609,7 @@ void wait_for_midnight() {
 void build_header() {
 	const Handle header{Panel::make_box(*context,
 		n.content_,
-		{.spacing_ = Panel::k_gap_small, .align_ = Object::Alignment::Center})};
+		{.spacing_ = Panel::k_gap - k_title_padding, .align_ = Object::Alignment::Center})};
 	context->set_size_mode(header, Object::Axis::Horizontal, Object::SizeMode::Grow);
 
 	Panel::make_back(*context, header, [](const Object::Event&) { on_back(); });
@@ -628,10 +628,11 @@ void build_header() {
 	n.title_ = Widgets::make_text(*context, title, fonts.title_, Panel::k_primary);
 
 	// Up and down, the way the months move; left and right would look like a second back button.
-	const Handle earlier{Panel::make_round_button(*context, header, "chevron_down", k_chevron, [](const Object::Event&) { turn(-1); })};
+	const Handle steps{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap_small})};
+	const Handle earlier{Panel::make_round_button(*context, steps, "chevron_down", k_chevron, [](const Object::Event&) { turn(-1); })};
 	for(const Handle icon : context->children(earlier))
 		context->image(icon).set_uv({.u0_ = 0.f, .v0_ = 1.f, .u1_ = 1.f, .v1_ = 0.f});
-	Panel::make_round_button(*context, header, "chevron_down", k_chevron, [](const Object::Event&) { turn(1); });
+	Panel::make_round_button(*context, steps, "chevron_down", k_chevron, [](const Object::Event&) { turn(1); });
 }
 
 void build_weekdays() {

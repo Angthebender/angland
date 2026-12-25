@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+#include <vector>
+
+#include "backend/sysinfo/audio.hpp"
 
 namespace SysInfo {
 
@@ -12,6 +15,7 @@ enum class Update : uint8_t {
 	Volume     = 1,
 	Brightness = 2,
 	Power      = 4,
+	Devices    = 8, // outputs and microphones, or which one is used
 };
 
 /// @brief Combines update flags.
@@ -81,6 +85,15 @@ void remove_listener(Listener listener);
 
 /// @brief Sets the default sink's perceptual volume, 1.0 = 100%, keeping its balance; above zero it also unmutes.
 void set_volume(float level);
+
+/// @brief Returns the outputs and microphones, in the order they appeared.
+[[nodiscard]] std::vector<AudioDevice> get_audio_devices();
+
+/// @brief Makes a device the one that is used; the session manager moves the sound and remembers it.
+void set_default_audio_device(uint32_t id);
+
+/// @brief Mutes or unmutes the default sink and keeps its volume.
+void set_muted(bool is_muted);
 
 /// @brief Sets the backlight brightness 0..1; it never goes fully dark.
 void set_brightness(float level);

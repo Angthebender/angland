@@ -54,6 +54,10 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Control Center**, top to bottom: time and date in one capsule (opens the calendar), battery ring, Silent, Night Mode and
   settings; Wi-Fi and Bluetooth capsules, whose circle switches the radio and whose rest opens its page; one bar per slider.
 - **Sliders** are 40 px capsules that fill from the left, with the glyph inside. No knob, title or number.
+- **Sound:** a round button at the end of the volume bar shows where the sound goes and opens the page: the volume, then outputs and
+  microphones in rows of 44 px. The one in use has an accent circle around its icon. "Mute" sits beside each heading. The card's technical
+  name is cut off ("HDA NVidia Digital Stereo (HDMI)" is "HDMI"), and the rest stands small at the right.
+- **Muted** looks the same everywhere: the speaker keeps its place and size, a cross stands where the waves were, and the level is dimmed.
 - **Weather:** picture 48 px and temperature 44 px on the left; condition, feels like and rain on the right; six hours; then today
   and six days in rows of 28 px: name, picture, chance of rain from 20 % on, low, a line, high. The line of a day covers its part of
   the week's range, colored by temperature; a white dot on today's is now. The header says how old it is. Control Center has its
@@ -88,6 +92,10 @@ lets only critical ones through; the workspace is marked anyway.
 **Monitors.** There is one island, on the monitor in use; the others show a pill with the time and the privacy dots. Pointing at one of
 those brings the island over, unless something is open: then it takes a click. Alerts and commands go to the monitor with the
 focus. "Same on every monitor" in Settings mirrors it instead.
+
+**Fullscreen.** A film or a game gets its monitor for itself: the island slides up and goes to a free monitor, or out of the screen if there
+is none, and comes back afterwards. A ringing timer, a critical notification and whatever the user opens with a key come down over the
+window and leave again. With one monitor, other notifications stay silent meanwhile. A maximized window is not fullscreen.
 
 **Devices.** When one connects, the pill opens to 56 px: its icon (32) grows into the left round end from 0.4 on `expand`, then name
 and "Connected" slide in 8 px, then the battery ring (34, green, red from 20 %) fills in the right end. No ring without a real
@@ -222,7 +230,9 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
 - **Interruptible:** clicking mid-animation reverses it from the current position and speed.
 - Drags follow the pointer 1:1. On release use its velocity. Past the end, resist with a rubber band.
 - **Rubber band of a slider:** it gets longer by `d * 14 / (d + 14)`, with `d` = 0.55 x the distance past the end, and up to
-  3 px thinner. The other end stays put, the glyph keeps its shape, the value stays at its limit.
+  7 px thinner. The other end stays put, the glyph keeps its shape, the value stays at its limit.
+- **Rubber pill:** scrolling past silent or 100 % makes the whole pill up to 18 px longer and 5 px thinner, then it springs back on
+  `rubber`. Pushes do not add up, so its content always fits.
 - **First start:** a dot grows into the pill in place. **Hidden** (swipe up, or `angland hide`): it slides up behind the edge
   and the windows get its space. **Back:** it drops down as a dot and opens on the way.
 - Nothing lasts over 2 s **[HIG]**. HUD stays 1.25 s after the last change, notifications 5 s, paused while hovered.
@@ -298,7 +308,8 @@ Playing but silent: the same dots without redraws, until sound returns.
 | Click clock | Open Control Center |
 | Click outside or Escape | Close |
 | Horizontal drag or two-finger swipe | Change page, or skip track when music shows (setting) |
-| Scroll on the island | Volume |
+| Scroll on the pill | Volume, 5 % a notch; past the end it stretches. Panels ignore it |
+| Middle-click the pill | Mute |
 | Right-click | Settings |
 | Drag the pill up | Hide. Resting the pointer at the top edge for 120 ms brings it back |
 | Tab, arrows, Return | Move and activate in panels, with a visible focus ring |

@@ -47,6 +47,15 @@ void invalidate();
 /// @brief Shows the live island on every monitor, or on one.
 void set_mirrored(bool is_mirrored);
 
+/// @brief Returns every monitor with a surface.
+[[nodiscard]] std::vector<uint32_t> get_outputs();
+
+/// @brief Returns whether all monitors show the live island.
+[[nodiscard]] bool is_mirroring();
+
+/// @brief Lifts the live island above fullscreen windows, or puts it back below them; takes effect with the next frame.
+void set_above_fullscreen(bool is_above);
+
 /// @brief Returns the monitor with the live island; 0 without a monitor.
 [[nodiscard]] uint32_t get_active_output();
 

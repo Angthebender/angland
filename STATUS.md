@@ -1,0 +1,21 @@
+# Status
+
+**Branch:** `v2` (from `foundation` at v1.0.0). Read `CLAUDE.md`, section "Version 2", for the rules.
+
+**Done**
+- v1.0.0 tagged and pushed; baseline in `PERF.md`
+- Plan in `ROADMAP.md`, rules in `CLAUDE.md`
+- 1 `scroll`: volume and mute on the pill, rubber stretch on pill and sliders
+- 2 `fullscreen`: makes way for films and games, alerts still come through
+- 3 `audio`: Sound page with outputs, microphones and mute
+- `visuals`: UI review from `missed.md` (M-156): mute icon, popup, page alignment
+- 4 `player`: traced; half the cost is the driver waiting in the rig (M-147), no code change
+
+**Next:** roadmap item 5, branch `inbox`
+
+**Good to know**
+- The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.
+- Test rig: `build/rig/up.sh NAME`, `. build/rig/enter.sh NAME`, `build/rig/isl.sh BINARY`, `build/rig/down.sh NAME`.
+- Sanitizer build: `build/v2-asan`. Its log always shows five leaked blocks from system libraries (M-128).
+- Commits carry no co-author or attribution line.
+- The goal ends only when a file named `STOP` exists in the repo root.

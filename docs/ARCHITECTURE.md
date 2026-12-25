@@ -43,7 +43,6 @@ D-Bus / PipeWire / Wayland / timers -> fds in MainLoop::wait -> module process()
 | No automated tests | n/a |
 | No pairing prompts: fixed PIN `0000`, passkeys rejected or never shown, numeric codes accepted without showing them | `bluetooth.cpp`, `k_agent_vtable`, `register_agent()` |
 | No Wi-Fi forget or disconnect and no Bluetooth forget in the UI; the backends have them | `cc_wifi.cpp`, `cc_bt.cpp` |
-| No mute control (`angland mic` mutes the microphone), output picker or input picker | `sysinfo/pipewire.cpp`, `control_center.cpp` |
 | Wi-Fi and Bluetooth panels have no text for no adapter, daemon missing or an empty list | `cc_wifi.cpp`, `cc_bt.cpp` |
 | Wi-Fi rows can reorder under the pointer | `cc_wifi.cpp`, `update_rows()` |
 | Nothing stops two islands running at once | `src/app` |
@@ -163,6 +162,11 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
   counts, not the case. Anything unexpected means no number. Facts from the LibrePods project's notes; the code is ours.
 - `angland device airpods-pro 80`, `... off` and `angland device all` pretend, through the same tracker, queue and view.
 
+## Sound devices
+`src/backend/sysinfo/pipewire.cpp` lists the outputs and microphones PipeWire announces. Choosing one writes `default.configured.audio.sink` or
+`.source`, as `wpctl set-default` does; the session manager moves the sound, remembers it, and picks another when it is unplugged.
+`audio.cpp` makes the readable names (`tests/audio_test.cpp`).
+
 ## Notifications
 `src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them.
 - **The name** is asked for with `QUEUE` and `ALLOW_REPLACEMENT`, never `REPLACE_EXISTING`: another service keeps it, and Angland gets it
@@ -181,6 +185,10 @@ page. Only pictures that have come into view are decoded; closing the page frees
 Every output has its own surface. The live scene is drawn on the active one, or on all when mirrored; `IdlePills` draws a small scene
 of its own on each other one, once a minute. `StateManager::move_to()` carries the island over and leaves its shape behind to shrink.
 `CompositorEffects` knows the focused monitor from Hyprland's events; elsewhere the island follows the pointer only.
+
+`src/app/fullscreen.cpp` tells which monitors a fullscreen window covers. It asks Hyprland (`j/clients`, `j/monitors`, on a worker thread) after
+a `fullscreen` event, and after changes of workspace only while such a window exists. `StateManager::refresh_cover()` decides where the
+island goes; `Wayland::set_above_fullscreen()` lifts its surface to the `overlay` layer for as long as it is out over the window.
 
 ## Keybinds
 `shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in

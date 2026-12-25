@@ -34,17 +34,24 @@ using Object::Handle;
 
 namespace {
 
-constexpr float  k_icon{40.f};
-constexpr float  k_icon_radius{10.f};
+// At rest it is one line, as high as the volume popup. Pointing at it opens the rest.
+constexpr float  k_line_height{38.f};
+constexpr float  k_line_icon{22.f};
+constexpr float  k_line_left{10.f};
+constexpr float  k_line_right{16.f};
+constexpr float  k_line_title{150.f}; // the most a title may take of it
+constexpr float  k_padding{12.f};
+constexpr float  k_icon{32.f};
+constexpr float  k_icon_round{.25f}; // corner, as a share of the side
 constexpr float  k_icon_start{.6f}; // it opens from this scale
-constexpr float  k_text_x{Panel::k_padding + k_icon + Panel::k_gap};
-constexpr float  k_text_width{NotificationView::k_width - k_text_x - Panel::k_padding - 4.f};
-constexpr float  k_title_line{19.f};
+constexpr float  k_text_x{k_padding + k_icon + Panel::k_gap};
+constexpr float  k_text_width{NotificationView::k_width - k_text_x - Panel::k_padding};
+constexpr float  k_title_line{17.f};
 constexpr float  k_body_line{17.f};
 constexpr size_t k_body_lines{3};
 constexpr float  k_text_drift{8.f};
 constexpr float  k_text_delay{Timings::k_content_in_delay + 60.f};
-constexpr float  k_button_height{32.f};
+constexpr float  k_button_height{28.f};
 constexpr float  k_push_away{12.f}; // how far up it has to be pushed
 
 constexpr milliseconds k_hold{5s};
@@ -60,6 +67,11 @@ Notifications::Queue     waiting{};
 optional<Message>        current{};
 unsigned                 version{}; // of what is shown; a picture for an earlier one comes too late
 vector<string>           lines{};   // the text as it is broken
+string                   line_title{}, line_body{}; // the same on one line
+float                    line_width{};
+bool                     has_more{}; // than the line can show
+bool                     is_open{};
+Image::Pixels            picture{}; // kept while the message is shown, which may be built more than once
 Handle                   content{};
 Handle                   icon_box{};
 float                    grab_y{}; // where the push began
@@ -108,7 +120,21 @@ float get_text_height() {
 void prepare(Message message) {
 	current = std::move(message);
 	lines   = break_lines(current->body_);
+	picture = {};
 	++version;
+
+	const float left{k_line_left + k_line_icon + Panel::k_gap_small};
+	const float space{NotificationView::k_width - left - k_line_right};
+	string      body{current->body_};
+	ranges::replace(body, '\n', ' ');
+	const auto width_of = [](string_view text, FontHandle font) { return text.empty() ? 0.f : ceil(Text::draw(text, font).advance_x_); };
+	line_title = Widgets::elide(current->title_, fonts.title_, body.empty() ? space : k_line_title);
+	const float title_width{width_of(line_title, fonts.title_)};
+	const float gap{line_title.empty() || body.empty() ? 0.f : Panel::k_gap_small};
+	line_body  = Widgets::elide(body, fonts.body_, space - title_width - gap);
+	line_width = min(left + title_width + gap + width_of(line_body, fonts.body_) + k_line_right, NotificationView::k_width);
+	has_more   = !current->actions_.empty() || line_title != current->title_ || line_body != body;
+	is_open    = has_more && current->urgency_ == Urgency::Critical;
 }
 
 // ---- The queue --------------------------------------------------------------
@@ -132,6 +158,7 @@ void finish(Reason reason) {
 		return;
 	Notifications::close(current->id_, reason);
 	current.reset();
+	picture = {};
 	leave();
 }
 
@@ -170,12 +197,13 @@ void show_next() {
 	}
 	if(!current) // else a HUD took the pill away from it
 		prepare(*waiting.pop());
-	StateManager::show_notice();
+	StateManager::show_notice(current->urgency_ == Urgency::Critical);
 }
 
 void on_message(Message message) {
 	Attention::add_app(message.app_id_, message.app_);
-	if(Modes::is_silent() && message.urgency_ != Urgency::Critical) {
+	// A film or a game on the only monitor is as good as Silent; the workspace is marked either way.
+	if((Modes::is_silent() || StateManager::is_put_away()) && message.urgency_ != Urgency::Critical) {
 		Notifications::close(message.id_, Reason::Expired);
 		return;
 	}
@@ -206,6 +234,10 @@ void on_content(const Object::Event& e) {
 	if(!current)
 		return;
 	switch(e.type_) {
+		case Object::EventType::HoverEnter:
+			if(has_more && !exchange(is_open, true))
+				StateManager::switch_state(StateType::Notification);
+			break;
 		case Object::EventType::Click:
 			if(e.button_ == Object::Button::Left) {
 				if(current->has_default_)
@@ -252,9 +284,13 @@ void fade_in(Handle h, float delay) {
 		.h_ = h, .to_ = 1.f, .t_ = Timings::k_content_in, .delay_ = delay, .p_ = Prop::Opacity});
 }
 
+float get_icon_size() {
+	return is_open ? k_icon : k_line_icon;
+}
+
 void show_picture(const Image::Pixels& pixels) {
 	const Handle image{context->create_image(content,
-		{.frame_ = context->get_frame(icon_box), .radius_ = k_icon_radius})};
+		{.frame_ = context->get_frame(icon_box), .radius_ = get_icon_size() * k_icon_round})};
 	for(const Object::Axis axis : {Object::Axis::Horizontal, Object::Axis::Vertical})
 		context->set_size_mode(image, axis, Object::SizeMode::Fixed);
 	context->image(image).set_pixels(pixels.width_, pixels.height_, pixels.format_, pixels.data_, Renderer::get_text_scale());
@@ -266,46 +302,80 @@ void show_picture(const Image::Pixels& pixels) {
 
 // The picture of the message first, then the icon of its app. Reading and scaling them takes a while.
 void load_picture() {
+	if(!picture.data_.empty()) {
+		show_picture(picture);
+		return;
+	}
 	const int side{static_cast<int>(lround(k_icon * Renderer::get_text_scale()))};
-	worker.post([picture = exchange(current->picture_, {}), image = current->image_, icon = current->icon_, app_id = current->app_id_,
+	worker.post([sent = exchange(current->picture_, {}), image = current->image_, icon = current->icon_, app_id = current->app_id_,
 					app = current->app_, side, shown = version](const stop_token&) -> Utils::Worker::Finish {
 		optional<Image::Pixels> pixels{};
-		if(picture)
-			pixels = Image::shrink_square(
-				picture->data_, picture->width_, picture->height_, picture->stride_, picture->channels_, side);
+		if(sent)
+			pixels = Image::shrink_square(sent->data_, sent->width_, sent->height_, sent->stride_, sent->channels_, side);
 		for(const string& name : {image, icon, app_id, app})
 			if(!pixels && !name.empty())
 				if(const string path{AppInfo::find_icon(name)}; !path.empty())
 					pixels = Image::load_square(path.c_str(), side);
 		if(!pixels)
 			return {};
-		return [pixels = std::move(*pixels), shown] {
-			if(is_showing() && shown == version)
-				show_picture(pixels);
+		return [pixels = std::move(*pixels), shown]() mutable {
+			if(shown != version)
+				return;
+			picture = std::move(pixels);
+			if(is_showing())
+				show_picture(picture);
 		};
 	});
 }
 
-void build(Handle bg) {
-	const float height{NotificationView::get_height()};
-	content = context->create_group(bg, {.width_ = NotificationView::k_width, .height_ = height});
-	context->on(content, Object::EventType::Click | Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd,
-		on_content);
-
-	const float text_height{get_text_height()};
-	const float block{max(k_icon, text_height)};
+void build_icon(float x, float y) {
+	const float size{get_icon_size()};
 	icon_box = context->create_rect(content,
-		{.frame_  = {Panel::k_padding, Panel::k_padding + round((block - k_icon) / 2.f), k_icon, k_icon},
-		 .color_  = Panel::k_fill_hover,
-		 .radius_ = k_icon_radius});
+		{.frame_ = {x, y, size, size}, .color_ = Panel::k_fill_hover, .radius_ = size * k_icon_round});
 	context->set_layout(icon_box, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
-	Panel::make_icon(*context, icon_box, "bell_on", k_icon / 2.f, Panel::k_primary);
+	Panel::make_icon(*context, icon_box, "bell_on", size * .55f, Panel::k_primary);
 	context->set_scale(icon_box, k_icon_start);
 	context->animate(Object::SAnimDesc{
 		.h_ = icon_box, .to_ = 1.f, .s_ = Springs::k_expand, .delay_ = Timings::k_content_in_delay, .p_ = Prop::Scale});
+}
 
-	const Handle text{context->create_group(content,
-		{.x_ = k_text_x - k_text_drift, .y_ = Panel::k_padding + round((block - text_height) / 2.f), .width_ = k_text_width, .height_ = text_height})};
+Handle build_text(float x, float y, float width, float height) {
+	const Handle text{context->create_group(content, {.x_ = x - k_text_drift, .y_ = y, .width_ = width, .height_ = height})};
+	fade_in(text, k_text_delay);
+	context->animate(Object::SAnimDesc{.h_ = text, .to_ = x, .s_ = Springs::k_smooth, .delay_ = k_text_delay, .p_ = Prop::X});
+	return text;
+}
+
+void build_line() {
+	build_icon(k_line_left, (k_line_height - k_line_icon) / 2.f);
+	const float  left{k_line_left + k_line_icon + Panel::k_gap_small};
+	const Handle text{build_text(left, 0.f, line_width - left, k_line_height)};
+	float        x{};
+	if(!line_title.empty()) {
+		place_line(text, fonts.title_, Panel::k_primary, line_title, 0.f, k_line_height);
+		x = ceil(Text::draw(line_title, fonts.title_).advance_x_) + Panel::k_gap_small;
+	}
+	if(!line_body.empty())
+		context->set_prop(place_line(text, fonts.body_, Panel::k_secondary, line_body, 0.f, k_line_height), Prop::X, x);
+}
+
+void build(Handle bg) {
+	const float height{NotificationView::get_height()};
+	content = context->create_group(bg, {.width_ = NotificationView::get_width(), .height_ = height});
+	context->on(content,
+		Object::EventType::Click | Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd |
+			Object::EventType::HoverEnter,
+		on_content);
+	if(!is_open) {
+		build_line();
+		load_picture();
+		return;
+	}
+
+	const float text_height{get_text_height()};
+	const float block{max(k_icon, text_height)};
+	build_icon(k_padding, k_padding);
+	const Handle text{build_text(k_text_x, k_padding + round((block - text_height) / 2.f), k_text_width, text_height)};
 	float        y{};
 	if(!current->title_.empty()) {
 		place_line(text, fonts.title_, Panel::k_primary, Widgets::elide(current->title_, fonts.title_, k_text_width), y, k_title_line);
@@ -315,15 +385,12 @@ void build(Handle bg) {
 		place_line(text, fonts.body_, Panel::k_secondary, line, y, k_body_line);
 		y += k_body_line;
 	}
-	fade_in(text, k_text_delay);
-	context->animate(Object::SAnimDesc{
-		.h_ = text, .to_ = k_text_x, .s_ = Springs::k_smooth, .delay_ = k_text_delay, .p_ = Prop::X});
 
 	const auto count{static_cast<float>(current->actions_.size())};
-	const float width{(Panel::k_content - (count - 1.f) * Panel::k_gap_small) / max(count, 1.f)};
+	const float width{(NotificationView::k_width - 2.f * k_padding - (count - 1.f) * Panel::k_gap_small) / max(count, 1.f)};
 	for(size_t i{}; i < current->actions_.size(); ++i) {
 		const Handle button{Panel::make_button(*context, content,
-			{Panel::k_padding + static_cast<float>(i) * (width + Panel::k_gap_small), height - Panel::k_padding - k_button_height, width, k_button_height},
+			{k_padding + static_cast<float>(i) * (width + Panel::k_gap_small), height - k_padding - k_button_height, width, k_button_height},
 			k_button_height / 2.f, Panel::Style::Filled, on_action, static_cast<uint32_t>(i))};
 		context->text(Widgets::make_text(*context, button, fonts.body_, Panel::k_primary))
 			.set_text(Widgets::elide(current->actions_[i].label_, fonts.body_, width - Panel::k_padding));
@@ -394,11 +461,15 @@ void on_rest() {
 		plan_next(k_pause);
 }
 
+float get_width() {
+	return is_open || !current ? k_width : line_width;
+}
+
 float get_height() {
-	if(!current)
-		return 2.f * Panel::k_padding + k_icon;
+	if(!current || !is_open)
+		return k_line_height;
 	const float actions{current->actions_.empty() ? 0.f : Panel::k_gap + k_button_height};
-	return 2.f * Panel::k_padding + max(k_icon, get_text_height()) + actions;
+	return 2.f * k_padding + max(k_icon, get_text_height()) + actions;
 }
 
 float get_radius() {

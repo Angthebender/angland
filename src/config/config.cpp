@@ -113,7 +113,12 @@ void init() {
 		Entries file_entries{};
 		Entries own{};
 		string  json{};
-		if(!read(config) || glz::read_file_json<k_read_opts>(file_entries, get_path().string(), string{}) ||
+		// Read apart: a wrong value ends the reading, and what comes after it would be lost.
+		AnglandConfig next{};
+		if(!read(next))
+			return;
+		config = std::move(next);
+		if(glz::read_file_json<k_read_opts>(file_entries, get_path().string(), string{}) ||
 			glz::write_json(config, json) || glz::read_json(own, json))
 			return;
 
@@ -224,6 +229,9 @@ bool write(const T& t, source_location location) {
 			report("load", path_str, glz::format_error(error), location);
 			return false;
 		}
+		// What cannot be read was never taken over, so it must not be written over either.
+		if(AnglandConfig known{}; !read(known, location))
+			return false;
 	}
 
 	// A raw value keeps the whitespace around it, e.g. the newline before a closing brace.
@@ -265,6 +273,14 @@ bool write(const T& t, source_location location) {
 		return false;
 	}
 	return true;
+}
+
+bool change(void (*edit)(AnglandConfig&, string_view), string_view value) {
+	AnglandConfig next{};
+	if(has_config() && !read(next))
+		return false;
+	edit(next, value);
+	return write(next);
 }
 
 template bool read<AnglandConfig>(AnglandConfig&, source_location);

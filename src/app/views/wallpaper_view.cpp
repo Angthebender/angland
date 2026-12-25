@@ -163,7 +163,7 @@ void build_header() {
 void build_message() {
 	const Handle row{context->create_group(content,
 		{.x_ = Panel::k_padding, .y_ = k_top, .width_ = Panel::k_content, .height_ = k_message_height})};
-	context->set_layout(row, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
+	context->set_layout(row, {.align_ = Object::Alignment::Center});
 	string_view text{};
 	switch(Wallpapers::get_status()) {
 		case Wallpapers::Status::Loading: break; // over before one could read it
