@@ -79,6 +79,10 @@ Found: 2026-12-25, lead. niri and Sway report urgent windows too, through other 
 ### M-145 · P3 · gap · WebP, AVIF and JPEG XL wallpapers are not listed
 Found: 2026-12-25, lead. stb_image cannot read them, though `awww` can show some.
 
+### M-146 · P3 · perf · up to 9 MB more after opening the wallpaper page many times
+Found: 2026-12-25, lead. 40.5 MB fresh, 43.4 after one visit, 49.7 from the tenth on and no further. All of it is the NVIDIA driver's
+texture pool (`nvidiactl` in smaps); the island's own heap stays at 7.7 MB. Keeping the textures from visit to visit might avoid it.
+
 ### M-139 · P2 · bug · with a sign lit, the whole pill stood on half pixels
 Found: 2026-12-25, lead, zooming into the thin bars. A dot and its margin were 17 px, so outline, icons and cover were blurred by half a
 pixel. Fixed the same day: 18 px, and Glance's row starts on a whole pixel. Seen with one dot; waiting for the test-engineer.
