@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "app/API.hpp"
+#include "app/views/panel.hpp"
 #include "backend/calendar/accounts.hpp"
 #include "backend/calendar/feed.hpp"
 #include "backend/calendar/status.hpp"
@@ -58,6 +59,17 @@ map<year_month, Shown>                worked_out{}; // months
 uint64_t                              revision{1};  // of all events together
 uint64_t                              next_request{1};
 bool                                  is_hint_dismissed{};
+
+/// @brief What the user made. A file that cannot be read is left alone: it may hold more than we know.
+struct Mine {
+	vector<Own::Event>              events_{};
+	shared_ptr<const Ics::Calendar> calendar_{};
+	bool                            is_usable_{};
+	bool                            is_unsaved_{}; // the disk does not have it yet
+	bool                            has_failed_{};
+};
+
+Mine mine{};
 
 bool is_failure(Feed::Result result) {
 	return result != Feed::Result::Ok && result != Feed::Result::Unchanged;
@@ -197,6 +209,7 @@ void work_out(year_month month) {
 		shared_ptr<const Ics::Calendar> events_{};
 		Color                           color_{};
 		uint8_t                         calendar_{};
+		vector<uint64_t>                ids_{}; // of the events, if they are the user's own
 	};
 
 	vector<Part> parts{};
@@ -204,6 +217,11 @@ void work_out(year_month month) {
 		if(sources[i].events_)
 			parts.push_back(
 				{.events_ = sources[i].events_, .color_ = sources[i].color_, .calendar_ = static_cast<uint8_t>(i)});
+	if(mine.calendar_ && !mine.events_.empty()) {
+		Part& own{parts.emplace_back(Part{.events_ = mine.calendar_, .color_ = Panel::k_accent, .calendar_ = Calendars::k_own})};
+		for(const Own::Event& event : mine.events_)
+			own.ids_.push_back(event.id_);
+	}
 	worker.post([month, revision = revision, parts = std::move(parts), zone = current_zone()](
 					const stop_token& stop) mutable -> Utils::Worker::Finish {
 		auto result{make_shared<Calendars::Month>()};
@@ -217,6 +235,7 @@ void work_out(year_month month) {
 					.link_       = event.link_,
 					.color_      = part.color_,
 					.calendar_   = part.calendar_,
+					.own_id_     = part.ids_.empty() ? 0 : part.ids_[o.event_],
 					.is_all_day_ = event.is_all_day_,
 					.start_      = o.start_,
 					.end_        = o.end_,
@@ -251,11 +270,45 @@ string_view describe(Accounts::FileError error) {
 	}
 }
 
+void load_mine() {
+	auto events{Own::load()};
+	mine = {};
+	if(!events) {
+		mine.has_failed_ = true;
+		Log::logger(Log::LogLevel::Warning, "Calendars: events.json is not used: {}", describe(events.error()));
+		return;
+	}
+	mine.is_usable_ = true;
+	mine.events_    = std::move(*events);
+	mine.calendar_  = make_shared<const Ics::Calendar>(Own::to_calendar(mine.events_));
+}
+
+void change_mine() {
+	mine.calendar_   = make_shared<const Ics::Calendar>(Own::to_calendar(mine.events_));
+	mine.is_unsaved_ = true;
+	++revision;
+	worker.post([events = mine.events_, revision = revision](const stop_token&) -> Utils::Worker::Finish {
+		return [revision, is_saved = Own::save(events)] {
+			mine.has_failed_ = !is_saved;
+			// Something newer is on its way to the disk otherwise.
+			if(is_saved && revision == ::revision)
+				mine.is_unsaved_ = false;
+			if(!is_saved)
+				Log::logger(Log::LogLevel::Warning, "Calendars: events.json could not be written");
+			if(listener)
+				listener();
+		};
+	});
+	if(listener)
+		listener();
+}
+
 }
 
 namespace Calendars {
 
 void init(void (*arg_listener)()) {
+	load_mine();
 	reload();
 	plan(k_start_delay);
 	listener = arg_listener;
@@ -265,6 +318,9 @@ void shutdown() {
 	listener = nullptr;
 	http.reset();
 	worker.stop();
+	if(mine.is_unsaved_)
+		static_cast<void>(Own::save(mine.events_)); // the job for it may not have run
+	mine = {};
 	worked_out.clear();
 	sources.clear();
 	Status::remove();
@@ -325,13 +381,11 @@ bool has_calendars() {
 }
 
 bool is_waiting() {
-	return ranges::none_of(sources,
+	return has_calendars() && ranges::none_of(sources,
 		[](const Source& s) { return s.account_.is_enabled_ && (s.events_ || is_failure(s.result_)); });
 }
 
 shared_ptr<const Month> get_month(year_month month) {
-	if(!has_calendars())
-		return nullptr;
 	// The neighbors too, so that turning the page finds them ready.
 	for(const int by : {0, 1, -1})
 		work_out(month + chrono::months{by});
@@ -347,7 +401,35 @@ void release_months() {
 	worked_out.clear();
 }
 
+optional<Own::Event> get_own(uint64_t id) {
+	const auto it{ranges::find(mine.events_, id, &Own::Event::id_)};
+	return it == mine.events_.end() ? nullopt : optional{*it};
+}
+
+void save_own(Own::Event event) {
+	if(!mine.is_usable_)
+		return;
+	if(const auto it{ranges::find(mine.events_, event.id_, &Own::Event::id_)}; it != mine.events_.end()) {
+		*it = std::move(event);
+	} else {
+		if(mine.events_.size() >= Own::k_max_events)
+			return;
+		event.id_ = 1;
+		for(const Own::Event& e : mine.events_)
+			event.id_ = max(event.id_, e.id_ + 1);
+		mine.events_.push_back(std::move(event));
+	}
+	change_mine();
+}
+
+void remove_own(uint64_t id) {
+	if(mine.is_usable_ && erase_if(mine.events_, [&](const Own::Event& e) { return e.id_ == id; }) > 0)
+		change_mine();
+}
+
 Note get_note() {
+	if(mine.has_failed_)
+		return {.text_ = mine.is_usable_ ? "Your events could not be saved" : "Your events could not be read"};
 	const Source*                      broken{};
 	bool                               is_offline{};
 	bool                               is_never{};

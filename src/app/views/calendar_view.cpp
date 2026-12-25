@@ -24,6 +24,7 @@
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/day_list.hpp"
+#include "app/views/event_editor.hpp"
 #include "app/views/mask.hpp"
 #include "app/views/month.hpp"
 #include "app/views/widgets.hpp"
@@ -65,6 +66,7 @@ constexpr size_t k_max_pages{4};
 /// @brief Which calendars have something on each day of a month, k_no_dot where there is nothing more.
 using Dots = array<array<uint8_t, k_max_dots>, 31>;
 constexpr uint8_t k_no_dot{0xFF};
+constexpr size_t  k_calendars{Calendars::k_own + 1};
 
 struct Page {
 	year_month                         month_{};
@@ -98,7 +100,6 @@ steady_clock::time_point last_turn{};
 void (*on_back)(){};
 map<uintptr_t, Dots> dots{}; // of the months in `pages`, for drawing
 optional<local_days> selected{};
-bool                 is_connected{};
 bool            wants_today{}; // nobody has touched the page yet: today is selected once it is known to have events
 Calendars::Note note{};
 
@@ -164,8 +165,8 @@ Texture draw_month(float scale, float, float, uintptr_t argument) {
 
 // The dots of one calendar in one month: a texture for each color, whatever the number of days.
 Texture draw_dots(float scale, float, float, uintptr_t argument) {
-	const uintptr_t   index{argument / Calendars::k_max};
-	const auto        calendar{static_cast<uint8_t>(argument % Calendars::k_max)};
+	const uintptr_t   index{argument / k_calendars};
+	const auto        calendar{static_cast<uint8_t>(argument % k_calendars)};
 	const year_month  month{year_month{year{0} / January} + months{static_cast<int>(index)}};
 	const Month::Grid grid{Month::make_grid(month, first_day)};
 	Mask              mask{Panel::k_content, height_of(month), scale};
@@ -217,8 +218,6 @@ void on_day_click(const Object::Event& e) {
 
 // Between two circles the nearer day is meant.
 void on_month_click(const Object::Event& e) {
-	if(!is_connected)
-		return;
 	const Page& page{pages.back()};
 	const Frame area{context->get_absolute_frame(page.group_)};
 	const auto  column{static_cast<int>(floor((e.x_ - area.x_) / k_column))};
@@ -242,13 +241,11 @@ Frame circle_of(year_month month, unsigned day) {
 Page make_page(year_month month, float y) {
 	Page page{.month_ = month, .y_ = y, .height_ = height_of(month)};
 	page.group_ = context->create_group(n.strip_, {.y_ = y, .width_ = Panel::k_content, .height_ = page.height_});
-	if(is_connected) {
-		page.marker_ = context->create_rect(page.group_,
-			Object::RectDesc{.frame_ = {.width_ = k_today, .height_ = k_today},
-				.color_              = Panel::k_fill_hover,
-				.radius_             = k_today / 2.f});
-		context->set_opacity(page.marker_, 0.f);
-	}
+	page.marker_ = context->create_rect(page.group_,
+		Object::RectDesc{.frame_ = {.width_ = k_today, .height_ = k_today},
+			.color_              = Panel::k_fill_hover,
+			.radius_             = k_today / 2.f});
+	context->set_opacity(page.marker_, 0.f);
 	if(month == month_of(today))
 		context->create_rect(page.group_,
 			Object::RectDesc{
@@ -256,15 +253,14 @@ Page make_page(year_month month, float y) {
 				.color_  = Panel::k_red,
 				.radius_ = k_today / 2.f,
 			});
-	if(is_connected)
-		for(unsigned day{1}; day <= static_cast<unsigned>((month / last).day()); ++day)
-			Panel::make_button(*context,
-				page.group_,
-				circle_of(month, day),
-				k_today / 2.f,
-				Panel::Style::Plain,
-				on_day_click,
-				day);
+	for(unsigned day{1}; day <= static_cast<unsigned>((month / last).day()); ++day)
+		Panel::make_button(*context,
+			page.group_,
+			circle_of(month, day),
+			k_today / 2.f,
+			Panel::Style::Plain,
+			on_day_click,
+			day);
 	context->text(context->create_text(page.group_, {.color_ = Panel::k_primary}))
 		.set_raster(draw_month, to_index(month));
 	return page;
@@ -288,7 +284,7 @@ void show_dots(Page& page, bool should_animate) {
 	for(const auto& [calendar, color] : colors)
 		if(ranges::any_of(found, [&](const auto& row) { return ranges::contains(row, calendar); }))
 			context->text(context->create_text(page.dots_, {.color_ = color}))
-				.set_raster(draw_dots, index * Calendars::k_max + calendar);
+				.set_raster(draw_dots, index * k_calendars + calendar);
 
 	if(page.month_ == month_of(today)) {
 		const auto& row{found[static_cast<unsigned>(today.day()) - 1]};
@@ -346,14 +342,21 @@ float get_footer_height() {
 }
 
 float get_list_height() {
+	if(EventEditor::is_open())
+		return k_list_gap + EventEditor::get_height();
 	return DayList::is_shown() ? k_list_gap + DayList::get_height() : 0.f;
+}
+
+/// @brief Returns true if there is something between the month and the footer.
+bool has_list() {
+	return EventEditor::is_open() || DayList::is_shown();
 }
 
 /// @brief Moves what depends on the month's and the day's height, with the spring that moves the panel.
 void place_below(bool should_animate) {
 	const float month{pages.back().height_};
 	// Without anything below, a month on its way slides out at the edge of the panel.
-	const float view{month + (n.footer_ || DayList::is_shown() ? 0.f : Panel::k_padding)};
+	const float view{month + (n.footer_ || has_list() ? 0.f : Panel::k_padding)};
 	const bool  is_growing{CalendarView::get_height() > context->get_frame(root).height_};
 	const auto  move{[&](Handle h, Prop p, float to) {
 		if(!h || context->get_anim_target(h, p).value_or(context->get_prop(h, p).value_or(0.f)) == to)
@@ -371,7 +374,7 @@ void place_below(bool should_animate) {
 	}};
 	move(n.viewport_, Prop::H, view);
 	move(n.below_, Prop::Y, k_top + month);
-	move(n.footer_, Prop::Y, get_list_height() + (DayList::is_shown() ? 0.f : k_list_gap / 2.f));
+	move(n.footer_, Prop::Y, get_list_height() + (has_list() ? 0.f : k_list_gap / 2.f));
 }
 
 void open_link(string_view link) {
@@ -379,7 +382,11 @@ void open_link(string_view link) {
 	StateManager::switch_state(StateManager::get_resting_state()); // the browser is what the user looks at now
 }
 
+void edit(uint64_t id);
+
 void show_day(bool should_animate) {
+	if(EventEditor::is_open())
+		return;
 	const Page& page{pages.back()};
 	if(!selected) {
 		DayList::hide(should_animate);
@@ -395,7 +402,8 @@ void show_day(bool should_animate) {
 			.y_          = k_list_gap,
 			.max_height_ = min(room, k_max_list),
 			.end_        = n.footer_ ? 0.f : Panel::k_padding,
-			.on_link_    = open_link},
+			.on_link_    = open_link,
+			.on_own_     = edit},
 		should_animate);
 }
 
@@ -432,7 +440,13 @@ void show_month(year_month month);
 
 void select_day(optional<local_days> day) {
 	wants_today = false;
-	if(!is_connected || day == selected)
+	if(EventEditor::is_open()) {
+		// The day of the event is chosen in the month, and it has one.
+		if(!day)
+			return;
+		EventEditor::set_day(*day);
+	}
+	if(day == selected)
 		return;
 	selected = day;
 	if(day && month_of(year_month_day{*day}) != pages.back().month_) {
@@ -462,8 +476,8 @@ void show_month(year_month month) {
 	if(month == from.month_)
 		return;
 	wants_today = false;
-	// A day of another month cannot stay below this one.
-	if(selected && month_of(year_month_day{*selected}) != month) {
+	// A day of another month cannot stay below this one, but an event being written keeps its day.
+	if(selected && !EventEditor::is_open() && month_of(year_month_day{*selected}) != month) {
 		selected.reset();
 		place_marker(true);
 	}
@@ -499,6 +513,49 @@ void show_month(year_month month) {
 	show_day(true);
 	place_below(true);
 	StateManager::refresh_size();
+}
+
+void show_footer();
+
+void on_edited(local_days day) {
+	EventEditor::stop();
+	context->set_focus(n.content_);
+	show_footer();
+	selected = nullopt;
+	select_day(day);
+	show_day(true);
+	place_below(true);
+	StateManager::refresh_size();
+}
+
+/// @brief Opens the editor in place of the list; 0 makes a new event on the selected day.
+void edit(uint64_t id) {
+	if(EventEditor::is_open())
+		return;
+	Own::Event event{.start_ = selected.value_or(local_days{month_of(today) == pages.back().month_ ? today : pages.back().month_ / 1})};
+	if(id != 0) {
+		const auto known{Calendars::get_own(id)};
+		if(!known)
+			return;
+		event = *known;
+	}
+	const local_days day{floor<days>(event.start_)};
+	DayList::hide(true);
+	EventEditor::start(*context,
+		n.below_,
+		{.body_    = fonts.body_,
+			.caption_ = fonts.caption_,
+			.event_   = std::move(event),
+			.x_       = Panel::k_padding,
+			.y_       = k_list_gap,
+			.width_   = Panel::k_content,
+			.on_done_ = on_edited});
+	show_footer();
+	select_day(day);
+	place_marker(true);
+	place_below(true);
+	StateManager::refresh_size();
+	Island::request_redraw(true);
 }
 
 void go_to_today() {
@@ -545,16 +602,16 @@ void on_scroll(const Object::Event& e) {
 bool on_key(const Object::KeyEvent& e) {
 	switch(e.keysym_) {
 		case XKB_KEY_Left:
-			is_connected ? step(-1) : turn(-1);
+			step(-1);
 			return true;
 		case XKB_KEY_Right:
-			is_connected ? step(1) : turn(1);
+			step(1);
 			return true;
 		case XKB_KEY_Up:
-			is_connected ? step(-7) : turn(-1);
+			step(-7);
 			return true;
 		case XKB_KEY_Down:
-			is_connected ? step(7) : turn(1);
+			step(7);
 			return true;
 		case XKB_KEY_Page_Up:
 			turn_with_day(-1);
@@ -569,6 +626,9 @@ bool on_key(const Object::KeyEvent& e) {
 		case XKB_KEY_KP_Enter:
 			if(const string link{DayList::get_link()}; !link.empty() && !e.is_repeat_)
 				open_link(link);
+			return true;
+		case XKB_KEY_n:
+			edit(0);
 			return true;
 		default:
 			return false;
@@ -629,6 +689,7 @@ void build_header() {
 
 	// Up and down, the way the months move; left and right would look like a second back button.
 	const Handle steps{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap_small})};
+	Panel::make_round_button(*context, steps, "plus", k_chevron, [](const Object::Event&) { edit(0); });
 	const Handle earlier{Panel::make_round_button(*context, steps, "chevron_down", k_chevron, [](const Object::Event&) { turn(-1); })};
 	for(const Handle icon : context->children(earlier))
 		context->image(icon).set_uv({.u0_ = 0.f, .v0_ = 1.f, .u1_ = 1.f, .v1_ = 0.f});
@@ -648,8 +709,8 @@ void build_weekdays() {
 
 /// @brief Shows or removes the line at the bottom: the offer to connect a calendar, or that one did not load.
 void show_footer() {
-	const auto next{Calendars::get_note()};
-	const bool is_hint{Calendars::is_hint_wanted()};
+	const auto next{EventEditor::is_open() ? Calendars::Note{} : Calendars::get_note()}; // no room for both
+	const bool is_hint{Calendars::is_hint_wanted() && !EventEditor::is_open()};
 	if(next.text_ == note.text_ && static_cast<bool>(n.footer_) == (is_hint || !next.text_.empty()))
 		return;
 	note = next;
@@ -700,27 +761,13 @@ float get_height() {
 	const float month{pages.empty() ? 0.f : pages.back().height_};
 	const float footer{!n.footer_
 			? Panel::k_padding
-			: get_footer_height() + k_footer_end + (DayList::is_shown() ? 0.f : k_list_gap / 2.f)};
+			: get_footer_height() + k_footer_end + (has_list() ? 0.f : k_list_gap / 2.f)};
 	return k_top + month + get_list_height() + footer;
 }
 
 void refresh() {
 	if(!n.content_)
 		return;
-	if(is_connected != Calendars::has_calendars()) {
-		// The first calendar was added, or the last one removed, while the page is open: days become buttons, or not.
-		is_connected = !is_connected;
-		selected.reset();
-		DayList::hide(false);
-		while(pages.size() > 1)
-			drop_page(0);
-		const year_month month{pages.back().month_};
-		drop_page(0);
-		pages.push_back(make_page(month, 0.f));
-		context->cancel_animation(n.strip_, Prop::Y);
-		context->set_pos(n.strip_, 0.f, 0.f);
-		wants_today = is_connected;
-	}
 	const auto before{pages.back().events_};
 	show_dots(pages.back(), true);
 	const bool has_footer{static_cast<bool>(n.footer_)};
@@ -741,8 +788,7 @@ void start(Object::Context& ctx, Handle page, const Fonts& arg_fonts, void (*arg
 	on_back   = arg_on_back;
 	first_day = find_first_day();
 	today     = find_today();
-	is_connected = Calendars::has_calendars();
-	wants_today  = is_connected;
+	wants_today = true;
 
 	n.content_ = ctx.create_group(page);
 	ctx.set_layout(page, {});
@@ -786,6 +832,7 @@ void stop() {
 	Api::cancel_event(midnight);
 	midnight = {};
 	scrolled = 0.f;
+	EventEditor::stop();
 	context->destroy(n.content_);
 	context->clear_layout(root);
 	DayList::stop();

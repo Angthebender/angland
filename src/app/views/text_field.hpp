@@ -14,10 +14,12 @@ public:
 	struct Desc {
 		FontHandle       font_{};
 		std::string_view placeholder_; // shown while the field is empty
+		std::string_view text_{};      // what it starts with
 		float            width_{};
 		bool             is_password_{};                       // shows dots, and never hands the text to the renderer
 		size_t           max_length_{128};                     // bytes
 		void (*          on_submit_)(std::string_view text){}; // Enter; may stop the field
+		void (*          on_change_)(){};                      // the text is another one
 		void (*          on_cancel_)(){};                      // Escape; may stop the field
 		void (*          on_tab_)(){};                         // Tab, in either direction
 	};

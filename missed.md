@@ -266,6 +266,15 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-164 · P2 · gap · own events: what they cannot do yet
+One time of a repeating event cannot be taken out, they have no place and no reminder, and an event of several days needs a repeat. Days such as
+"Mon and Wed" are two events. Their blue is fixed.
+
+### M-163 · P1 · lesson · a test wrote into the real config folder
+`own_events_test` set `XDG_CONFIG_HOME`, but `Config::get_path()` follows `HOME`, so it left an `events.json` in `~/.config/angland` (2026-12-25). It was new
+and held only the test's own line; removed. The test now sets `HOME` and stops if the path is not in its own folder. That the config ignores
+`XDG_CONFIG_HOME` is a gap of its own: open.
+
 ### M-162 · P1 · UNVERIFIED · login networks were only tried on a stand-in for NetworkManager
 `tools/mock_network_manager.py` takes the same calls, but it is no radio and no login server. Not tried: a real CUNY or eduroam network, which reason
 the real daemon gives for a refused login, and whether their certificate passes "Check that the network is genuine". Try it on campus.

@@ -12,6 +12,7 @@
 #include <poll.h>
 
 #include "backend/calendar/ics.hpp"
+#include "backend/calendar/own.hpp"
 #include "utils/color.hpp"
 
 // The events of the connected calendars, in memory only. Loads them when they are needed and otherwise sleeps:
@@ -21,6 +22,9 @@ namespace Calendars {
 /// @brief Most calendars at a time; `Entry::calendar_` is smaller.
 inline constexpr size_t k_max{10};
 
+/// @brief `Entry::calendar_` of the events that the user made in the island.
+inline constexpr uint8_t k_own{k_max};
+
 /// @brief One event as a month shows it. The texts belong to the Month.
 struct Entry {
 	std::string_view           title_{};
@@ -28,6 +32,7 @@ struct Entry {
 	std::string_view           link_{};
 	Color                      color_{};
 	uint8_t                    calendar_{};
+	uint64_t                   own_id_{}; // of an event that can be changed here; else 0
 	bool                       is_all_day_{};
 	std::chrono::local_seconds start_{};
 	std::chrono::local_seconds end_{};
@@ -64,6 +69,14 @@ void refresh();
 
 /// @brief Forgets the worked out months, not the events; call it when the calendar closes.
 void release_months();
+
+/// @brief Returns an event the user made, as it was entered; nullopt if there is none with this number.
+[[nodiscard]] std::optional<Own::Event> get_own(uint64_t id);
+
+/// @brief Adds an event, or replaces the one with its number. It is on the disk a moment later.
+void save_own(Own::Event event);
+
+void remove_own(uint64_t id);
 
 /// @brief A quiet line about calendars that did not load; empty if all is well.
 struct Note {

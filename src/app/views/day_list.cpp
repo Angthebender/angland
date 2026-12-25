@@ -110,8 +110,13 @@ void write(const Calendars::Entry& entry, Row& row) {
 }
 
 void on_row_click(const Object::Event& e) {
-	if(e.tag_ < entries.size() && desc.on_link_)
-		desc.on_link_(entries[e.tag_]->link_);
+	if(e.tag_ >= entries.size())
+		return;
+	const Calendars::Entry& entry{*entries[e.tag_]};
+	if(entry.own_id_ != 0)
+		desc.on_own_(entry.own_id_);
+	else
+		desc.on_link_(entry.link_);
 }
 
 void make_row(size_t index) {
@@ -120,7 +125,7 @@ void make_row(size_t index) {
 	const Frame             frame{.y_ = static_cast<float>(index) * k_row, .width_ = k_row_width, .height_ = k_row};
 	write(entry, row);
 	// Only what leads somewhere lights up under the pointer.
-	row.box_ = entry.link_.empty() ? context->create_group(strip, frame)
+	row.box_ = entry.link_.empty() && entry.own_id_ == 0 ? context->create_group(strip, frame)
 								   : Panel::make_button(*context,
 										 strip,
 										 frame,

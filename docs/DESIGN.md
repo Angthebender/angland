@@ -79,7 +79,8 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Events:** up to three 4 px dots under a day, one per calendar in its color, white on today's circle. The chosen day has a
   `fill_hover` circle that springs from day to day; its events are listed below the month in rows of 40 px: a 4 px bar in the
   calendar's color, title and start, then place and end in secondary. A list that scrolls ends between the two lines of a row.
-  Today is chosen on opening if it has events. Only rows with a link light up under the pointer.
+  Today is chosen on opening if it has events. Only rows that lead somewhere light up under the pointer: a link, or an event of one's own.
+  The plus writes a new event in one line, with what was understood below it; the month chooses its day.
 - **Calendar colors:** `#0A84FF` `#30D158` `#FF9F0A` `#BF5AF2` `#FF453A` `#64D2FF` `#FFD60A` `#AC8E68`.
 - One quiet 11 px line at the bottom offers to connect a calendar, or says that one is offline or does not load. Never two.
 

@@ -9,11 +9,9 @@
 #include <ranges>
 #include <system_error>
 
-#include <fcntl.h>
 #include <glaze/json/read.hpp>
 #include <glaze/json/write.hpp>
 #include <sys/random.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include "backend/calendar/ics.hpp"
@@ -30,70 +28,10 @@ using Accounts::LinkError;
 
 using Entries = vector<pair<string, glz::raw_json>>;
 
-constexpr size_t                k_max_file{size_t{1} << 20};
 constexpr size_t                k_max_link{2048};
 constexpr string_view           k_list_key{"calendars"};
 constexpr string_view           k_default_color{"#0A84FF"};
 constexpr array<string_view, 5> k_keys{"id", "name", "link", "color", "enabled"};
-
-struct Descriptor {
-	int fd_{-1};
-
-	explicit Descriptor(int fd) :
-		fd_{fd} {}
-
-	Descriptor(const Descriptor&)            = delete;
-	Descriptor& operator=(const Descriptor&) = delete;
-
-	~Descriptor() {
-		if(fd_ != -1)
-			close(fd_);
-	}
-};
-
-/// @brief Reads the whole file; nullopt if there is none.
-expected<optional<string>, FileError> read_file(const filesystem::path& path) {
-	const Descriptor file{open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)};
-	if(file.fd_ == -1) {
-		if(errno == ENOENT)
-			return nullopt;
-		return unexpected(errno == ELOOP ? FileError::Link : FileError::Unreadable);
-	}
-	struct stat info{};
-	if(fstat(file.fd_, &info) == -1 || !S_ISREG(info.st_mode) || info.st_size > static_cast<off_t>(k_max_file))
-		return unexpected(FileError::Unreadable);
-	// Copied or made by hand: nobody else has any business with it.
-	if((info.st_mode & 077) != 0)
-		static_cast<void>(fchmod(file.fd_, 0600));
-	string            text{};
-	array<char, 4096> buffer{};
-	for(ssize_t n; (n = read(file.fd_, buffer.data(), buffer.size())) != 0;) {
-		if(n == -1 && errno == EINTR)
-			continue;
-		if(n == -1 || text.size() > k_max_file)
-			return unexpected(FileError::Unreadable);
-		text.append(buffer.data(), static_cast<size_t>(n));
-	}
-	return text;
-}
-
-bool replace_file(const filesystem::path& path, string_view text) {
-	string           temp{path.string() + ".XXXXXX"};
-	const Descriptor file{mkostemp(temp.data(), O_CLOEXEC)}; // 0600 from the start
-	if(file.fd_ == -1)
-		return false;
-	bool is_good{true};
-	while(is_good && !text.empty()) {
-		if(const ssize_t n{write(file.fd_, text.data(), text.size())}; n >= 0)
-			text.remove_prefix(static_cast<size_t>(n));
-		else
-			is_good = errno == EINTR;
-	}
-	is_good = is_good && fsync(file.fd_) == 0 && rename(temp.c_str(), path.c_str()) == 0;
-	if(!is_good)
-		unlink(temp.c_str());
-	return is_good;
-}
 
 /// @brief Reads the entries of an object; an unreadable error message could quote the link, so none is passed on.
 template<typename T>
@@ -182,7 +120,7 @@ filesystem::path get_path() {
 }
 
 expected<vector<Account>, FileError> load() {
-	const auto text{read_file(get_path())};
+	const auto text{PrivateFile::read(get_path())};
 	if(!text)
 		return unexpected(text.error());
 	if(!*text || trim(**text).empty())
@@ -210,7 +148,7 @@ expected<vector<Account>, FileError> load() {
 
 expected<void, FileError> save(span<const Account> accounts) {
 	const auto path{get_path()};
-	const auto text{read_file(path)};
+	const auto text{PrivateFile::read(path)};
 	if(!text)
 		return unexpected(text.error());
 	Entries file{};
@@ -230,10 +168,8 @@ expected<void, FileError> save(span<const Account> accounts) {
 	else
 		file.emplace_back(k_list_key, std::move(json));
 
-	string     out{};
-	error_code error{};
-	filesystem::create_directories(path.parent_path(), error);
-	if(error || glz::write<glz::opts{.prettify = true}>(file, out) || !replace_file(path, out))
+	string out{};
+	if(glz::write<glz::opts{.prettify = true}>(file, out) || !PrivateFile::replace(path, out))
 		return unexpected(FileError::Unwritable);
 	return {};
 }

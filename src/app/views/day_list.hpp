@@ -25,6 +25,7 @@ struct Desc {
 	float                                   max_height_{}; // it scrolls beyond that
 	float                                   end_{};        // room below the last row that belongs to the page's edge
 	void (*on_link_)(std::string_view link){};
+	void (*on_own_)(uint64_t id){}; // an event that can be changed was chosen
 };
 
 /// @brief Shows a day in place of the last one, which fades out. `parent` is as wide as the panel.
