@@ -259,6 +259,10 @@ void ConfigStore::set_twenty_four_h(bool value) {
 	update(config_.twenty_four_h, value);
 }
 
+void ConfigStore::set_memory_in_bytes(bool value) {
+	update(config_.memory_in_bytes, value);
+}
+
 QList<int> ConfigStore::get_custom_items() const {
 	QList<int> out{};
 	for(const auto item : config_.custom_items)

@@ -102,9 +102,11 @@ set(SRC
         src/app/fullscreen.cpp
         src/app/modes.cpp
         src/app/island.cpp
+        src/app/activity.cpp
         src/app/card.cpp
         src/app/idle_pills.cpp
         src/app/inbox.cpp
+        src/app/views/activity_view.cpp
         src/app/views/inbox_view.cpp
         src/app/drop.cpp
         src/app/drop_motion.cpp
@@ -252,6 +254,10 @@ add_executable(audio_test tests/audio_test.cpp)
 target_link_libraries(audio_test PRIVATE angland_sysinfo)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME audio COMMAND audio_test)
+add_executable(processes_test tests/processes_test.cpp)
+target_link_libraries(processes_test PRIVATE angland_sysinfo)
+target_compile_options(processes_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME processes COMMAND processes_test)
 add_executable(glass_test tests/glass_test.cpp)
 target_link_libraries(glass_test PRIVATE angland_platform)
 target_compile_options(glass_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

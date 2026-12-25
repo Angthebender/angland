@@ -59,6 +59,10 @@ Evidence:
 
 ## Open
 
+### M-160 · P2 · untested · the Quit button of the Activity page
+`tests/processes_test.cpp` ends its own child, refuses essential programs and a number that now belongs to another process.
+UNVERIFIED: the click itself. The rig shows the director's real programs, so nothing presses Quit there. Try it on a spare window.
+
 ### M-158 · P2 · untested · notification card, list and cameras on the real desktop
 Checked in the rig 2026-12-25: one line, open, actions, push away, cross, Clear, a film on one of two monitors, 45 s of ASan stress.
 Cameras: two fake PipeWire nodes, the choice is written as `default.configured.video.source`.

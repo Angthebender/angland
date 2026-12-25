@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <cstdint>
 
 #include "app/views/tools_view.hpp"
@@ -29,8 +31,8 @@ void start(Object::Handle bg, StateType page);
 /// @brief Destroys the pages and unbinds the drag handlers.
 void stop();
 
-/// @brief Returns true if Glance is there and shows the weather at this x of the surface.
-[[nodiscard]] bool is_weather_at(float x);
+/// @brief Returns the page that belongs to what Glance shows at `x`, or nullopt.
+[[nodiscard]] std::optional<StateType> get_page_at(float x);
 
 /// @brief Returns true if the page would take the cover over from the player.
 [[nodiscard]] bool takes_parts(StateType page);

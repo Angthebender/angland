@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
@@ -33,8 +35,8 @@ bool update_bars(bool is_active);
 /// @brief Returns true while the page shows the weather.
 [[nodiscard]] bool has_weather();
 
-/// @brief Returns true if the weather is at this x of the surface.
-[[nodiscard]] bool is_weather_at(float x);
+/// @brief Returns the page that belongs to what is shown at `x`: the weather, the activity, the sound.
+[[nodiscard]] std::optional<StateType> get_page_at(float x);
 
 /// @brief Returns true between start and stop.
 [[nodiscard]] bool is_alive();

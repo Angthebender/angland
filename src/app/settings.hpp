@@ -19,6 +19,7 @@ struct AppSettings {
 	float                   anchor_top_{}; // gap above the pill, logical pixels
 	bool                    is_blur_{false};
 	bool                    is_24h_{true};
+	bool                    is_memory_in_bytes_{false};
 	StateType               resting_page_{StateType::Clock}; // Clock or Custom
 	std::vector<CustomItem> custom_items_{};    // left to right, no duplicates
 	uint16_t                custom_interval_{1}; // seconds between custom page refreshes
@@ -34,6 +35,9 @@ struct AppSettings {
 
 /// @brief Returns the look of the glass behind the island.
 [[nodiscard]] Glass::Look get_glass();
+
+/// @brief Changes the unit of memory at once; saving it is up to the caller.
+void set_memory_in_bytes(bool is_in_bytes);
 
 /// @brief Applies the loaded config to the settings.
 void init();

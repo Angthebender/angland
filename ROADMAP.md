@@ -17,7 +17,7 @@ The pill is a tool as much as a sign: whatever it shows, you should be able to c
 | [x] 5 | **Missed notifications** list, in memory only, with clear all | `inbox` | M | Three missed ones are listed by app, one click opens the app, and a restart leaves nothing on disk |
 | [x] 5a | **Cameras** beside outputs and microphones | `camera` | M | With two cameras one click picks the default, and the page says which apps follow it |
 | [ ] 5b | **Your own events** in the calendar: add, change, delete | `events` | M | An event made in the pill is there after a restart and in the file, and calendars from the web stay read-only |
-| [ ] 5c | **System monitor**: CPU and memory, in percent or in MB and GB, with the processes that use them | `monitor` | M | The numbers match `ps` and `free` in the same second, and nothing is read while no one looks |
+| [x] 5c | **System monitor**: CPU and memory, in percent or in MB and GB, with the processes that use them | `monitor` | M | The numbers match `ps` and `free` in the same second, and nothing is read while no one looks |
 | [ ] 5d | **Plugins**: anyone can add an item to Glance, the resting pill and the tools | `plugins` | L | Two sample plugins show in all three places, and one that hangs, crashes or floods never disturbs the island |
 | [ ] 5e | **Every button again**: what is missing, what cannot be changed from here, what looks off | `polish` | M | Every page is opened, every button pressed, and each finding is fixed or in `missed.md` |
 | [ ] 5f | **README** with every feature, screenshots, installing, and what inspired it | `readme` | S | The steps are run from a clean checkout |

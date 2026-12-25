@@ -37,6 +37,18 @@ SettingsPage {
         }
 
         SettingRow {
+            title: "Memory in"
+            description: "A share of all there is, or how much is used"
+
+            Segmented {
+                name: "Memory in"
+                options: [{label: "%", value: false}, {label: "GB", value: true}]
+                current: ConfigStore.memory_in_bytes
+                onPicked: value => ConfigStore.memory_in_bytes = value
+            }
+        }
+
+        SettingRow {
             title: "Space between items"
 
             NumberField {

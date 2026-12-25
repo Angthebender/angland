@@ -5,7 +5,9 @@
 #include <charconv>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,6 +16,7 @@
 #include "utils/log.hpp"
 
 using namespace std;
+namespace Usage = SysInfo::Usage;
 
 namespace {
 
@@ -41,8 +44,8 @@ struct Percent {
 int stat_fd{-1};
 int meminfo_fd{-1};
 
-uint64_t last_total{}, last_idle{};
-bool     has_cpu_base{};
+Usage::Times last{};
+uint64_t     used{};
 
 Percent cpu{};
 Percent memory{};
@@ -65,10 +68,10 @@ optional<uint64_t> find_kib(string_view text, string_view key) {
 	return v;
 }
 
-optional<uint8_t> read_memory() {
+optional<Usage::Memory> read_memory(int fd) {
 	// MemTotal and MemAvailable are the first and third lines, well within 256 bytes.
 	array<char, 256> buf{};
-	const ssize_t    n{pread(meminfo_fd, buf.data(), buf.size(), 0)};
+	const ssize_t    n{pread(fd, buf.data(), buf.size(), 0)};
 	if(n <= 0)
 		return nullopt;
 	const string_view text{buf.data(), static_cast<size_t>(n)};
@@ -76,18 +79,18 @@ optional<uint8_t> read_memory() {
 	const auto        available{find_kib(text, "MemAvailable:")};
 	if(!total || !available || *available > *total || *total == 0)
 		return nullopt;
-	return to_percent(*total - *available, *total);
+	return Usage::Memory{.used_ = (*total - *available) * 1024, .total_ = *total * 1024};
 }
 
-optional<uint8_t> read_cpu() {
+optional<Usage::Times> read_times(int fd) {
 	// First line: "cpu  user nice system idle iowait irq softirq steal guest guest_nice".
 	array<char, 256> buf{};
-	const ssize_t    n{pread(stat_fd, buf.data(), buf.size(), 0)};
+	const ssize_t    n{pread(fd, buf.data(), buf.size(), 0)};
 	if(n <= 3)
-		return cpu.value_;
-	const char* p{buf.data() + 3};
-	const char* end{buf.data() + n};
-	uint64_t    total{}, idle{};
+		return nullopt;
+	const char*  p{buf.data() + 3};
+	const char*  end{buf.data() + n};
+	Usage::Times out{};
 	// guest and guest_nice are already counted in user and nice.
 	for(int i{}; i < 8; ++i) {
 		while(p < end && *p == ' ')
@@ -95,31 +98,62 @@ optional<uint8_t> read_cpu() {
 		uint64_t v{};
 		const auto [next, ec]{from_chars(p, end, v)};
 		if(ec != errc{})
-			return cpu.value_;
+			return nullopt;
 		p = next;
-		total += v;
+		out.total_ += v;
 		if(i == 3 || i == 4)
-			idle += v;
+			out.idle_ += v;
 	}
+	return out;
+}
 
-	const bool     had_base{exchange(has_cpu_base, true)};
-	const uint64_t prev_total{exchange(last_total, total)};
-	const uint64_t prev_idle{exchange(last_idle, idle)};
-	if(!had_base)
+optional<uint8_t> read_cpu() {
+	const auto now{read_times(stat_fd)};
+	if(!now)
 		return cpu.value_;
-	if(total < prev_total || idle < prev_idle)
+	const auto prev{exchange(last, *now)};
+	if(prev.total_ == 0)
+		return cpu.value_;
+	if(now->total_ < prev.total_ || now->idle_ < prev.idle_)
 		return nullopt;
-	const uint64_t d_total{total - prev_total};
-	const uint64_t d_idle{idle - prev_idle};
+	const uint64_t d_total{now->total_ - prev.total_};
+	const uint64_t d_idle{now->idle_ - prev.idle_};
 	// No ticks elapsed: keep the last value instead of reading 0%.
 	if(d_total == 0 || d_idle > d_total)
 		return cpu.value_;
 	return to_percent(d_total - d_idle, d_total);
 }
 
+/// @brief Opens a file for one read.
+template<typename Read>
+auto read_once(const char* path, Read read) {
+	const int  fd{open(path, O_RDONLY | O_CLOEXEC)};
+	const auto out{fd == -1 ? nullopt : read(fd)};
+	if(fd != -1)
+		close(fd);
+	return out;
+}
+
 }
 
 namespace SysInfo::Usage {
+
+Times read_times() {
+	return read_once("/proc/stat", [](int fd) { return ::read_times(fd); }).value_or(Times{});
+}
+
+Memory read_memory() {
+	return read_once("/proc/meminfo", [](int fd) { return ::read_memory(fd); }).value_or(Memory{});
+}
+
+string format_bytes(uint64_t bytes) {
+	const double mb{static_cast<double>(bytes) / 1048576.};
+	return mb < 999.5 ? format("{:.0f} MB", mb) : format("{:.1f} GB", mb / 1024.);
+}
+
+uint64_t get_used_memory() {
+	return used;
+}
 
 void start() {
 	if(stat_fd != -1)
@@ -141,7 +175,8 @@ void stop() {
 		close(meminfo_fd);
 	stat_fd      = -1;
 	meminfo_fd   = -1;
-	has_cpu_base = false;
+	last         = {};
+	used         = 0;
 	cpu.set(nullopt);
 	memory.set(nullopt);
 }
@@ -153,7 +188,10 @@ bool is_active() {
 bool sample() {
 	if(stat_fd == -1)
 		return false;
-	const bool is_memory_changed{memory.set(read_memory())};
+	const auto now{::read_memory(meminfo_fd)};
+	const uint64_t used_now{now ? now->used_ : 0};
+	const bool     is_share_changed{memory.set(now ? optional{to_percent(now->used_, now->total_)} : nullopt)};
+	const bool     is_memory_changed{exchange(used, used_now) != used_now || is_share_changed};
 	const bool is_cpu_changed{cpu.set(read_cpu())};
 	return is_memory_changed || is_cpu_changed;
 }

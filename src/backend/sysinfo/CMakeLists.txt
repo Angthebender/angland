@@ -4,6 +4,7 @@ add_library(angland_sysinfo STATIC
         chime.cpp
         pipewire.cpp
         power.cpp
+        processes.cpp
         spectrum.cpp
         sysinfo.cpp
         usage.cpp
