@@ -6,6 +6,7 @@
 #include "backend/wayland.hpp"
 #include "backend/wminfo/detect.hpp"
 #include "utils/log.hpp"
+#include <vector>
 
 using namespace std;
 using CompositorEffects::Detail::Backend;
@@ -15,7 +16,7 @@ namespace {
 
 const Backend* backend{};
 float          threshold{};
-void (*event_listener)(string_view, string_view){};
+vector<void (*)(string_view, string_view)> event_listeners{};
 
 const Backend* find_backend() {
 	switch(WmInfo::detect_compositor().compositor) {
@@ -37,16 +38,20 @@ bool apply() {
 namespace CompositorEffects::Detail {
 
 void tell(string_view name, string_view data) {
-	if(event_listener)
-		event_listener(name, data);
+	for(auto* const listener : event_listeners)
+		listener(name, data);
 }
 
 }
 
 namespace CompositorEffects {
 
-void set_event_listener(void (*listener)(string_view, string_view)) {
-	event_listener = listener;
+void add_event_listener(void (*listener)(string_view, string_view)) {
+	event_listeners.push_back(listener);
+}
+
+void remove_event_listener(void (*listener)(string_view, string_view)) {
+	erase(event_listeners, listener);
 }
 
 void start(float tint_alpha) {

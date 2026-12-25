@@ -170,12 +170,13 @@ void show_next() {
 	}
 	if(!current) // else a HUD took the pill away from it
 		prepare(*waiting.pop());
-	StateManager::show_notice();
+	StateManager::show_notice(current->urgency_ == Urgency::Critical);
 }
 
 void on_message(Message message) {
 	Attention::add_app(message.app_id_, message.app_);
-	if(Modes::is_silent() && message.urgency_ != Urgency::Critical) {
+	// A film or a game on the only monitor is as good as Silent; the workspace is marked either way.
+	if((Modes::is_silent() || StateManager::is_put_away()) && message.urgency_ != Urgency::Critical) {
 		Notifications::close(message.id_, Reason::Expired);
 		return;
 	}

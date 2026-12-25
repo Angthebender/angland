@@ -48,6 +48,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
   plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
+- **Fullscreen.** Films and games get the screen to themselves; a ringing timer still comes through.
 - **Every monitor.** The island is where you work; the others show the time. Settings > Position can make them all the same.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 

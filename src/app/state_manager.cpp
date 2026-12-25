@@ -11,6 +11,7 @@
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
+#include "app/fullscreen.hpp"
 #include "app/idle_pills.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
@@ -105,6 +106,8 @@ StateType resting_state{StateType::Clock}; // collapsed page to return to
 bool      is_peeking{}; // a hidden island came back only for an alert, so it leaves the windows their space
 bool      is_from_controls{}; // Control Center opened the page, and its back button returns there
 bool      has_timer_page{}; // its page hangs under the pill
+bool      has_made_way{};   // a fullscreen window left it no monitor, so it went out of the screen
+uint32_t  home{};           // the monitor it left for a fullscreen window
 
 void place_root() {
 	ctx.set_layout(root,
@@ -265,6 +268,8 @@ void move_island(const float y, const Spring& spring, AnimCallback on_done = {})
 void apply_zone() {
 	const auto& config{Config::get_config()};
 	int         zone{config.zone};
+	if(has_made_way) // the windows below would move for nothing
+		return;
 	if(Island::get_island().is_hidden_ || is_peeking)
 		zone = 0; // hidden means the windows get the space
 	else if(zone < 0)
@@ -475,7 +480,7 @@ void init(const Resources& arg_resources) {
 	IdlePills::init(resources.main_font_);
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, [](const StateType state) {
 		if(state == StateType::Osd)
-			StateManager::follow_focus();
+			StateManager::avoid_fullscreen();
 		StateManager::switch_state(state);
 	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
@@ -505,6 +510,25 @@ void start() {
 	scale_bg(1.f, Springs::k_expand);
 }
 
+}
+
+namespace {
+
+bool is_covered(const uint32_t output) {
+	// Mirrored, it is enough that one monitor shows it.
+	return Wayland::is_mirroring() ? ranges::all_of(Wayland::get_outputs(), Fullscreen::covers) : Fullscreen::covers(output);
+}
+
+// Over a fullscreen window it stays only for what cannot wait, or for what the user opened there.
+bool is_needed() {
+	const StateType state{Island::get_state()};
+	return is_expended(state) || state == StateType::Notification || has_timer_page || TimerView::is_alerting();
+}
+
+}
+
+namespace StateManager {
+
 void sync_surface(const float dt_ms) {
 	if(!root)
 		return;
@@ -532,6 +556,10 @@ void sync_surface(const float dt_ms) {
 		bottom = max(bottom, drop.y_ + drop.height_) + swell;
 	}
 	Wayland::set_island_area(left, top, right - left, bottom - top);
+	// If it is out over a fullscreen window, it is there for a reason, or on its way out.
+	const bool is_over{Wayland::is_mirroring() ? ranges::any_of(Wayland::get_outputs(), Fullscreen::covers) && is_needed()
+	                                           : Fullscreen::covers(Wayland::get_active_output())};
+	Wayland::set_above_fullscreen(is_over && (!is_hidden() || ctx.is_animating(root, Prop::Y)));
 
 	// Input follows where the island is heading, so the pointer meets the final shape right away.
 	if(ctx.is_pressed()) {
@@ -553,28 +581,111 @@ void sync_surface(const float dt_ms) {
 		Wayland::set_blur_shape(shape);
 }
 
+}
+
+namespace {
+
+uint32_t find_free_output() {
+	const vector<uint32_t> all{Wayland::get_outputs()};
+	vector<uint32_t>       outputs{
+		Wayland::find_output(CompositorEffects::get_focused_monitor()), home, Wayland::get_active_output()};
+	outputs.append_range(all);
+	const auto it{ranges::find_if(outputs, [&all](uint32_t o) { return ranges::contains(all, o) && !is_covered(o); })};
+	return it == outputs.end() ? 0 : *it;
+}
+
+void come_down() {
+	if(!StateManager::is_hidden() && ctx.get_anim_target(root, Prop::Y).value_or(ctx.get_prop(root, Prop::Y).value_or(0.f)) != 0.f)
+		move_island(0.f, Springs::k_drop);
+}
+
+void change_monitor() {
+	if(StateManager::is_hidden())
+		return;
+	const uint32_t here{Wayland::get_active_output()};
+	const uint32_t free{find_free_output()};
+	if(is_needed() || !is_covered(here) || free == 0) {
+		come_down();
+		StateManager::refresh_cover();
+		return;
+	}
+	StateManager::move_to(free);
+	home = here;
+	ctx.cancel_animation(root, Prop::Y);
+	ctx.set_prop(root, Prop::Y, 0.f);
+	Island::request_redraw(true);
+}
+
+void slide_away();
+
+}
+
+namespace StateManager {
+
+void refresh_cover() {
+	if(ctx.is_dragging())
+		return;
+	const uint32_t here{Wayland::get_active_output()};
+	const uint32_t free{find_free_output()};
+	if(!is_hidden() && has_made_way && !is_covered(here))
+		has_made_way = is_peeking = false; // the window left while an alert was out, so the island stays
+	if(is_hidden()) {
+		if(!has_made_way || free == 0)
+			return;
+		has_made_way = false;
+		is_peeking   = false;
+		move_to(free);
+		show(resting_state);
+	} else if(is_needed()) {
+		return;
+	} else if(!is_covered(here)) {
+		if(home != 0 && !is_covered(home))
+			move_to(home); // back to where the window was
+	} else if(free == 0) {
+		has_made_way = true;
+		slide_away();
+	} else if(ctx.get_anim_target(root, Prop::Y) != get_hidden_y()) {
+		move_island(get_hidden_y(), Springs::k_collapse, change_monitor);
+	}
+	Island::request_redraw(true);
+}
+
+bool is_put_away() {
+	return has_made_way;
+}
+
 void hide() {
+	has_made_way = false;
+	slide_away();
+}
+}
+
+namespace {
+void slide_away() {
 	if(TimerView::is_alerting())
 		ClockTools::stop_countdown(); // pushing the alert away answers it, and may have hidden the island already
 	if(Island::get_island().is_hidden_)
 		return;
 	if(is_expended(Island::get_state()) || is_passing(Island::get_state()))
-		switch_state(resting_state);
+		start_view(resting_state, 0.f);
 	Island::set_hidden(true);
 	IdlePills::set_hidden(true);
 	is_peeking = false;
-	close_timer();
-	refresh_timer();
+	StateManager::close_timer();
+	StateManager::refresh_timer();
 	apply_zone();
 	move_island(get_hidden_y(), Springs::k_collapse, [] {
 		if(!Island::get_island().is_hidden_)
 			return;
 		// Nobody can see it: no clock, no bars.
-		stop();
+		StateManager::stop();
 		Island::set_priority(Island::k_priority_normal);
 	});
 	Island::request_redraw(true);
 }
+}
+
+namespace StateManager {
 
 void show(const StateType state) {
 	if(!Island::get_island().is_hidden_) {
@@ -604,6 +715,7 @@ void move_to(const uint32_t output) {
 	const auto     there{IdlePills::get_shape(output)};
 	if(!there || output == here)
 		return;
+	home = 0;
 	const Frame now{ctx.get_absolute_frame(bg)};
 	IdlePills::leave_behind(here,
 		{.x_ = now.x_, .y_ = now.y_, .width_ = now.width_, .height_ = now.height_, .radius_ = ctx.rect(bg).get_radius()});
@@ -632,8 +744,19 @@ void move_to(const uint32_t output) {
 }
 
 void follow_focus() {
-	if(const uint32_t output{Wayland::find_output(CompositorEffects::get_focused_monitor())}; output != 0)
+	if(const uint32_t output{Wayland::find_output(CompositorEffects::get_focused_monitor())}; output != 0) {
+		const bool is_new{output != Wayland::get_active_output()};
 		move_to(output);
+		if(is_new && !is_hidden() && is_covered(output))
+			ctx.set_prop(root, Prop::Y, get_hidden_y()); // it comes down over the window
+	}
+	come_down();
+}
+
+void avoid_fullscreen() {
+	if(!is_hidden() && Fullscreen::covers(Wayland::find_output(CompositorEffects::get_focused_monitor())))
+		return; // it is on a free one, or there is none
+	follow_focus();
 }
 
 bool is_busy() {
@@ -655,8 +778,8 @@ void raise_alert() {
 	}
 }
 
-void show_notice() {
-	follow_focus();
+void show_notice(const bool is_critical) {
+	is_critical ? follow_focus() : avoid_fullscreen();
 	if(is_hidden()) {
 		is_peeking = true;
 		show(StateType::Notification);
@@ -667,14 +790,14 @@ void show_notice() {
 
 void end_notice() {
 	if(is_peeking && !TimerView::is_alerting())
-		hide();
+		slide_away();
 	else
 		switch_state(resting_state);
 }
 
 void end_alert() {
 	if(is_peeking) {
-		hide();
+		slide_away();
 	} else if(has_timer_page) {
 		close_timer();
 	} else if(is_expended(Island::get_state())) {
@@ -698,6 +821,7 @@ void close_timer() {
 	TimerView::stop();
 	refresh_focus();
 	refresh_timer();
+	refresh_cover();
 }
 
 bool is_timer_open() {
@@ -765,6 +889,7 @@ void refresh_zone() {
 
 void switch_state(const StateType state) {
 	start_view(state, 0.f);
+	refresh_cover();
 }
 
 void refresh_size() {

@@ -119,11 +119,11 @@ namespace Attention {
 
 void init(void (*arg_listener)()) {
 	listener = arg_listener;
-	CompositorEffects::set_event_listener(on_event);
+	CompositorEffects::add_event_listener(on_event);
 }
 
 void shutdown() {
-	CompositorEffects::set_event_listener(nullptr);
+	CompositorEffects::remove_event_listener(on_event);
 	listener = nullptr;
 	worker.stop();
 }

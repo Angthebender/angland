@@ -99,6 +99,7 @@ set(SRC
         src/app/weather.cpp
         src/app/wallpapers.cpp
         src/app/attention.cpp
+        src/app/fullscreen.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/idle_pills.cpp

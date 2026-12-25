@@ -59,6 +59,13 @@ Evidence:
 
 ## Open
 
+### M-153 · P3 · untested · fullscreen with real games and films
+Found: 2026-12-25, lead. Seen in the rig with a terminal made fullscreen: two monitors, one, workspace changes, a monitor removed, 8 quick
+switches under ASan. UNVERIFIED: a game that owns the display directly, tearing, hyprglass, mirrored monitors, niri and Sway (nothing happens there).
+
+### M-154 · P3 · gap · with one monitor the volume popup does not show over a fullscreen window
+Found: 2026-12-25, lead. As in v1. On two monitors it appears on the free one.
+
 ### M-151 · P2 · untested · scrolling and muting on real hardware
 Found: 2026-12-25, lead. Seen in the rig with a virtual sink and pointer: one notch is 5 %, fast notches add up, middle click mutes, and the
 stretch at both ends, also under ASan. UNVERIFIED: a real sound card, where mute is written to the card's route; a touchpad.
@@ -323,6 +330,7 @@ What happens: read in the code, not reproduced. After waking, the pill shows the
 passed. The timer and the stopwatch are not affected: they have their own CLOCK_BOOTTIME timerfd.
 
 ### M-062 · P2 · gap · the timer's alert cannot be seen over a fullscreen window
+Fixed 2026-12-25 on `fullscreen`: screenshots in the rig show the alert over a fullscreen window on one and two monitors.
 Found: 2026-12-23, ui-engineer
 Cause: the island is on the `TOP` layer, below fullscreen windows. The chime still plays. Moving to `OVERLAY` for the time of an
 alert would fix it, but must not cover games or films for anything less.
