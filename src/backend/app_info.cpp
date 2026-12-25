@@ -21,6 +21,7 @@ namespace {
 struct Entry {
 	string name;
 	string wm_class;
+	string icon;
 };
 
 string get_env(const char* name) {
@@ -112,6 +113,8 @@ optional<Entry> read_entry(const Fs::path& path, const vector<string>& keys) {
 		const string_view value{trim(line.substr(eq + 1))};
 		if(key == "StartupWMClass") {
 			entry.wm_class = value;
+		} else if(key == "Icon") {
+			entry.icon = value;
 		} else if(const auto it{ranges::find(keys, key)}; it != keys.end()) {
 			if(const auto rank{static_cast<size_t>(it - keys.begin())}; rank < name_rank) {
 				name_rank  = rank;
@@ -145,6 +148,20 @@ optional<Entry> find_entry(string_view app_id, const vector<Fs::path>& dirs, con
 	return nullopt;
 }
 
+// The theme every app installs its own icon into; the largest that is not wasteful first.
+string find_themed_icon(string_view icon, const vector<Fs::path>& dirs) {
+	if(icon.empty() || icon.contains('/'))
+		return {};
+	for(const auto& dir : dirs)
+		for(const int size : {128, 256, 96, 64, 512, 48})
+			if(const Fs::path p{dir / "icons/hicolor" / format("{0}x{0}", size) / "apps" / format("{}.png", icon)}; is_file(p))
+				return p.string();
+	for(const auto& dir : dirs)
+		if(const Fs::path p{dir / "pixmaps" / format("{}.png", icon)}; is_file(p))
+			return p.string();
+	return {};
+}
+
 // "org.gnome.Nautilus" -> "Nautilus", "firefox" -> "Firefox".
 string derive_name(string_view app_id) {
 	if(const size_t dot{app_id.rfind('.')}; dot != string_view::npos && dot + 1 < app_id.size())
@@ -164,6 +181,24 @@ string get_name(string_view app_id) {
 		return {};
 	const auto entry{find_entry(app_id, data_dirs(), name_keys())};
 	return entry && !entry->name.empty() ? entry->name : derive_name(app_id);
+}
+
+string find_icon(string_view name) {
+	if(name.empty())
+		return {};
+	if(name.starts_with('/'))
+		return is_file(Fs::path{name}) ? string{name} : string{};
+	if(name.contains('/'))
+		return {};
+	const auto dirs{data_dirs()};
+	if(string path{find_themed_icon(name, dirs)}; !path.empty())
+		return path;
+	const auto entry{find_entry(name, dirs, name_keys())};
+	if(!entry || entry->icon.empty())
+		return {};
+	if(entry->icon.starts_with('/'))
+		return is_file(entry->icon) ? entry->icon : string{};
+	return find_themed_icon(entry->icon, dirs);
 }
 
 }

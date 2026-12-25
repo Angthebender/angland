@@ -106,6 +106,8 @@ struct AnglandConfig {
 	bool        weather_fahrenheit{false};
 	// Open the pill for a moment when a device connects or disconnects.
 	bool device_alerts{true};
+	// Show the notifications of apps, unless another service does already.
+	bool notifications{true};
 	// Icons the user chose for single devices; everything else follows devices.txt.
 	std::vector<DeviceIcon> device_icons{};
 	// Look of the settings window: "automatic" follows the desktop, "light" or "dark". The island ignores it.

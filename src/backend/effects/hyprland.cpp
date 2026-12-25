@@ -116,6 +116,8 @@ Event process() {
 			event = Event::Reapply;
 		else if(line.starts_with(k_focused)) // "DP-1,3"
 			focused_monitor = line.substr(k_focused.size(), line.rfind(',') - k_focused.size());
+		if(const auto at{line.find(">>")}; at != string_view::npos)
+			CompositorEffects::Detail::tell(line.substr(0, at), line.substr(at + 2));
 	}
 	line_buffer.erase(0, begin);
 	if(line_buffer.size() > Ipc::k_hyprland_max_line)

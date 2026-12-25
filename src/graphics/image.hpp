@@ -21,6 +21,13 @@ struct Pixels {
 /// @brief Decodes an encoded image and center-crops it to a `side` x `side` square, area-averaged down.
 [[nodiscard]] std::optional<Pixels> decode_square(std::span<const uint8_t> encoded, int side);
 
+/// @brief The same for a file; one that is unreasonably large is refused.
+[[nodiscard]] std::optional<Pixels> load_square(const char* path, int side);
+
+/// @brief The same for pixels that are there already, with 3 or 4 bytes each and `stride` bytes per row.
+[[nodiscard]] std::optional<Pixels>
+shrink_square(std::span<const uint8_t> data, int width, int height, int stride, int channels, int side);
+
 /// @brief Loads a picture from `path` and crops it around its middle to `width` x `height`, area-averaged down.
 [[nodiscard]] std::optional<Pixels> load_cover(const char* path, int width, int height);
 

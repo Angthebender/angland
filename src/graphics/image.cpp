@@ -14,23 +14,30 @@
 using namespace std;
 
 namespace Image {
-optional<Image::Pixels> decode_square(span<const uint8_t> encoded, int side) {
-	if(encoded.empty() || side <= 0 || encoded.size() > static_cast<size_t>(numeric_limits<int>::max()))
-		return nullopt;
+namespace {
 
-	int                                                         w{}, h{}, channels{};
-	const unique_ptr<unsigned char, decltype(&stbi_image_free)> src{
-		stbi_load_from_memory(encoded.data(), static_cast<int>(encoded.size()), &w, &h, &channels, 4),
-		&stbi_image_free};
+using Decoded = unique_ptr<unsigned char, decltype(&stbi_image_free)>;
+
+constexpr int k_rgba{4};
+
+optional<Pixels> shrink_decoded(const Decoded& src, int w, int h, int side) {
 	if(!src) {
 		Log::logger(Log::LogLevel::Warning, "Failed to decode image: {}", stbi_failure_reason());
 		return nullopt;
 	}
+	const auto size{static_cast<size_t>(w) * static_cast<size_t>(h) * k_rgba};
+	return shrink_square({src.get(), size}, w, h, w * k_rgba, k_rgba, side);
+}
 
+}
+
+optional<Pixels> shrink_square(span<const uint8_t> data, int w, int h, int stride, int channels, int side) {
 	const int crop{min(w, h)};
+	const int out{min(side, crop)};
+	if(out <= 0 || (channels != 3 && channels != 4))
+		return nullopt;
 	const int x0{(w - crop) / 2};
 	const int y0{(h - crop) / 2};
-	const int out{min(side, crop)};
 
 	Pixels pixels{out, out, Texture::Format::RGBA8, PageVector<uint8_t>(static_cast<size_t>(out) * out * 4)};
 	for(int oy{0}; oy < out; ++oy) {
@@ -42,10 +49,10 @@ optional<Image::Pixels> decode_square(span<const uint8_t> encoded, int side) {
 
 			uint32_t sum[4]{};
 			for(int sy{sy0}; sy < sy1; ++sy) {
-				const uint8_t* row{src.get() + (static_cast<size_t>(sy) * w + sx0) * 4};
-				for(int sx{sx0}; sx < sx1; ++sx, row += 4)
+				const uint8_t* row{data.data() + static_cast<size_t>(sy) * stride + static_cast<size_t>(sx0) * channels};
+				for(int sx{sx0}; sx < sx1; ++sx, row += channels)
 					for(int c{0}; c < 4; ++c)
-						sum[c] += row[c];
+						sum[c] += c < channels ? row[c] : 255;
 			}
 			const uint32_t n{static_cast<uint32_t>((sy1 - sy0) * (sx1 - sx0))};
 			uint8_t*       dst{pixels.data_.data() + (static_cast<size_t>(oy) * out + ox) * 4};
@@ -54,6 +61,24 @@ optional<Image::Pixels> decode_square(span<const uint8_t> encoded, int side) {
 		}
 	}
 	return pixels;
+}
+
+optional<Pixels> decode_square(span<const uint8_t> encoded, int side) {
+	if(encoded.empty() || side <= 0 || encoded.size() > static_cast<size_t>(numeric_limits<int>::max()))
+		return nullopt;
+	int           w{}, h{}, channels{};
+	const Decoded src{
+		stbi_load_from_memory(encoded.data(), static_cast<int>(encoded.size()), &w, &h, &channels, k_rgba), &stbi_image_free};
+	return shrink_decoded(src, w, h, side);
+}
+
+optional<Pixels> load_square(const char* path, int side) {
+	constexpr int64_t k_max_pixels{int64_t{4096} * 4096};
+	int               w{}, h{}, channels{};
+	if(side <= 0 || !stbi_info(path, &w, &h, &channels) || int64_t{w} * h > k_max_pixels)
+		return nullopt;
+	const Decoded src{stbi_load(path, &w, &h, &channels, k_rgba), &stbi_image_free};
+	return shrink_decoded(src, w, h, side);
 }
 
 optional<Pixels> load_cover(const char* path, int width, int height) {

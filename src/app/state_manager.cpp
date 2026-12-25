@@ -22,6 +22,7 @@
 #include "app/views/device_view.hpp"
 #include "app/views/music_parts.hpp"
 #include "app/views/music_player.hpp"
+#include "app/views/notification_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/swipe_view.hpp"
 #include "app/views/sysinfo.hpp"
@@ -64,6 +65,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = SysInfoView::get_width(), .height_ = 38, .radius_ = 19};
 		case StateType::Device:
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
+		case StateType::Notification:
+			return {.width_ = to_px(NotificationView::k_width), .height_ = to_px(NotificationView::get_height()), .radius_ = NotificationView::get_radius()};
 		case StateType::Wifi:
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
@@ -113,6 +116,7 @@ bool is_expended(StateType type) {
 		case StateType::Custom:
 		case StateType::Osd:
 		case StateType::Device:
+		case StateType::Notification:
 			return false;
 
 		case StateType::MusicPlayer:
@@ -130,7 +134,7 @@ bool is_expended(StateType type) {
 
 // They open the pill for a moment and give it back.
 bool is_passing(StateType type) {
-	return type == StateType::Osd || type == StateType::Device;
+	return type == StateType::Osd || type == StateType::Device || type == StateType::Notification;
 }
 
 TimerView::Fonts get_timer_fonts() {
@@ -439,6 +443,7 @@ void init(const Resources& arg_resources) {
 		StateManager::switch_state(state);
 	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
+	NotificationView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_});
 	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift, on_tool);
 	TimerView::init();
 	StatusItems::init(ctx, on_status_resize);
@@ -614,6 +619,23 @@ void raise_alert() {
 	}
 }
 
+void show_notice() {
+	follow_focus();
+	if(is_hidden()) {
+		is_peeking = true;
+		show(StateType::Notification);
+	} else {
+		switch_state(StateType::Notification);
+	}
+}
+
+void end_notice() {
+	if(is_peeking && !TimerView::is_alerting())
+		hide();
+	else
+		switch_state(resting_state);
+}
+
 void end_alert() {
 	if(is_peeking) {
 		hide();
@@ -778,6 +800,10 @@ void start_view(const StateType state, const float delay) {
 			DeviceView::start(bg);
 			break;
 
+		case StateType::Notification:
+			NotificationView::start(bg);
+			break;
+
 		case StateType::Wifi:
 			CcWifi::start(ctx,
 				bg,
@@ -832,8 +858,10 @@ void start_view(const StateType state, const float delay) {
 	if(!is_expended(state) && TimerView::is_alerting())
 		start_timer_page();
 	StateManager::refresh_timer();
-	if(!is_expended(state) && !is_passing(state))
+	if(!is_expended(state) && !is_passing(state)) {
 		DeviceView::on_rest();
+		NotificationView::on_rest();
+	}
 
 	Island::request_redraw(true);
 }
@@ -878,6 +906,9 @@ void stop() {
 			break;
 		case StateType::Device:
 			DeviceView::stop();
+			break;
+		case StateType::Notification:
+			NotificationView::stop();
 			break;
 		case StateType::ControlCenter:
 			ControlCenter::stop();

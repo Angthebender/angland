@@ -83,6 +83,7 @@ add_subdirectory(src/backend/privacy)
 add_subdirectory(src/backend/calendar)
 add_subdirectory(src/backend/weather)
 add_subdirectory(src/backend/devices)
+add_subdirectory(src/backend/notifications)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -97,6 +98,7 @@ set(SRC
         src/app/calendars.cpp
         src/app/weather.cpp
         src/app/wallpapers.cpp
+        src/app/attention.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/idle_pills.cpp
@@ -112,6 +114,7 @@ set(SRC
         src/app/views/calendar_view.cpp
         src/app/views/day_list.cpp
         src/app/views/device_view.cpp
+        src/app/views/notification_view.cpp
         src/app/views/weather_view.cpp
         src/app/views/wallpaper_view.cpp
         src/app/views/tools_view.cpp
@@ -171,6 +174,7 @@ target_link_libraries(angland_app PUBLIC
         angland_calendar
         angland_weather
         angland_devices
+        angland_notifications
 )
 
 target_compile_options(angland_app PRIVATE
@@ -221,6 +225,10 @@ target_link_libraries(devices_test PRIVATE angland_devices)
 target_compile_options(devices_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_compile_definitions(devices_test PRIVATE RESOURCES="${CMAKE_SOURCE_DIR}/resource")
 add_test(NAME devices COMMAND devices_test)
+add_executable(notifications_test tests/notifications_test.cpp)
+target_link_libraries(notifications_test PRIVATE angland_notifications)
+target_compile_options(notifications_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME notifications COMMAND notifications_test)
 add_executable(position_test tests/position_test.cpp)
 target_link_libraries(position_test PRIVATE LyricsMpris::LyricsMpris PkgConfig::SYSTEMD)
 target_compile_options(position_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

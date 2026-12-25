@@ -14,18 +14,21 @@
 #include <unistd.h>
 
 #include "app/API.hpp"
+#include "app/attention.hpp"
 #include "app/calendars.hpp"
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/device_view.hpp"
+#include "app/views/notification_view.hpp"
 #include "app/wallpapers.hpp"
 #include "app/weather.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/calendar/accounts.hpp"
 #include "backend/devices/devices.hpp"
 #include "backend/effects/compositor_effects.hpp"
+#include "backend/notifications/server.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
@@ -102,6 +105,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = Privacy::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = ClockTools::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = Wallpapers::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = NotificationView::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = Attention::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back(Notifications::get_poll_fd());
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -232,6 +238,15 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if(fds[13].revents & POLLIN)
 		Wallpapers::process();
+
+	if(fds[14].revents & POLLIN)
+		NotificationView::process();
+
+	if(fds[15].revents & POLLIN)
+		Attention::process();
+
+	if(fds[16].revents != 0)
+		Notifications::process();
 
 	if(fds[1].revents & POLLIN) {
 		Timer::handle_events();

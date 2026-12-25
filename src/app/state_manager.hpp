@@ -61,6 +61,12 @@ void follow_focus();
 /// @brief Shows the timer's alert: under the pill, also one that was hidden, or inside an open panel.
 void raise_alert();
 
+/// @brief Opens the pill for a notification, and brings a hidden island back for as long as it takes.
+void show_notice();
+
+/// @brief The last notification is gone.
+void end_notice();
+
 /// @brief Returns to what the island showed before the alert.
 void end_alert();
 

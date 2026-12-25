@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "app/API.hpp"
+#include "app/attention.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
 #include "app/views/music_parts.hpp"
@@ -59,27 +60,20 @@ constexpr uint8_t k_busy_error{95};
 constexpr uint8_t k_battery_warning{20};
 constexpr uint8_t k_battery_error{10};
 
-constexpr float   k_workspace_rect_width{5.f};
-constexpr float   k_workspace_rect_height{4.f};
-constexpr float   k_workspace_rect_gap{2.f};
-constexpr float   k_workspace_rect_radius{1.5f};
-constexpr float   k_workspace_gap{7.f};
-constexpr float   k_workspace_pitch{k_workspace_rect_width + k_workspace_gap};
-constexpr uint8_t k_column_max_rect{3};
-constexpr float   k_column_height{
-	k_column_max_rect * (k_workspace_rect_height + k_workspace_rect_gap) - k_workspace_rect_gap,
-};
-
-// Compositors that publish no window counts get a row of dots instead; the active one stretches into a pill.
-constexpr float k_dot_size{6.f};
-constexpr float k_dot_active_width{20.f};
+// A workspace is a dot; the one in use opens into a capsule with its number.
+constexpr float k_dot_slot{8.f}; // every dot has this much room, whatever its size, so nothing shifts
 constexpr float k_dot_gap{5.f};
-constexpr float k_dot_pitch{k_dot_size + k_dot_gap};
-constexpr float k_dot_alpha{.4f};
+constexpr float k_dot_bleed{3.f}; // around them, for one that calls
+constexpr float k_dot_pitch{k_dot_slot + k_dot_gap};
+constexpr float k_dot_empty{4.f};
+constexpr float k_dot_occupied{6.f};
+constexpr float k_dot_wanted{8.f};
+constexpr float k_dot_wanted_start{1.7f}; // it calls once by shrinking from this scale
+constexpr float k_capsule_width{26.f};
+constexpr float k_capsule_height{22.f};
+constexpr Color k_empty_color{1.f, 1.f, 1.f, .3f};
+constexpr Color k_occupied_color{1.f, 1.f, 1.f, .6f};
 
-constexpr float  k_active_alpha{1.f};
-constexpr float  k_occupied_alpha{.55f};
-constexpr float  k_empty_alpha{.15f};
 constexpr Timing k_fade{.duration_ = 250.f, .ease_ = Ease::OutCubic};
 constexpr Timing k_slide{.duration_ = 320.f, .ease_ = Ease::OutCubic};
 
@@ -107,18 +101,23 @@ struct Item {
 	Level       level_{};
 };
 
-// Every column from workspace 1 to the last sits on a strip; a clipping viewport shows `count_` of them, and
-// moving the window slides the strip instead of rebuilding, so it is clear which way the workspaces went.
+struct Dot {
+	Handle slot_{};
+	Handle shape_{};
+	Handle number_{};
+	bool   is_wanted_{};
+};
+
+// Every dot from workspace 1 to the last sits on a strip; a clipping viewport shows `count_` of them, and moving the
+// window slides the strip, so it is clear which way the workspaces went.
 struct Workspaces {
-	Handle                                    root_{};    // viewport in the row
-	Handle                                    strip_{};   // child of root_, which has no layout, so x sticks
-	array<Handle, WmInfo::k_workspace_count>  columns_{}; // index = workspace id - 1; a dot in dots mode
-	array<uint8_t, WmInfo::k_workspace_count> rects_{};   // squares per column; 0 past the last one
-	float                                     view_w_{};  // viewport width
-	bool                                      is_dots_{};
-	size_t                                    first_{}; // index of the leftmost shown workspace
-	size_t                                    count_{}; // columns the viewport shows
-	bool                                      is_placed_{};
+	Handle      root_{};  // viewport in the row
+	Handle      strip_{}; // child of root_, which has no layout, so x sticks
+	vector<Dot> dots_{};  // index = workspace id - 1
+	float       view_w_{};
+	size_t      first_{}; // index of the leftmost shown workspace
+	size_t      count_{}; // how many the viewport shows
+	bool        is_placed_{};
 };
 
 struct WindowItem {
@@ -258,85 +257,23 @@ Item make_busy_item(string_view sprite) {
 	return item;
 }
 
-float alpha_of(const WmInfo::Workspace& ws, bool is_active) {
-	if(is_active)
-		return k_active_alpha;
-	return ws.window_count > 0 ? k_occupied_alpha : k_empty_alpha;
+Dot make_dot(size_t index) {
+	Dot dot{};
+	dot.slot_ = context->create_group(workspaces.strip_, {.width_ = k_dot_slot, .height_ = Widgets::k_page_height});
+	context->set_layout(dot.slot_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
+	dot.shape_ = context->create_rect(dot.slot_,
+		{.frame_ = {.width_ = k_dot_empty, .height_ = k_dot_empty}, .color_ = k_empty_color, .radius_ = k_dot_empty / 2.f});
+	context->set_layout(dot.shape_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
+	dot.number_ = Widgets::make_text(*context, dot.shape_, font, Panel::k_primary);
+	context->text(dot.number_).set_text(to_string(index + 1));
+	context->set_opacity(dot.number_, 0.f);
+	return dot;
 }
 
-// One square per window up to the cap; an empty workspace still keeps one square as its placeholder.
-uint8_t rects_of(const WmInfo::Workspace& ws) {
-	return static_cast<uint8_t>(clamp<uint16_t>(ws.window_count, 1, k_column_max_rect));
-}
-
-// Fixed height with squares packed at the bottom, so every column shares one baseline.
-Handle make_column(Object::Context& ctx, uint8_t n, float alpha) {
-	const Handle column{ctx.create_group(workspaces.strip_,
-		Frame{.x_ = 0.f, .y_ = 0.f, .width_ = k_workspace_rect_width, .height_ = k_column_height})};
-
-	Object::LayoutData layout{};
-	layout.dir_     = Object::Direction::Column;
-	layout.spacing_ = k_workspace_rect_gap;
-	layout.align_   = Object::Alignment::Center;
-	layout.justify_ = Object::Justify::End;
-	ctx.set_layout(column, layout);
-
-	const Object::RectDesc rect_desc{
-		.frame_{.x_ = 0.f, .y_ = 0.f, .width_ = k_workspace_rect_width, .height_ = k_workspace_rect_height},
-		.color_  = {1.f, 1.f, 1.f, alpha},
-		.radius_ = k_workspace_rect_radius,
-	};
-	for(uint8_t i{}; i < n; ++i)
-		ctx.create_rect(column, rect_desc);
-
-	return column;
-}
-
-Handle make_dot(Object::Context& ctx, bool is_active, float alpha) {
-	return ctx.create_rect(workspaces.strip_,
-		Object::RectDesc{
-			.frame_{.x_ = 0.f, .y_ = 0.f, .width_ = is_active ? k_dot_active_width : k_dot_size, .height_ = k_dot_size},
-			.color_  = {1.f, 1.f, 1.f, alpha},
-			.radius_ = k_dot_size * .5f,
-		});
-}
-
-// Where the readings' baseline lies: each value's line is centered on the page, whatever its letters.
-float baseline_y() {
-	const Text::Metrics m{Text::get_metrics(font)};
-	return (Widgets::k_page_height + m.ascender_ - m.descender_) * .5f;
-}
-
-// Destroys every child; always takes the current first child, since destroying invalidates the range.
-void clear_children(Object::Context& ctx, Handle parent) {
-	while(true) {
-		const auto range{ctx.children(parent)};
-		const auto it{range.begin()};
-		if(it == range.end())
-			return;
-		ctx.destroy(*it);
-	}
-}
-
-// Recreates the strip for one style: dots are centered on the page, columns stand on the text baseline.
-void make_strip(bool is_dots) {
-	Object::Context& ctx{*context};
-	Workspaces&      ws{workspaces};
-	clear_children(ctx, ws.root_);
-	const Handle root{ws.root_};
-	ws          = {};
-	ws.root_    = root;
-	ws.is_dots_ = is_dots;
-
-	const float y{is_dots ? 0.f : baseline_y() - k_column_height};
-	const float h{is_dots ? Widgets::k_page_height : k_column_height};
-	ws.strip_ = ctx.create_group(ws.root_, Frame{.x_ = 0.f, .y_ = y, .width_ = 0.f, .height_ = h});
-	Object::LayoutData layout{};
-	layout.dir_     = Object::Direction::Row;
-	layout.spacing_ = is_dots ? k_dot_gap : k_workspace_gap;
-	layout.align_   = is_dots ? Object::Alignment::Center : Object::Alignment::End;
-	ctx.set_layout(ws.strip_, layout);
-	ctx.set_size_mode(ws.strip_, Object::Axis::Horizontal, Object::SizeMode::Fit);
+void make_strip() {
+	workspaces.strip_ = context->create_group(workspaces.root_, {.width_ = 0.f, .height_ = Widgets::k_page_height});
+	context->set_layout(workspaces.strip_, Widgets::row(k_dot_gap));
+	context->set_size_mode(workspaces.strip_, Object::Axis::Horizontal, Object::SizeMode::Fit);
 }
 
 void show(Item& item, string_view text, Level level) {
@@ -475,103 +412,92 @@ void fade(Handle h, Prop p, float to) {
 	context->animate(Object::TAnimDesc{.h_ = h, .to_ = to, .t_ = k_fade, .delay_ = 0.f, .p_ = p});
 }
 
-// Rebuilds the columns when their squares change, otherwise fades their colors; then slides the strip to the
-// window around the active workspace and fades columns in and out at the viewport edges. Without window counts
-// the columns are dots and the active one springs into a pill, pushing its neighbours aside.
+void shape_dot(Dot& dot, const WmInfo::Workspace& ws, bool is_active, bool is_wanted, bool should_animate) {
+	// Where nobody counts windows, a workspace that exists is one in use.
+	const bool   is_occupied{WmInfo::has_window_counts() ? ws.window_count > 0 : ws.is_present};
+	const float  size{is_wanted ? k_dot_wanted : is_occupied ? k_dot_occupied : k_dot_empty};
+	const float  height{is_active ? k_capsule_height : size};
+	const Color& color{is_active ? Panel::k_fill_hover : is_wanted ? Panel::k_accent : is_occupied ? k_occupied_color : k_empty_color};
+	Widgets::move_to(*context, dot.slot_, Prop::W, is_active ? k_capsule_width : k_dot_slot, should_animate);
+	Widgets::move_to(*context, dot.shape_, Prop::W, is_active ? k_capsule_width : size, should_animate);
+	Widgets::move_to(*context, dot.shape_, Prop::H, height, should_animate);
+	Widgets::move_to(*context, dot.shape_, Prop::Radius, height / 2.f, should_animate);
+	constexpr array k_channels{Prop::ColorR, Prop::ColorG, Prop::ColorB, Prop::ColorA};
+	for(size_t i{}; i < k_channels.size(); ++i)
+		if(should_animate)
+			fade(dot.shape_, k_channels[i], color[i]);
+		else
+			context->set_prop(dot.shape_, k_channels[i], color[i]);
+	if(should_animate)
+		fade(dot.number_, Prop::Opacity, is_active ? 1.f : 0.f);
+	else
+		context->set_opacity(dot.number_, is_active ? 1.f : 0.f);
+	if(is_wanted && !exchange(dot.is_wanted_, true) && should_animate) {
+		context->set_scale(dot.shape_, k_dot_wanted_start);
+		context->animate(Object::SAnimDesc{.h_ = dot.shape_, .to_ = 1.f, .s_ = Springs::k_expand, .delay_ = 0.f, .p_ = Prop::Scale});
+	}
+	dot.is_wanted_ = is_wanted;
+}
+
+// Brings every dot into its shape, then slides the strip to the window around the active workspace and fades dots in and
+// out at the viewport's edges.
 void redraw_workspace_bar() {
 	if(!context || !workspaces.root_)
 		return;
-
-	if(const bool is_dots{!WmInfo::has_window_counts()}; is_dots != workspaces.is_dots_ || !workspaces.strip_)
-		make_strip(is_dots);
 
 	Workspaces&   ws{workspaces};
 	const int32_t active{WmInfo::get_active_workspace()};
 	const auto&   all{WmInfo::get_workspaces()};
 	const auto    is_active = [active](size_t i) { return cmp_equal(i + 1, active); };
-	const float   pitch{ws.is_dots_ ? k_dot_pitch : k_workspace_pitch};
-	const float   gap{ws.is_dots_ ? k_dot_gap : k_workspace_gap};
 
 	// Workspaces 1 up to the highest one in use, so each keeps its place while lower ones come and go. While a
-	// window manager is connected, at least `limit` columns are shown, empty ones as placeholders.
+	// window manager is connected, at least `limit` dots are shown, empty ones as placeholders.
 	const size_t limit{min<size_t>(Settings::get_settings().custom_workspaces_, all.size())};
 	size_t       last{WmInfo::is_active() ? limit : 0};
 	for(size_t i{}; i < all.size(); ++i)
 		if(all[i].is_present || is_active(i))
 			last = max(last, i + 1);
 
-	// Past the limit, a window of `count` columns centered on the active workspace, kept inside 1 to last.
+	// Past the limit, a window of `count` dots centered on the active workspace, kept inside 1 to last.
 	const size_t count{min(last, limit)};
 	const auto   center{static_cast<ptrdiff_t>(active) - 1 - static_cast<ptrdiff_t>(count / 2)};
 	const auto   first{static_cast<size_t>(clamp<ptrdiff_t>(center, 0, static_cast<ptrdiff_t>(last - count)))};
 	const auto   is_shown = [](size_t i, size_t from, size_t n) { return i >= from && i < from + n; };
 
-	// A dot counts as one square, so dots are rebuilt only when workspaces come or go.
-	array<uint8_t, WmInfo::k_workspace_count> rects{};
-	for(size_t i{}; i < last; ++i)
-		rects[i] = ws.is_dots_ ? 1 : rects_of(all[i]);
-
-	const auto alpha_at{[&](size_t i) {
-		if(!ws.is_dots_)
-			return alpha_of(all[i], is_active(i));
-		return is_active(i) ? k_active_alpha : k_dot_alpha;
-	},};
-
-	const bool is_rebuilt{rects != ws.rects_};
-	if(is_rebuilt) {
-		clear_children(*context, ws.strip_);
-		ws.columns_ = {};
-		ws.rects_   = rects;
-		for(size_t i{}; i < last; ++i) {
-			ws.columns_[i] =
-				ws.is_dots_ ? make_dot(*context, is_active(i), alpha_at(i)) : make_column(*context, rects[i], alpha_at(i));
-			// New columns start as the old window showed them, so the fade below still plays.
-			context->set_opacity(ws.columns_[i], ws.is_placed_ && is_shown(i, ws.first_, ws.count_) ? 1.f : 0.f);
-		}
-	} else {
-		for(size_t i{}; i < last; ++i) {
-			if(ws.is_dots_) {
-				fade(ws.columns_[i], Prop::ColorA, alpha_at(i));
-				context->animate(Object::SAnimDesc{.h_ = ws.columns_[i],
-					.to_                               = is_active(i) ? k_dot_active_width : k_dot_size,
-					.s_                                = Springs::k_smooth,
-					.delay_                            = 0.f,
-					.p_                                = Prop::W,});
-				continue;
-			}
-			for(const Handle rect : context->children(ws.columns_[i]))
-				fade(rect, Prop::ColorA, alpha_at(i));
-		}
+	while(ws.dots_.size() > last) {
+		context->destroy(ws.dots_.back().slot_);
+		ws.dots_.pop_back();
 	}
-
+	while(ws.dots_.size() < last) {
+		const size_t i{ws.dots_.size()};
+		ws.dots_.push_back(make_dot(i));
+		context->set_opacity(ws.dots_[i].slot_, ws.is_placed_ && is_shown(i, ws.first_, ws.count_) ? 1.f : 0.f);
+	}
 	for(size_t i{}; i < last; ++i) {
+		shape_dot(ws.dots_[i], all[i], is_active(i), !is_active(i) && Attention::is_wanted(static_cast<int32_t>(i + 1)), ws.is_placed_);
 		const float opacity{is_shown(i, first, count) ? 1.f : 0.f};
 		if(ws.is_placed_)
-			fade(ws.columns_[i], Prop::Opacity, opacity);
+			fade(ws.dots_[i].slot_, Prop::Opacity, opacity);
 		else
-			context->set_opacity(ws.columns_[i], opacity);
+			context->set_opacity(ws.dots_[i].slot_, opacity);
 	}
 
-	const float x{-static_cast<float>(first) * pitch};
+	const float x{k_dot_bleed - static_cast<float>(first) * k_dot_pitch};
 	if(!ws.is_placed_)
 		context->set_prop(ws.strip_, Prop::X, x);
 	else if(first != ws.first_)
 		context->animate(Object::TAnimDesc{.h_ = ws.strip_, .to_ = x, .t_ = k_slide, .delay_ = 0.f, .p_ = Prop::X});
-
 	ws.first_     = first;
+	ws.count_     = count;
 	ws.is_placed_ = true;
 
-	// The active dot is wider; when there is one it is always inside the window.
-	const bool  has_pill{ws.is_dots_ && active >= 1 && is_shown(static_cast<size_t>(active - 1), first, count)};
-	const float pill_extra{has_pill ? k_dot_active_width - k_dot_size : 0.f};
-	const float view_w{count > 0 ? static_cast<float>(count) * pitch - gap + pill_extra : 0.f};
-	if(count != ws.count_ || is_rebuilt || view_w != ws.view_w_) {
+	// The capsule is wider; when there is one it is always inside the window.
+	const bool  has_capsule{active >= 1 && is_shown(static_cast<size_t>(active - 1), first, count)};
+	const float view_w{count > 0 ? static_cast<float>(count) * k_dot_pitch - k_dot_gap + 2.f * k_dot_bleed + (has_capsule ? k_capsule_width - k_dot_slot : 0.f) : 0.f};
+	if(exchange(ws.view_w_, view_w) != view_w) {
 		context->set_size(ws.root_, view_w, Widgets::k_page_height);
-		ws.count_  = count;
-		ws.view_w_ = view_w;
 		relayout();
 	}
-
 	Island::request_redraw(true);
 }
 
@@ -689,7 +615,7 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 					Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = Widgets::k_page_height});
 				ctx.set_clip(workspaces.root_, true);
 
-				make_strip(!WmInfo::has_window_counts());
+				make_strip();
 				redraw_workspace_bar();
 				break;
 			}
@@ -766,6 +692,10 @@ void refresh_weather() {
 	show_weather();
 	relayout();
 	Island::request_redraw(true);
+}
+
+void refresh_workspaces() {
+	redraw_workspace_bar();
 }
 
 void refresh_music(bool has_new_cover) {

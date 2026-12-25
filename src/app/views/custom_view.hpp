@@ -18,6 +18,9 @@ void stop();
 /// @brief Shows the weather as it is known now; does nothing without that item.
 void refresh_weather();
 
+/// @brief Shows which workspaces have something new; does nothing without that item.
+void refresh_workspaces();
+
 /// @brief Shows the music while there is a player, with its new cover if that changed; does nothing without that item.
 void refresh_music(bool has_new_cover);
 

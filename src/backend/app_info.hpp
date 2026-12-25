@@ -11,4 +11,8 @@ namespace AppInfo {
 /// should cache.
 [[nodiscard]] std::string get_name(std::string_view app_id);
 
+/// @brief Returns the file of an app's icon that can be decoded here (no SVG), or an empty string. `name` is a path, the
+/// name of an icon, or an app id. Reads the disk on every call.
+[[nodiscard]] std::string find_icon(std::string_view name);
+
 }

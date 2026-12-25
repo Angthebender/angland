@@ -12,6 +12,9 @@ enum class Event : unsigned char {
 	Closed,
 };
 
+/// @brief Passes an event on to whoever listens.
+void tell(std::string_view name, std::string_view data);
+
 struct Backend {
 	bool (*start_)(){};
 	void (*stop_)(){};

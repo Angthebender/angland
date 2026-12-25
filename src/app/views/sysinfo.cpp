@@ -460,7 +460,7 @@ bool show(Kind k) {
 		return false;
 	}
 	if(s != StateType::Osd)
-		previous = s == StateType::Device ? StateManager::get_resting_state() : s;
+		previous = s == StateType::Device || s == StateType::Notification ? StateManager::get_resting_state() : s;
 	kind = k;
 	switch_state(StateType::Osd);
 	return is_open();

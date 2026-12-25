@@ -15,6 +15,7 @@ namespace {
 
 const Backend* backend{};
 float          threshold{};
+void (*event_listener)(string_view, string_view){};
 
 const Backend* find_backend() {
 	switch(WmInfo::detect_compositor().compositor) {
@@ -33,7 +34,20 @@ bool apply() {
 
 }
 
+namespace CompositorEffects::Detail {
+
+void tell(string_view name, string_view data) {
+	if(event_listener)
+		event_listener(name, data);
+}
+
+}
+
 namespace CompositorEffects {
+
+void set_event_listener(void (*listener)(string_view, string_view)) {
+	event_listener = listener;
+}
 
 void start(float tint_alpha) {
 	if(backend)

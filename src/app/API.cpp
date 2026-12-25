@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "app/attention.hpp"
 #include "app/calendars.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
@@ -19,6 +20,7 @@
 #include "app/views/control_center.hpp"
 #include "app/views/custom_view.hpp"
 #include "app/views/device_view.hpp"
+#include "app/views/notification_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_view.hpp"
@@ -183,6 +185,7 @@ void init() {
 	Shortcuts::start(config.shortcuts);
 	Calendars::init(CalendarView::refresh);
 	Weather::init(refresh_weather);
+	Attention::init(CustomView::refresh_workspaces);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -301,6 +304,7 @@ void apply_config() {
 	Shortcuts::apply(config.shortcuts);
 	Weather::apply_config();
 	DeviceView::apply_config();
+	NotificationView::apply_config();
 	if(old.resting_page_ != now.resting_page_)
 		StateManager::set_resting_state(now.resting_page_);
 	StateManager::apply_config(old.is_24h_ != now.is_24h_ || old.custom_items_ != now.custom_items_ ||
@@ -315,6 +319,8 @@ void shutdown() {
 	Weather::shutdown();
 	Wallpapers::shutdown();
 	DeviceView::shutdown();
+	NotificationView::shutdown();
+	Attention::shutdown();
 	SysInfoView::shutdown();
 	StateManager::stop();
 	TimerView::shutdown();

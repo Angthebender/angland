@@ -55,4 +55,5 @@ enum class StateType : uint8_t {
 	Weather,
 	Wallpaper,
 	Device,
+	Notification,
 };
