@@ -19,13 +19,14 @@ using namespace std;
 namespace {
 
 constexpr string_view k_tag{"Glass"};
-// Well under k_min_alpha and above the faint outer pixels of the edge.
-constexpr float k_mask_threshold{.04f};
+// Well under k_min_alpha. From here to the tint's own alpha the glass fades in, so an edge pixel that is half covered
+// gets half the glass. Without that the outline is a staircase.
+constexpr float k_mask_threshold{.02f};
 // Count up when build() changes, or an updated island keeps the old look until Hyprland reloads.
-constexpr int k_recipe{2};
+constexpr int k_recipe{3};
 
 string get_stamp(const Glass::Look& look) {
-	return look.is_on_ ? format("{}/{}/{:.2f}/{}", look.liquid_, look.frost_, look.scale_, k_recipe) : "off";
+	return look.is_on_ ? format("{}/{}/{:.2f}/{:.2f}/{}", look.liquid_, look.frost_, look.scale_, look.alpha_, k_recipe) : "off";
 }
 
 // The value our file left in Hyprland's Lua state; empty if it was not loaded.
@@ -97,8 +98,8 @@ string build(const Look& look) {
 		.53f * liquid * look.scale_,
 		.67f * liquid,
 		4.f + 6.f * liquid,
-		.2f * liquid,
-		.35f * liquid)}; // more, and the rim turns white over a bright wallpaper
+		.14f * liquid,
+		.16f * liquid)}; // more, and a gray band lies inside the rim over a bright wallpaper
 	return text + format(R"_(if hl.plugin.hyprglass then
 	local hg = hl.plugin.hyprglass
 	hg.config({{ layers = {{ enabled = true }} }})
@@ -108,7 +109,7 @@ string build(const Look& look) {
 		dark = {{ {} }},
 		light = {{ {} }},
 	}})
-	hg.layer("{}", {{ preset = "angland", mask_mode = "contour", mask_threshold = {:.2f} }})
+	hg.layer("{}", {{ preset = "angland", mask_mode = "contour", mask_threshold = {:.2f}, mask_feather = {:.3f} }})
 end
 )_",
 		(.15f + 1.3f * frost) * look.scale_,
@@ -117,7 +118,8 @@ end
 		values,
 		values,
 		Wayland::k_layer_namespace,
-		k_mask_threshold);
+		k_mask_threshold,
+		clamp(look.alpha_, k_min_alpha, 1.f) - k_mask_threshold);
 }
 
 State probe() {

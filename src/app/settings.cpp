@@ -34,6 +34,7 @@ Glass::Look get_glass() {
 		.liquid_ = min(config.liquid, Config::k_glass_max),
 		.frost_  = min(config.frost, Config::k_glass_max),
 		.is_on_  = config.color.get_rgba()[3] < k_solid,
+		.alpha_  = get_tint().get_rgba()[3],
 	};
 }
 

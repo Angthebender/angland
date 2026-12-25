@@ -15,6 +15,7 @@ struct Look {
 	uint8_t liquid_{}; // how much the rim bends, 0 to 100
 	uint8_t frost_{};  // how soft and dim the middle is, 0 to 100
 	bool    is_on_{};  // off for a solid tint, which would hide the glass and still pay for it
+	float   alpha_{1.f}; // of the island's tint; the edge of the glass fades in over it
 	float   scale_{1.f}; // of the monitor; hyprglass counts bend and blur in its real pixels
 
 	bool operator==(const Look&) const = default;
