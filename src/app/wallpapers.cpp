@@ -55,6 +55,13 @@ int                              thumb_height{};
 atomic<unsigned>                 session{}; // answers of an earlier one are dropped
 void (*listener)(){};
 
+/// @brief A folder chosen here, until the settings are read again.
+struct Chosen {
+	string path_{};
+	string before_{}; // what the settings said
+};
+optional<Chosen> chosen_here{};
+
 string get_home() {
 	const char* const home{getenv("HOME")};
 	return home && *home == '/' ? home : "";
@@ -63,6 +70,10 @@ string get_home() {
 string find_folder() {
 	const string  home{get_home()};
 	const string& chosen{Config::get_config().wallpaper_folder};
+	if(chosen_here && chosen_here->before_ != chosen)
+		chosen_here.reset();
+	if(chosen_here)
+		return chosen_here->path_;
 	if(!chosen.empty())
 		return chosen.starts_with("~/") ? home + chosen.substr(1) : chosen;
 	error_code ec{};
@@ -143,6 +154,33 @@ bool is_picture(const Fs::path& path) {
 	return ranges::contains(k_types, type) && !path.filename().string().starts_with('.');
 }
 
+size_t count_pictures(const Fs::path& folder) {
+	error_code ec{};
+	size_t     count{};
+	for(Fs::directory_iterator it{folder, ec}, end; !ec && it != end && count < k_max_entries; it.increment(ec))
+		if(error_code type{}; is_picture(it->path()) && it->is_regular_file(type))
+			++count;
+	return count;
+}
+
+Wallpapers::Place look_into(Fs::path path, const stop_token& token) {
+	error_code ec{};
+	while(!Fs::is_directory(path, ec) && path.has_relative_path())
+		path = path.parent_path();
+	Wallpapers::Place out{.path_ = path.string(), .folders_ = {}, .pictures_ = count_pictures(path)};
+	for(Fs::directory_iterator it{path, ec}, end;
+		!ec && it != end && !token.stop_requested() && out.folders_.size() < k_max_entries; it.increment(ec)) {
+		error_code type{};
+		string     name{it->path().filename().string()};
+		if(!name.starts_with('.') && it->is_directory(type))
+			out.folders_.push_back({.name_ = std::move(name), .pictures_ = count_pictures(it->path())});
+	}
+	ranges::sort(out.folders_, [](const Wallpapers::Folder& a, const Wallpapers::Folder& b) {
+		return ranges::lexicographical_compare(a.name_, b.name_, {}, [](unsigned char c) { return tolower(c); }, [](unsigned char c) { return tolower(c); });
+	});
+	return out;
+}
+
 Listing list(const string& folder, const stop_token& token) {
 	Listing    out{.paths_ = {}, .tool_ = find_tool(), .current_ = {}};
 	error_code ec{};
@@ -202,10 +240,32 @@ Status get_status() {
 	return status;
 }
 
-string get_folder_name() {
-	string       folder{find_folder()};
+string get_folder() {
+	return find_folder();
+}
+
+string shorten(const string& path) {
 	const string home{get_home()};
-	return !home.empty() && folder.starts_with(home + "/") ? "~" + folder.substr(home.size()) : folder;
+	return !home.empty() && (path == home || path.starts_with(home + "/")) ? "~" + path.substr(home.size()) : path;
+}
+
+string get_folder_name() {
+	return shorten(find_folder());
+}
+
+void browse(const string& path, void (*on_done)(Place place)) {
+	worker.post([path, on_done](const stop_token& token) -> Utils::Worker::Finish {
+		return [on_done, place = look_into(path, token)]() mutable { on_done(std::move(place)); };
+	});
+}
+
+void use_folder(const string& path) {
+	chosen_here = Chosen{.path_ = path, .before_ = Config::get_config().wallpaper_folder};
+	worker.post([name = shorten(path)](const stop_token&) -> Utils::Worker::Finish {
+		if(!Config::change([&name](Config::AnglandConfig& c) { c.wallpaper_folder = name; }))
+			Log::logger(Log::LogLevel::Warning, "Wallpapers: the folder could not be saved");
+		return {};
+	});
 }
 
 span<Entry> get_entries() {

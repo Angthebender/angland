@@ -674,6 +674,9 @@ inline Placed Context::place(const Node& n, const Placed& parent) const {
 
 	const float base{parent.inner_scale_};
 	const float px{parent.inner_.x_ + (n.frame_.x_ + n.frame_.width_ * t.pivot_x_) * base};
+	// A frame without a height has no middle; half of the largest float would swallow the position (M-101).
+	if(n.frame_.height_ == std::numeric_limits<float>::max())
+		t.pivot_y_ = 0.f;
 	const float py{parent.inner_.y_ + (n.frame_.y_ + n.frame_.height_ * t.pivot_y_) * base};
 	const auto  around_pivot = [&](float s) {
 		const float w{n.frame_.width_ * s};

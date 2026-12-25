@@ -43,6 +43,8 @@ optional<Loaded>                      loaded{};
 Feed::Result                          result{Feed::Result::Ok};
 unique_ptr<LyricsMpris::Detail::Http> http{};
 Utils::Worker                         worker{};
+Utils::Worker                         searcher{}; // apart, as an answer may take seconds
+uint64_t                              last_search{};
 seconds                               retry{k_first_retry};
 optional<steady_clock::time_point>    tried{};
 uint64_t                              request{}; // what is being downloaded or read; 0 for nothing
@@ -155,6 +157,7 @@ void init(void (*arg_listener)()) {
 void shutdown() {
 	listener = nullptr;
 	http.reset();
+	searcher.stop();
 	worker.stop();
 	if(fd != -1)
 		close(exchange(fd, -1));
@@ -184,6 +187,39 @@ void refresh() {
 		(tried && steady_clock::now() - *tried < k_retry_pause))
 		return;
 	load();
+}
+
+void find_cities(string name, void (*on_done)(Cities cities)) {
+	searcher.post([name = std::move(name), on_done, id = ++last_search](const stop_token& token) -> Utils::Worker::Finish {
+		auto   found{OpenMeteo::search(name, token)};
+		Cities cities{};
+		if(found)
+			cities = std::move(*found);
+		return [on_done, id, cities = std::move(cities)]() mutable {
+			if(id == last_search)
+				on_done(std::move(cities));
+		};
+	});
+}
+
+void use_city(const OpenMeteo::City& city) {
+	worker.post([city](const stop_token&) -> Utils::Worker::Finish {
+		if(!Config::change([&city](Config::AnglandConfig& c) {
+			   c.weather_city      = city.name_;
+			   c.weather_latitude  = city.place_.latitude_;
+			   c.weather_longitude = city.place_.longitude_;
+		   }))
+			Log::logger(Log::LogLevel::Warning, "Weather: the city could not be saved");
+		return {};
+	});
+}
+
+void toggle_unit() {
+	worker.post([](const stop_token&) -> Utils::Worker::Finish {
+		if(!Config::change([](Config::AnglandConfig& c) { c.weather_fahrenheit = !c.weather_fahrenheit; }))
+			Log::logger(Log::LogLevel::Warning, "Weather: the unit could not be saved");
+		return {};
+	});
 }
 
 bool has_place() {
@@ -216,8 +252,9 @@ string format_temperature(float celsius) {
 
 void append_poll_fds(vector<pollfd>& out) {
 	out.push_back({.fd = fd, .events = POLLIN, .revents = 0});
-	if(worker.get_fd() != -1)
-		out.push_back({.fd = worker.get_fd(), .events = POLLIN, .revents = 0});
+	for(const Utils::Worker* const w : {&worker, &searcher})
+		if(w->get_fd() != -1)
+			out.push_back({.fd = w->get_fd(), .events = POLLIN, .revents = 0});
 	if(http) {
 		const auto fds{http->get_poll_fds()};
 		out.insert(out.end(), fds.begin(), fds.end());
@@ -236,8 +273,9 @@ void process(span<const pollfd> ready) {
 		else if(errno == ECANCELED)
 			plan(k_wake_delay);
 	}
-	if(ranges::any_of(ready, [](const pollfd& p) { return p.fd == worker.get_fd() && p.revents != 0; }))
-		worker.process();
+	for(Utils::Worker* const w : {&worker, &searcher})
+		if(ranges::any_of(ready, [w](const pollfd& p) { return p.fd == w->get_fd() && p.revents != 0; }))
+			w->process();
 	if(!http)
 		return;
 	auto responses{http->process(ready, steady_clock::now())};

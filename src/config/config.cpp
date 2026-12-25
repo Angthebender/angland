@@ -275,11 +275,11 @@ bool write(const T& t, source_location location) {
 	return true;
 }
 
-bool change(void (*edit)(AnglandConfig&, string_view), string_view value) {
+bool change(const function<void(AnglandConfig&)>& edit) {
 	AnglandConfig next{};
 	if(has_config() && !read(next))
 		return false;
-	edit(next, value);
+	edit(next);
 	return write(next);
 }
 

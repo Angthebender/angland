@@ -1016,7 +1016,7 @@ void start_view(const StateType state, const float delay) {
 			break;
 
 		case StateType::Wallpaper:
-			WallpaperView::start(ctx, bg, {.title_ = resources.title_, .body_ = resources.artist_}, on_page_back);
+			WallpaperView::start(ctx, bg, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_}, on_page_back);
 			break;
 
 		case StateType::Weather:
