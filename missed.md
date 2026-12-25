@@ -276,7 +276,7 @@ and held only the test's own line; removed. The test now sets `HOME` and stops i
 `XDG_CONFIG_HOME` is a gap of its own: open.
 
 ### M-162 · P1 · UNVERIFIED · login networks were only tried on a stand-in for NetworkManager
-`tools/mock_network_manager.py` takes the same calls, but it is no radio and no login server. Not tried: a real CUNY or eduroam network, which reason
+`tools/mock_network_manager.py` takes the same calls, but it is no radio and no login server. Not tried: a real college or eduroam network, which reason
 the real daemon gives for a refused login, and whether their certificate passes "Check that the network is genuine". Try it on campus.
 Without an "@" in the user name only the certificate is checked, not whose it is. WPA3 Enterprise with 192 bit is joined as plain `wpa-eap`, which such a network refuses.
 A page that is closed while it connects still leaves the new profile behind (MF-05). With iwd these networks need a profile made by the administrator.

@@ -191,7 +191,7 @@ void update_wifi(bool should_animate) {
 	string_view text{};
 	switch(st.status) {
 		case Wifi::Status::Unavailable:
-			text = "Unavailable";
+			text = "Not found";
 			break;
 		case Wifi::Status::Off:
 			text = "Off";
@@ -224,7 +224,7 @@ void update_bt(bool should_animate) {
 	bool        is_connected{};
 	switch(st.status) {
 		case Bluetooth::Status::Unavailable:
-			text = "Unavailable";
+			text = "Not found";
 			break;
 		case Bluetooth::Status::Off:
 			text = "Off";

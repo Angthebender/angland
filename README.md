@@ -8,9 +8,11 @@
 
 One small pill at the top of your screen. It opens when you need it and steps aside when you don't.
 
-[Install](#install) · [Use it](#use-it) · [Keybinds](#keybinds) · [Settings](#settings) · [Help](#help)
+[Features](#features) · [Install](#install) · [Use it](#use-it) · [Plugins](#plugins) · [Settings](#settings) · [Help](#help)
 
-<img src="docs/images/hero.png" width="100%" alt="The music player open at the top of the desktop">
+<a href="docs/images/angland.mp4"><img src="docs/images/demo.webp" width="100%" alt="A tour of Angland: the pill, music, controls, calendar, weather, wallpaper, timer, notifications and activity"></a>
+
+[Watch it in full quality](docs/images/angland.mp4) (68 seconds, no sound)
 
 </div>
 
@@ -23,44 +25,126 @@ I also wanted to find out what Claude can do. This is what it got me.
 
 *Norden Sherpa*
 
-## What it does
+## Features
 
-<img src="docs/images/states.png" width="100%" alt="The clock, the volume, and the player with quiet and loud music">
+### The pill
 
-- **Music.** Artwork, title, time and controls. The bars move with the sound: white when it is quiet, green when it plays,
-  red when it gets loud.
-- **Volume and brightness.** The pill shows the change, then goes back to the time.
-- **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
-- **Sound.** Choose the headphones, the speakers or the microphone with one click, and mute either.
-- **Weather.** Now, the next hours and the whole week. Choose your city in Settings > Weather, then click the cloud.
-- **Notifications.** A small card at the top right, and a page with the ones you missed. A click goes to the app, and Glance marks the workspace where something waits. If you run
-  mako, dunst or swaync, they keep the job until you stop them.
-- **Tools.** One swipe from the clock: calendar, weather, timer, wallpaper, Control Center and settings.
-- **Wallpaper.** Pick a picture and it spreads out from the pill. It shows `~/Wallpaper`, or the folder you choose in Settings >
-  Appearance, and needs `awww`.
-- **Calendar.** Click the date in Control Center. Connect Google, iCloud or Outlook in Settings > Calendars to see your events.
-- **Devices.** The pill opens for a moment when headphones, a controller or a USB device connects, with its battery if it tells one.
-  Another icon for a device: Settings > Devices. `angland device all` shows them all.
-- **Timer and stopwatch.** A drop falls out of the pill and becomes the timer. While it runs it rests beside the pill as a small ball.
+| | |
+| --- | --- |
+| <img src="docs/images/pill.webp" width="420" alt="The pill with the cover, the time and the date"> | **At rest.** The time and the date, with the cover while music plays. |
+| <img src="docs/images/glance.webp" width="420" alt="Glance with processor and memory"> | **Glance.** Swipe left for a page you put together: processor, memory, workspaces, weather, volume, the bars of the music. |
+| <img src="docs/images/tools.webp" width="420" alt="The tools: calendar, weather, timer, wallpaper, activity, controls and settings"> | **Tools.** Swipe right for everything else, one click away. |
+
+### The pages
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/music.webp" width="100%" alt="The player">
+
+**Music**<br>Artwork, time and controls. The bars move with the sound: white when it is quiet, green when it plays, red when it gets loud.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/controls.webp" width="100%" alt="Control Center">
+
+**Control Center**<br>Wi-Fi, Bluetooth, Night Mode, silence and sound. The sliders stretch like rubber when you pull past the end.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/calendar.webp" width="100%" alt="The calendar with the events of a day">
+
+**Calendar**<br>Your Google, iCloud and Outlook calendars, and events of your own. Click a day to see it.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/event.webp" width="100%" alt="Writing an event">
+
+**New events**<br>Type “Dinner 7pm-9pm” and press Enter. It can repeat, and a click on another day moves it.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/weather.webp" width="100%" alt="The weather page">
+
+**Weather**<br>Now, the next hours and the whole week, for the city you choose.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/wallpaper.webp" width="100%" alt="The wallpaper page">
+
+**Wallpaper**<br>Pick a picture and it spreads out from the pill. Choose any folder you like. Needs <code>awww</code>.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/sound.webp" width="100%" alt="The sound page">
+
+**Sound and camera**<br>Choose the speakers, the microphone and the camera, and mute what should be quiet.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/timer.webp" width="100%" alt="The timer">
+
+**Timer and stopwatch**<br>A drop falls out of the pill and becomes the timer. While it runs, it rests beside the pill as a small ball.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/activity.webp" width="100%" alt="The activity page">
+
+**Activity**<br>What runs and what it takes, by processor or by memory, in percent or in GB. Quit what is stuck.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/inbox.webp" width="100%" alt="The list of notifications">
+
+**Notifications**<br>A small card at the top right, and a list of the ones you missed. They are kept in memory only and never written to the disk.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/login.webp" width="100%" alt="Logging in to a college network">
+
+**College and work Wi-Fi**<br>Networks that ask for an email and a password, and the sign-in pages of cafés and hotels.
+
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/bluetooth.webp" width="100%" alt="The Bluetooth page">
+
+**Bluetooth**<br>Connect, pair and see the battery. The pill tells you when headphones, a controller or a USB device arrives.
+
+</td>
+</tr>
+</table>
+
+### And the small things
+
 - **Camera and microphone dots.** Green while an app uses the camera, orange while it listens, red while you are muted.
-  `angland mic` mutes the microphone.
-- **Music in the pill.** While something plays, the cover stands beside the time and the date. Glance shows the
-  bars. A click opens the player.
-- **Liquid Glass.** The edges bend and split the light of whatever is behind them. It needs Hyprland with the hyprglass
-  plugin and one line in your config, which Settings gives you. Without it you get a clean blur.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
 - **Fullscreen.** Films and games get the screen to themselves; a ringing timer still comes through.
-- **Every monitor.** The island is where you work; the others show the time. Settings > Position can make them all the same.
-- **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
+- **Every monitor.** The island is where you work; the others show the time.
+- **Liquid Glass.** The edges bend and split the light behind them. This needs Hyprland with the hyprglass plugin and one line in
+  your config, which Settings gives you. Without it you get a clean blur.
+- **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 45 MB of memory.
 
 **On the way:** battery and charging.
 
 > [!NOTE]
-> Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
+> Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work. The login for
+> college networks was tested with a stand-in, not yet on a real campus.
 
 ## Install
 
-On Arch Linux, get what it needs:
+### Linux
+
+You need a Wayland desktop with layer-shell. Hyprland is the one it is made for. On Arch Linux, get what it takes:
 
 ```bash
 sudo pacman -S --needed git base-devel cmake ninja wayland libglvnd vulkan-headers vulkan-icd-loader pipewire \
@@ -97,16 +181,26 @@ git pull && ./install.sh     # update, then: angland quit && angland
 ```
 </details>
 
+On another distribution the packages have other names; the rest is the same.
+
+### macOS
+
+Angland does not run on a Mac. It draws on a part of Wayland that macOS does not have, and gets its music, sound and Wi-Fi from
+Linux services, so this would be another program and not a build option. For a Mac there is
+[Boring Notch](https://github.com/TheBoredTeam/boring.notch), which is free and open source.
+
 ## Use it
 
 | Do this | To |
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
-| Scroll on the pill | Change the volume |
 | Middle-click the pill | Mute the sound |
-| Drag it left or right | Switch between the clock, the tools and Glance, your own page |
+| Drag it left | See Glance, your own page |
+| Drag it right | See the tools |
 | Drag it up | Hide it |
+| Point at a notification | Read all of it |
+| Press <kbd>N</kbd> in the calendar | Write a new event |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
 
 ## Keybinds
@@ -136,9 +230,28 @@ bind = SUPER SHIFT, F, exec, angland toggle
 
 `angland help` lists all commands.
 
+## Plugins
+
+<img src="docs/images/settings-plugins.webp" width="100%" alt="The plugins page of the settings">
+
+Add a reading or a button of your own beside the time, in Glance or with the tools. A plugin is a folder with a `plugin.json` and a
+script in any language. This one shows how long the computer has been on:
+
+```json
+{
+	"name": "Uptime",
+	"icon": "stopwatch",
+	"run": ["sh", "-c", "awk '{printf \"%d h\\n\", $1 / 3600}' /proc/uptime"],
+	"every": 60
+}
+```
+
+Put it into `~/.config/angland/plugins/uptime/`, then switch it on in **Settings > Plugins**. [The guide](docs/PLUGINS.md) has the rest.
+A plugin can do whatever you can, so switch on only what you trust.
+
 ## Settings
 
-<img src="docs/images/settings.png" width="100%" alt="The settings window">
+<img src="docs/images/settings.webp" width="100%" alt="The settings window">
 
 Open **Angland Settings** from your launcher, or run `angland settings`. Changes show right away. They are stored in
 `~/.config/angland/config.json`, which you can edit by hand too.
@@ -152,6 +265,14 @@ Open **Angland Settings** from your launcher, or run `angland settings`. Changes
 - **Liked songs from Spotify.** `angland-spotify-setup` adds the heart button through Spicetify; `--remove` takes it out.
 - **Something else?** [Open an issue](https://github.com/Angthebender/angland/issues). To help build it, read
   [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Inspired by
+
+- **Apple's Dynamic Island**, for the idea of one shape that is always there and becomes what you need.
+- **[Tide Island](https://github.com/enhaoswen/Tide-Island-New)** by Swen Enhao and Elham Sadiqi, the island for Hyprland that
+  Angland started from.
+- **[Alcove](https://tryalcove.com)** and **[Boring Notch](https://github.com/TheBoredTeam/boring.notch)**, which showed how well
+  this fits a desktop.
 
 ## License
 

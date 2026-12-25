@@ -345,7 +345,7 @@ string_view get_login_domain(string_view user) {
 		   return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.');
 	   }))
 		return {};
-	// The servers are often beside the one for mail, "radius.cuny.edu". But never as wide as "ac.uk".
+	// The servers are often beside the one for mail, "radius.college.edu". But never as wide as "ac.uk".
 	const string_view parent{domain.substr(domain.find('.') + 1)};
 	const size_t      dot{parent.find('.')};
 	if(dot == string_view::npos || (parent.find('.', dot + 1) == string_view::npos && dot <= 3 && parent.size() - dot - 1 == 2))

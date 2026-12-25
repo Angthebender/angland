@@ -20,7 +20,7 @@ void expect(string_view user, string_view domain) {
 }
 
 int main() {
-	expect("first.last99@login.cuny.edu", "cuny.edu");
+	expect("first.last99@login.college.edu", "college.edu");
 	expect("me@stanford.edu", "stanford.edu");
 	expect("me@cs.ox.ac.uk", "ox.ac.uk");
 	expect("me@york.ac.uk", "york.ac.uk"); // never all of ac.uk
@@ -30,7 +30,7 @@ int main() {
 	expect("me@", "");
 	expect("me@localhost", "");
 	expect("me@evil.com;x.edu", "");
-	expect("a@b@login.cuny.edu", "cuny.edu");
+	expect("a@b@login.college.edu", "college.edu");
 	printf(failures ? "wifi: %d failed\n" : "wifi: ok\n", failures);
 	return failures != 0;
 }
