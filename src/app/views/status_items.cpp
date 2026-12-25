@@ -18,8 +18,9 @@ using Object::Handle;
 
 namespace {
 
-constexpr float k_dot{8.f};
+constexpr float k_dot{6.f};
 constexpr float k_dot_gap{4.f};
+constexpr float k_dot_alpha{.85f}; // they glow for hours, so not at full strength
 constexpr float k_end{11.f}; // from the last sign to the end of the pill
 constexpr float k_dot_start{.4f}; // scale a dot grows from
 constexpr auto  k_leave{std::chrono::milliseconds{180}};
@@ -69,10 +70,12 @@ float get_room() {
 }
 
 Handle make_dot(const Color& color, const bool is_new) {
+	auto rgba{color.get_rgba()};
+	rgba[3] = k_dot_alpha;
 	const Handle dot{make_fixed(context->create_rect(n.group_,
 		Object::RectDesc{
 			.frame_  = {.width_ = k_dot, .height_ = k_dot},
-			.color_  = color,
+			.color_  = rgba,
 			.radius_ = k_dot * .5f,
 		}))};
 	if(is_new) {
