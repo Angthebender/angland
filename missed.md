@@ -266,6 +266,14 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-170 · P2 · closed · the wallpaper page flashed a blue block when it opened
+Seen while filming on 2026-12-25: the ring around the chosen picture is a solid shape, and it was there before the picture. It now waits for the picture.
+Closed 2026-12-25: filmed again at a quarter of the speed (`shoot.sh burst wallpaper`), no blue block in the frames looked at.
+
+### M-171 · P2 · lesson · the README preview was choppy
+The director saw it. The old one ran at about 18 pictures a second. Now 50, rendered at 50 and not thinned out from 60. Two traps: `libwebp_anim` leaves
+ghost blocks on slow gradients (use `libwebp`, whole frames), and filming live drops frames (film at a quarter of the speed).
+
 ### M-169 · P3 · open · parts of the polish pass that were not watched
 UNVERIFIED on 2026-12-25: the Sound page going back when PipeWire refuses a device (MF-25), a device renamed while the page is open (MF-24), the cover
 check after a drag (MF-16), the bolt in Control Center with a real battery (MF-10), and systemd reading exit code 3 (MF-45; the code itself was seen).
