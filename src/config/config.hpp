@@ -64,6 +64,16 @@ struct DeviceIcon {
 	bool operator==(const DeviceIcon&) const = default;
 };
 
+/// @brief One entry of `plugins`: where a plugin shows. Without a place it does not run.
+struct PluginPlace {
+	std::string id{}; // the name of its folder
+	bool        glance{};
+	bool        pill{};
+	bool        tools{};
+
+	bool operator==(const PluginPlace&) const = default;
+};
+
 /// @brief Values of `resting_page`. An unknown value means the time.
 inline constexpr std::string_view k_resting_time{"time"};
 inline constexpr std::string_view k_resting_glance{"glance"};
@@ -126,6 +136,9 @@ struct AnglandConfig {
 	uint8_t custom_workspaces{5};
 	// Logical pixels between custom page items.
 	uint8_t custom_gap{14};
+
+	// Plugins that are switched on, in the order they show. None runs before the user put it somewhere.
+	std::vector<PluginPlace> plugins{};
 
 	bool operator==(const AnglandConfig&) const = default;
 };

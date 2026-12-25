@@ -5,6 +5,7 @@
 #include <QFileSystemWatcher>
 #include <QList>
 #include <QObject>
+#include <QVariantList>
 #include <QString>
 #include <QTimer>
 #include <QVariantMap>
@@ -41,6 +42,8 @@ class ConfigStore : public QObject {
 	// What the user adds to hyprland.lua so that Hyprland loads the glass.
 	Q_PROPERTY(QString glass_line READ get_glass_line CONSTANT)
 	Q_PROPERTY(bool twenty_four_h READ get_twenty_four_h WRITE set_twenty_four_h NOTIFY changed)
+	// One map per plugin that is installed: id, name, description, glance, pill, tools.
+	Q_PROPERTY(QVariantList plugins READ get_plugins NOTIFY changed)
 	Q_PROPERTY(bool memory_in_bytes READ get_memory_in_bytes WRITE set_memory_in_bytes NOTIFY changed)
 	Q_PROPERTY(QList<int> custom_items READ get_custom_items WRITE set_custom_items NOTIFY changed)
 	Q_PROPERTY(int custom_interval READ get_custom_interval WRITE set_custom_interval NOTIFY changed)
@@ -113,6 +116,11 @@ public:
 	GlassState get_glass_state() const { return glass_state_; }
 	QString    get_glass_line() const;
 	bool       get_twenty_four_h() const { return config_.twenty_four_h; }
+	QVariantList get_plugins() const;
+	/// @brief Shows a plugin in a place, "glance", "pill" or "tools", or takes it away there.
+	Q_INVOKABLE void set_plugin(const QString& id, const QString& place, bool is_on);
+	/// @brief Opens the folder where the user puts plugins, and creates it first.
+	Q_INVOKABLE static void open_plugin_folder();
 	bool       get_memory_in_bytes() const { return config_.memory_in_bytes; }
 	QList<int> get_custom_items() const;
 	int        get_custom_interval() const { return config_.custom_interval; }

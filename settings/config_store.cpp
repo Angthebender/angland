@@ -1,6 +1,14 @@
 #include "config_store.hpp"
 
 #include <algorithm>
+#include <filesystem>
+
+#include <QDesktopServices>
+#include <QUrl>
+
+#include "backend/plugins/manifest.hpp"
+
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -257,6 +265,42 @@ void ConfigStore::copy(const QString& text) {
 
 void ConfigStore::set_twenty_four_h(bool value) {
 	update(config_.twenty_four_h, value);
+}
+
+QVariantList ConfigStore::get_plugins() const {
+	QVariantList out{};
+	for(const Plugin::Manifest& m : Plugin::find_all(std::filesystem::path{ANGLAND_RESOURCE_DIR} / "plugins")) {
+		const auto it{std::ranges::find(config_.plugins, m.id_, &Config::PluginPlace::id)};
+		const auto place{it == config_.plugins.end() ? Config::PluginPlace{} : *it};
+		out.append(QVariantMap{
+			{"id", QString::fromStdString(m.id_)},
+			{"name", QString::fromStdString(m.name_)},
+			{"description", QString::fromStdString(m.description_)},
+			{"glance", place.glance},
+			{"pill", place.pill},
+			{"tools", place.tools},
+		});
+	}
+	return out;
+}
+
+void ConfigStore::set_plugin(const QString& id, const QString& place, bool is_on) {
+	auto       next{config_.plugins};
+	const auto name{id.toStdString()};
+	auto       it{std::ranges::find(next, name, &Config::PluginPlace::id)};
+	if(it == next.end())
+		it = next.insert(next.end(), Config::PluginPlace{.id = name});
+	(place == "glance" ? it->glance : place == "pill" ? it->pill : it->tools) = is_on;
+	if(!it->glance && !it->pill && !it->tools)
+		next.erase(it);
+	update(config_.plugins, std::move(next));
+}
+
+void ConfigStore::open_plugin_folder() {
+	const auto      folder{Plugin::get_user_folder()};
+	std::error_code error{};
+	std::filesystem::create_directories(folder, error);
+	QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdString(folder.string())));
 }
 
 void ConfigStore::set_memory_in_bytes(bool value) {

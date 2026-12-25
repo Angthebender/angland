@@ -57,7 +57,218 @@ Fix: commit
 Evidence:
 ```
 
+## UX audit, 2026-12-25
+
+Asked for by the director. Every page was opened and used in private nested Hyprland rigs, with made-up Wi-Fi and Bluetooth, on the build
+of commit `0a8dced`. Nothing was fixed. Entries are `UX-` so that they do not clash with the M-numbers. Pictures: `build/uxaudit/shots/`.
+**Do these first:** UX-01, UX-02, UX-03, UX-05, UX-06.
+
+### Consider removing or merging: things with a shape of their own
+DESIGN section 1 says "One object. Nothing pops up beside it". Six things do not keep to that. Each needs the director's yes or no.
+
+| What | What it does now | Proposal |
+| --- | --- | --- |
+| Volume popup over Glance | Throws the whole row away for a small pill, then brings it back | **Remove** when Glance shows the volume (UX-02) |
+| Volume popup over the clock | The clock turns into a bar | Keep. It is the pill itself, as on the iPhone |
+| Card "JBL Flip 6 Connected" | Also comes for a device you just connected on the Bluetooth page | **Remove** in that case (UX-26). Keep it for all others |
+| Notification card, top right | A second pill, far from the island | Decide: let it grow out of the pill, or keep it and change DESIGN section 1, which forbids it |
+| Timer page | The only page that hangs below the pill as a second panel | Decide: open in the pill like the other pages, or keep the drop as the one exception |
+| Timer ball | A second small circle beside the pill | Keep. The iPhone does the same with two activities |
+
+### P1: fix first
+
+### UX-01 · P1 · design · the volume has two different icons, and one is fat
+Popup and sliders draw a hollow speaker with thick lines (`resource/volume-icons`, about 23 x 18 px in the popup). Glance draws a solid,
+smaller one with thin waves (`resource/custom-icons/volume-*`, 17 x 14 px). The waves of the hollow one also run into the speaker.
+Should be: one drawing everywhere, the solid one, and only its size changes. Then delete the other set.
+Where: `k_volume` in `sysinfo.cpp`, `show_glyph()` in `levels.cpp`, `k_volume_waves` in `custom_view.cpp`. Picture: `zoom.png`. Law: consistency.
+
+### UX-02 · P1 · design · the volume popup replaces a pill that already shows the volume
+With Glance at rest, one volume step shrinks the 640 px row to a 212 px bar, and 1.25 s later it grows back. Time, music and workspaces are
+gone meanwhile, for a number that was already there. Picture: `s25.png`.
+Should be: with Volume in Glance, change it in place: the icon and number light up, or a thin bar runs under them. No resize.
+Where: `sysinfo.cpp`, where the popup opens. Laws: things stay in place (DESIGN 1.4), one object (1.1).
+
+### UX-03 · P1 · design · a click that just misses a button closes the whole page
+Any click on empty space inside an open page closes it. Clicked on a 31 px grid: 25 of 74 points in Control Center, 35 of 55 on the Bluetooth
+page and 29 of 44 in the player closed it (the grids do not reach the last rows). It happened by accident several times in this audit, beside
+the Wi-Fi switch, the month title and the Timer tab. On the password page it also throws away what was typed.
+Should be: empty space inside does nothing. Esc, a click outside and the same key again close it. Give small controls a larger click area.
+Where: `on_bg_click()` in `state_manager.cpp`. README ("Click again to close") changes with it. Laws: Fitts, forgiveness.
+
+### UX-04 · P1 · gap · changing the volume shows nothing while the player or calendar is open
+Volume keys pressed over the player and over the calendar: the sound changes, the screen does not. Only Control Center and Sound show it.
+DESIGN section 2 says the popup "shows inside" an open page. Most missed in the player, where people change the volume.
+Should be: a slim bar inside the open page for 1.25 s, or a volume bar in the player. Law: visible system status.
+
+### UX-05 · P1 · bug · an urgent notification waits behind an ordinary one
+"Backup finished", and 0.3 s later a critical "Battery: Plug in now": the battery warning came only after the first card had left, over 4 s
+later. DESIGN section 2 puts critical first. It also looks exactly like an ordinary card.
+Should be: it replaces the card at once, the ordinary one waits, and it has a red or orange picture.
+Where: `on_message()` in `notification_view.cpp` shows the next card only `if(!current)`. Picture: `s24.png`.
+
+### UX-06 · P1 · bug · rows move under the pointer, so you pick the wrong one
+Wi-Fi: an error line ("This network needs a saved profile") pushes the list down by 17 px. The next click, where "Old Router WEP" had been, chose
+"WPA3 Only". Bluetooth: a device that gets paired jumps up the list, and another one lands under the pointer.
+Should be: the message goes into the row it is about, and the order stays until the pointer leaves the list. Related: roadmap 6 and 7.
+Pictures: `s13.png`, `s7.png`. Law: stability.
+
+### UX-07 · P1 · gap · joining a Wi-Fi network shows no sign of work
+After Return in the password field nothing changes until it works or fails: no spinner, no "Joining…". An open network shows nothing either.
+There is no Join button and no way to see the password, though FEATURES asks for one. "Incorrect password" is plain white text.
+Should be: a Join button that turns into a spinner, an eye button, the error in red beside the field, and the old password selected.
+
+### UX-08 · P1 · design · text is too weak over a bright window
+Measured over white. Small text needs 4.5:1. Default tint: main text 4.2, secondary 2.97, faint 2.06. The director's own tint (47 %): 3.2, 2.4 and 1.8.
+Affected: section names, "Connected", the date, "Updated 2 min ago", locks, weekends. Same problem as M-055 and M-111, now with numbers.
+Should be: a darker tint when it is bright behind, and secondary text at 80 % or more. Roadmap 10 should move up.
+
+### UX-09 · P1 · gap · the Bluetooth page is blank when Bluetooth is off or missing
+Off, and with no adapter at all: a tall empty panel with a switch. No words, and without an adapter the switch still looks usable.
+Should be: "Bluetooth is off" with the switch, "No Bluetooth adapter" without it, and a panel only as high as that. Picture: `s23.png`.
+
+### UX-10 · P1 · design · clicking the clock without music leads to a dead end
+It opens "Not Playing. Your music will show up here", with nothing to do. DESIGN section 9 says a click on the clock opens Control Center and a right
+click opens Settings; the build and README do player and Control Center.
+Should be: the player if something plays, else Control Center. Then write one version into all three places.
+
+### P2: clearly off
+
+### UX-11 · P2 · bug · the volume pictures disagree about how loud it is
+10 %: no wave in the popup, one in Glance. 40 %: one and two. 67 %: two and three. At 0 % the sliders show the crossed speaker and the popup
+shows a plain one, the same as at 10 %. Muted, Glance still says "100%" beside the cross.
+Should be: one shared function: 0 = crossed, up to 33 % one wave, up to 66 % two, above that three. Muted shows the cross and no number.
+Where: `level_of()` in `sysinfo.cpp`, `glyph_of()` in `levels.cpp`, `wave_count()` in `custom_view.cpp`.
+
+### UX-12 · P2 · design · Esc and the back button do different things
+Control Center > Wi-Fi: back returns to Control Center, Esc closes everything. On the password and city pages Esc does go back one step.
+Should be: Esc is always one step back. Where: `handle_key()` in `state_manager.cpp`.
+
+### UX-13 · P2 · design · a saved, protected network looks like an open one
+The lock is hidden for saved networks, so "Home Fiber 5G" and an open café network look the same. That is a safety question.
+Should be: the lock always means "protected"; saved ones get a word or a check. Where: `set_visible(r.lock, …)` in `cc_wifi.cpp`.
+
+### UX-14 · P2 · bug · Control Center says "off" for a moment every time it opens
+Wi-Fi and Bluetooth appear with a line through them on a blue circle and only then turn on, though both were on all along (`f_3.png` to `f_6.png`).
+Should be: open in the true state. The animation belongs to a click only.
+
+### UX-15 · P2 · design · the Night Mode button is a crescent, and "off" is drawn in two ways
+On Apple devices the crescent means Do Not Disturb; warm light is a sun. Here it sits right beside the bell, which is Silent. The bell is plain when
+its button is off, the moon is crossed out when off, so one of the two always looks wrong.
+Should be: a sun with a small moon for Night Mode, and the same rule for both: plain when off, filled circle when on. `control_center.cpp`.
+
+### UX-16 · P2 · design · the timer wheels turn the wrong way round
+With 5 min chosen, 6 stands above and 4 below. On the iPhone the smaller number is above. Scrolling down makes the time shorter.
+Should be: 4 above, 6 below, and scrolling down goes up in time. Where: `timer_view.cpp`. Law: Jakob (what people know from elsewhere).
+
+### UX-17 · P2 · design · the password page keeps the height of the list
+One field at the top of a 420 px panel, more than half of it empty. DESIGN section 3: "Height follows content". Shrink it, as Weather's city page does.
+
+### UX-18 · P2 · design · the Bluetooth and Wi-Fi pages say the same thing three times
+Heading "Connected", line "Connected · 82%", button "Disconnect". Wi-Fi: "Current Network", "Connected" and a check.
+Should be: no "Connected" line, only "82 %"; and the button shows when you point at the row. DESIGN 1.6: "If in doubt, remove it".
+
+### UX-19 · P2 · gap · nothing in Glance shows that it can be clicked
+DESIGN says a click on the weather opens its page, but pointing at any item changes nothing (seen; the clicks were not tried). The tools light up;
+items of Glance that can be clicked should too.
+
+### UX-20 · P2 · bug · Glance changes its width with the volume
+0 %, 34 % and 100 % give three widths, and every item moves sideways. CPU and memory got room for their digits in M-127; volume needs room for three.
+
+### UX-21 · P2 · gap · the pages beside the clock are hidden, and the pill gets stuck on Tools
+Nothing tells you that Tools and Glance are one swipe away. After opening Tools the pill was still there 12 s later, without the time.
+Should be: small page dots while dragging and on pointing, and back to the resting page after about 10 s without the pointer.
+
+### UX-22 · P2 · design · the date and time are written in several ways
+"2:10 pm Fri Dec 25" with music, "Fri Dec 25 2:10 pm" in Glance, "Fri, Dec 25" in Control Center; "2:11 pm" on the clock and "12 PM" in the weather.
+Should be: one function for each, used everywhere. The hours of the weather begin with "Now".
+
+### UX-23 · P2 · design · with music, the date appears for no reason, and nothing shows that it plays
+Cover, time and date. The date has nothing to do with the music, and the cover alone looks like a picture.
+Should be: cover left, time, bars right, no date. Cost: DESIGN section 8 left the bars out so that the pill never redraws. That is a real trade.
+
+### UX-24 · P2 · bug · closing the paused player drops the cover at once
+DESIGN section 8 says that it stays for 8 s after a pause. Pause, Esc: only the time is left. Related: M-136.
+
+### UX-25 · P2 · gap · a running timer cannot be seen while Control Center is open
+The ball goes into the page and nothing in the page shows it. A ringing timer does get a row at the bottom; give a running one the same small row.
+
+### UX-26 · P2 · design · a card for something you just did yourself
+"JBL Flip 6 Connected" came seconds after it had been connected, and shown as connected, on the Bluetooth page. Drop the card if that page showed it.
+
+### UX-27 · P2 · gap · waiting notifications give no sign
+Three arrive together: the first shows for five seconds, and nothing says that two more wait. Show "+2" at the right end of the card.
+
+### UX-28 · P2 · design · the icons are not one family
+Hollow and thin (bell, moon, Wi-Fi), solid and heavy (gear), half solid (calendar, picture). The gear is the heaviest thing in every row. Control
+Center has two bells with different meanings: Silent, and the list. Should be: one line weight, a lighter gear, and a tray icon for the list.
+
+### UX-29 · P2 · bug · an emoji in a network name is a white block
+"Émile's iPhone" with a phone emoji ends in a white bar. Noto Color Emoji is installed, so it is probably painted over in the color of the text; not traced.
+
+### UX-30 · P2 · gap · clicking the artwork closes the player
+On the iPhone it opens the app. Should do the same here (MPRIS has `Raise`), with a small press effect.
+
+### P3: polish
+
+### UX-31 · P3 · design · Control Center cuts names too early
+"Home Fib…", "AirPods…" and even "Unavaila…". Drop the arrow or use smaller text (M-056). Never cut our own words: "None" fits.
+
+### UX-32 · P3 · bug · the stretched volume bar slides over the output button
+Pulled past 100 % in Control Center, the white bar covers part of the round button beside it. Let the button move along, or stretch less.
+
+### UX-33 · P3 · design · "No notifications" is a button to an empty page
+Hide the row when there is nothing, or show it without the arrow.
+
+### UX-34 · P3 · design · the calendar does not answer
+Without a connected calendar, pointing at or clicking a day does nothing. The title goes back to today, but nothing tells you. Show a "Today" button
+when another month is open.
+
+### UX-35 · P3 · design · lists are cut through the middle of a row
+Wi-Fi and Bluetooth end in half a line of text. Fade the last 16 px, or end between two rows.
+
+### UX-36 · P3 · design · the number in the calendar icon is 9 px
+DESIGN section 10: never under 11 px. Where: `k_day_font` in `tools_view.cpp`.
+
+### UX-37 · P3 · design · the city search waits for Return
+Typing "paris" shows nothing until Return. Search by itself after a short pause, as Weather on the iPhone does.
+
+### UX-38 · P3 · design · Settings has pages with a single switch
+Clock and Notifications have one switch each, Advanced two rows. Clock could go into Glance, and Advanced into About. Notifications still says "The pill opens
+for them", but since `inbox` they are a card at the top right.
+
+### UX-39 · P3 · design · switches wait for the system before they move
+With a Bluetooth service that took 0.4 s, the switch stayed blue until the answer. It should move at once and go back if it fails. Law: Doherty.
+
+### Which rules are broken where
+| Rule | In plain words | Entries |
+| --- | --- | --- |
+| Consistency | The same thing looks and works the same everywhere | 01, 11, 12, 15, 22, 24, 28 |
+| Visible status | Always show what is going on | 04, 07, 09, 14, 21, 23, 25, 27, 39 |
+| Fitts, forgiveness | Easy to hit, and a miss costs nothing | 03, 06, 32 |
+| Jakob | Works as people know it from other devices | 10, 15, 16, 30, 37 |
+| Things stay in place | Nothing jumps or moves without need | 02, 06, 20 |
+| Less is more | No repeats, no dead ends, no extra shapes | 02, 10, 17, 18, 26, 33, 38 |
+| Readable | Enough contrast, never tiny, never cut | 08, 29, 31, 35, 36 |
+| Shows what can be done | You can see what is clickable | 19, 21, 34 |
+| Prevents mistakes | Safety and urgency are clear | 05, 13 |
+
+### What already feels right: do not touch
+The shape opening from the pill, the player's layout and seek bar, the tools lighting up, the sound page with its blue "Muted", the stopwatch with laps, clearing the
+notifications, the wallpaper page, fullscreen making way, and hiding and coming back at the top edge. No crash in the whole audit.
+
+### Not tested
+- Real Wi-Fi, Bluetooth, headphones, a touchpad, a battery, brightness (this computer has no backlight) and Liquid Glass with hyprglass.
+- The Wi-Fi page while off or without an adapter. The color of Night Mode, which a screenshot cannot show. Events of a connected calendar.
+- Changing the options in Settings: its pages were opened and read, not every control was used. Focus with Tab.
+- The Activity page and plugins, which are newer than the tested build. Motion was judged from single frames, not by eye on a screen.
+- Not literally every pixel: a click every 31 px in Control Center and the player and every 38 px on Bluetooth, and the buttons by hand elsewhere.
+
 ## Open
+
+### M-161 · P2 · question · the director says scrolling on the pill does not change the volume
+Their island runs from `build/prefix`, which is v1; scrolling came with v2 and worked in the rig (2026-12-25). Ask again once v2 is installed.
+The README leaves it out until then.
 
 ### M-160 · P2 · untested · the Quit button of the Activity page
 `tests/processes_test.cpp` ends its own child, refuses essential programs and a number that now belongs to another process.

@@ -82,6 +82,7 @@ add_subdirectory(src/backend/bluetooth)
 add_subdirectory(src/backend/privacy)
 add_subdirectory(src/backend/calendar)
 add_subdirectory(src/backend/weather)
+add_subdirectory(src/backend/plugins)
 add_subdirectory(src/backend/devices)
 add_subdirectory(src/backend/notifications)
 
@@ -104,10 +105,12 @@ set(SRC
         src/app/island.cpp
         src/app/activity.cpp
         src/app/card.cpp
+        src/app/plugins.cpp
         src/app/idle_pills.cpp
         src/app/inbox.cpp
         src/app/views/activity_view.cpp
         src/app/views/inbox_view.cpp
+        src/app/views/plugin_items.cpp
         src/app/drop.cpp
         src/app/drop_motion.cpp
         src/app/settings.cpp
@@ -182,6 +185,7 @@ target_link_libraries(angland_app PUBLIC
         angland_privacy
         angland_calendar
         angland_weather
+        angland_plugins
         angland_devices
         angland_notifications
 )
@@ -258,6 +262,10 @@ add_executable(processes_test tests/processes_test.cpp)
 target_link_libraries(processes_test PRIVATE angland_sysinfo)
 target_compile_options(processes_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME processes COMMAND processes_test)
+add_executable(plugins_test tests/plugins_test.cpp)
+target_link_libraries(plugins_test PRIVATE angland_plugins)
+target_compile_options(plugins_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME plugins COMMAND plugins_test)
 add_executable(glass_test tests/glass_test.cpp)
 target_link_libraries(glass_test PRIVATE angland_platform)
 target_compile_options(glass_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -269,6 +277,7 @@ if(ANGLAND_BUILD_VULKAN)
 endif()
 
 install(DIRECTORY resource/ DESTINATION ${CMAKE_INSTALL_DATADIR}/angland)
+install(DIRECTORY plugins DESTINATION ${CMAKE_INSTALL_DATADIR}/angland USE_SOURCE_PERMISSIONS)
 install(FILES integrations/spicetify/angland.js DESTINATION ${CMAKE_INSTALL_DATADIR}/angland/spicetify)
 install(PROGRAMS scripts/spotify-setup.py DESTINATION ${CMAKE_INSTALL_BINDIR} RENAME angland-spotify-setup)
 configure_file(angland.service.in angland.service @ONLY)

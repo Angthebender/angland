@@ -1,3 +1,4 @@
+#include "app/views/plugin_items.hpp"
 #include "app/views/clock_view.hpp"
 
 #include <chrono>
@@ -21,6 +22,8 @@ constexpr float k_alone_width{static_cast<float>(Island::k_rest_width)};
 constexpr float k_cover_gap{9.f};
 constexpr float k_date_gap{8.f};
 constexpr float k_end{15.f}; // from the date to the end of the pill
+constexpr float k_side{18.f}; // around the time and the plugins beside it
+constexpr float k_plugin_gap{12.f};
 constexpr float k_time_x{MusicParts::k_pill_art_margin + MusicParts::k_pill_art + k_cover_gap};
 
 struct Label {
@@ -36,6 +39,9 @@ Handle             page{};
 Handle             rest{}; // time and date
 Label              time_label{};
 Label              date_label{};
+PluginItems        plugins{};
+Handle             plugin_row{};
+float              plugin_width{}; // 0 while none is shown
 MusicParts::Cover  cover{};
 bool               has_music{};
 Timer::EventHandle next_tick{};
@@ -78,9 +84,10 @@ void place(Handle h, float x, bool should_animate) {
 
 void place_all(bool should_animate) {
 	const float left{ClockView::get_width() * -.5f};
-	const float time_x{has_music ? left + k_time_x : round(time_label.width_ * -.5f)};
+	const float time_x{has_music ? left + k_time_x : plugin_width > 0.f ? left + k_side : round(time_label.width_ * -.5f)};
 	place(time_label.cell_, time_x, should_animate);
 	place(date_label.cell_, time_x + time_label.width_ + k_date_gap, should_animate);
+	place(plugin_row, time_x + time_label.width_ + (has_music ? k_date_gap + date_label.width_ : 0.f) + k_plugin_gap, should_animate);
 	if(cover.group_)
 		context->set_prop(cover.group_, Prop::X, left + MusicParts::k_pill_art_margin);
 
@@ -92,6 +99,12 @@ void place_all(bool should_animate) {
 		context->cancel_animation(date_label.cell_, Prop::Opacity);
 		context->set_opacity(date_label.cell_, opacity);
 	}
+}
+
+void measure_plugins() {
+	context->set_visible(plugin_row, plugins.has_visible());
+	context->layout();
+	plugin_width = plugins.has_visible() ? ceil(context->get_frame(plugin_row).width_) : 0.f;
 }
 
 void update() {
@@ -132,9 +145,32 @@ void start(Object::Context& ctx, Handle arg_page, FontHandle arg_font, bool arg_
 	rest       = ctx.create_group(page, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = Widgets::k_page_height});
 	time_label = make_label(Panel::k_primary);
 	date_label = make_label(Panel::k_secondary);
+	plugin_row = ctx.create_group(rest, {.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = Widgets::k_page_height});
+	ctx.set_layout(plugin_row, Widgets::row(k_plugin_gap));
+	ctx.set_size_mode(plugin_row, Object::Axis::Horizontal, Object::SizeMode::Fit);
+	plugins.start(ctx, plugin_row, font, Plugins::Place::Pill);
+	measure_plugins();
 	update();
 	place_all(false);
 	schedule_next_tick();
+}
+
+void refresh_plugins() {
+	if(!rest || !plugins.refresh())
+		return;
+	const float width{get_width()};
+	measure_plugins();
+	place_all(false);
+	if(get_width() != width)
+		on_resize();
+}
+
+string get_plugin_at(float x) {
+	return rest ? plugins.get_at(x, k_plugin_gap * .5f) : string{};
+}
+
+bool has_margin() {
+	return !has_music && plugin_width == 0.f;
 }
 
 void stop() {
@@ -143,8 +179,10 @@ void stop() {
 	if(!rest)
 		return;
 	show_own_cover(false);
+	plugins.stop();
+	plugin_width = 0.f;
 	context->destroy(rest);
-	rest       = {};
+	rest = plugin_row = {};
 	time_label = {};
 	date_label = {};
 }
@@ -160,9 +198,11 @@ void set_music(bool arg_has_music, bool should_animate) {
 
 float get_width() {
 	// Even, so that the middle of the pill is a whole pixel.
-	return has_music && is_alive()
-		? 2.f * ceil((k_time_x + time_label.width_ + k_date_gap + date_label.width_ + k_end) * .5f)
-		: k_alone_width;
+	const float extra{plugin_width > 0.f ? k_plugin_gap + plugin_width : 0.f};
+	if(!is_alive() || has_margin())
+		return k_alone_width;
+	return 2.f * ceil((has_music ? k_time_x + time_label.width_ + k_date_gap + date_label.width_ + extra + k_end
+								 : max(k_side + time_label.width_ + extra + k_side, k_alone_width)) * .5f);
 }
 
 MusicParts::Layout get_cover_layout() {

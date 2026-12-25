@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "app/views/music_parts.hpp"
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
@@ -19,6 +21,15 @@ void stop();
 
 /// @brief Makes room for the cover and shows the date, or shows only the time.
 void set_music(bool has_music, bool should_animate);
+
+/// @brief Shows what the plugins say now.
+void refresh_plugins();
+
+/// @brief Returns the plugin at `x`, or an empty string.
+[[nodiscard]] std::string get_plugin_at(float x);
+
+/// @brief Returns true if the time stands alone, with an empty margin around it.
+[[nodiscard]] bool has_margin();
 
 /// @brief Returns the width of the page in pixels.
 [[nodiscard]] float get_width();

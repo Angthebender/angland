@@ -1,0 +1,6 @@
+{
+	"name": "Network speed",
+	"description": "What comes in right now, hidden while nothing does",
+	"icon": "arrows",
+	"run": ["./network.sh"]
+}

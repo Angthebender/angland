@@ -18,6 +18,7 @@
 #include "app/attention.hpp"
 #include "app/fullscreen.hpp"
 #include "app/calendars.hpp"
+#include "app/plugins.hpp"
 #include "app/clock_tools.hpp"
 #include "app/control.hpp"
 #include "app/island.hpp"
@@ -122,6 +123,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	Weather::append_poll_fds(fds);
 	const size_t weather_end{fds.size()};
 	Devices::append_poll_fds(fds);
+	const size_t devices_end{fds.size()};
+	Plugins::append_poll_fds(fds);
 
 	optional<nanoseconds> timeout{};
 	if(is_animating)
@@ -133,7 +136,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	const auto calendar_deadline{Calendars::get_next_deadline()};
 	const auto weather_deadline{Weather::get_next_deadline()};
 	const auto device_deadline{Devices::get_next_deadline()};
-	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline, device_deadline}) {
+	const auto plugin_deadline{Plugins::get_next_deadline()};
+	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline, device_deadline, plugin_deadline}) {
 		if(!deadline)
 			continue;
 		const nanoseconds left{max(nanoseconds{*deadline - steady_clock::now()}, 0ns)};
@@ -194,10 +198,17 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	}
 
 	{
-		const span<const pollfd> device_fds{fds.begin() + static_cast<ptrdiff_t>(weather_end), fds.end()};
+		const span<const pollfd> device_fds{fds.begin() + static_cast<ptrdiff_t>(weather_end), fds.begin() + static_cast<ptrdiff_t>(devices_end)};
 		if(ranges::any_of(device_fds, [](const pollfd& p) { return p.revents != 0; }) ||
 			(device_deadline && steady_clock::now() >= *device_deadline))
 			Devices::process(device_fds);
+	}
+
+	{
+		const span<const pollfd> plugin_fds{fds.begin() + static_cast<ptrdiff_t>(devices_end), fds.end()};
+		if(ranges::any_of(plugin_fds, [](const pollfd& p) { return p.revents != 0; }) ||
+			(plugin_deadline && steady_clock::now() >= *plugin_deadline))
+			Plugins::process();
 	}
 
 	if(fds[3].revents & POLLIN)

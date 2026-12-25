@@ -14,6 +14,7 @@
 #include "app/fullscreen.hpp"
 #include "app/idle_pills.hpp"
 #include "app/island.hpp"
+#include "app/plugins.hpp"
 #include "app/settings.hpp"
 #include "app/views/calendar_view.hpp"
 #include "app/views/cc_bt.hpp"
@@ -182,6 +183,10 @@ void on_bg_click(const Object::Event& e) {
 	if(e.button_ == Object::Button::Left) {
 		if(Island::get_state() == StateType::Device) {
 			StateManager::switch_state(DeviceView::is_bluetooth() ? StateType::Bluetooth : resting_state);
+			return;
+		}
+		if(const string plugin{SwipeView::get_plugin_at(e.x_)}; !plugin.empty()) {
+			Plugins::click(plugin);
 			return;
 		}
 		// The pill opens what it shows there, else the player.
@@ -889,6 +894,17 @@ void refresh_zone() {
 void switch_state(const StateType state) {
 	start_view(state, 0.f);
 	refresh_cover();
+}
+
+void refresh_plugins() {
+	SwipeView::refresh_plugins();
+	Island::request_redraw(true);
+}
+
+void rebuild_pill() {
+	const StateType state{Island::get_state()};
+	if(!is_hidden() && (state == StateType::Clock || state == StateType::Custom || state == StateType::Tools))
+		switch_state(state);
 }
 
 void refresh_size() {

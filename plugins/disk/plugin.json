@@ -1,0 +1,8 @@
+{
+	"name": "Free space",
+	"description": "What is left on the disk with your home folder",
+	"icon": "disk",
+	"run": ["./disk.sh"],
+	"every": 60,
+	"click": ["xdg-open", "."]
+}

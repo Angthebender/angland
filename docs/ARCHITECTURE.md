@@ -167,6 +167,13 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
 `.source`, as `wpctl set-default` does; the session manager moves the sound, remembers it, and picks another when it is unplugged.
 `audio.cpp` makes the readable names (`tests/audio_test.cpp`).
 
+## Plugins
+`src/backend/plugins` reads a `plugin.json` and runs its program; `src/app/plugins.cpp` keeps those that the config gives a place.
+- A plugin is a process in a session of its own with only its output connected. Nothing of it is loaded into the island.
+- `Runner` ends what takes longer than 10 s, waits 2, 4, 8... s after a failure and gives up after six, reads four times a second at most
+  and keeps one line of 1 KiB. Switching it off or quitting kills the whole session of the plugin.
+- It is not a sandbox: a plugin can do what the user can. So nothing runs before it is switched on in Settings.
+
 ## Notifications
 `src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them on `Card`,
 a layer surface of its own at the top right that exists only while one is shown, and `Inbox` keeps them in memory for `InboxView`.
