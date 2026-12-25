@@ -54,6 +54,9 @@ std::optional<Volume> get_volume();
 /// @brief Sets the default sink's volume, binding its device on first use.
 void set_volume(float level);
 
+/// @brief Mutes or unmutes the default sink.
+void set_muted(bool is_muted);
+
 /// @brief Unbinds the device bound by set_volume().
 void release_control();
 

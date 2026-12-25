@@ -29,6 +29,13 @@ void start(Object::Handle bg);
 /// @brief Hides the OSD and destroys its nodes.
 void stop();
 
+/// @brief Turns the volume by a distance scrolled on the pill, and shows it.
+/// Returns how far that went past the quietest (negative) or loudest (positive) level, in the same pixels.
+[[nodiscard]] float turn_volume(float dy);
+
+/// @brief Mutes or unmutes the sound; the change opens the OSD.
+void toggle_mute();
+
 /// @brief Returns the OSD width in pixels for the current kind.
 [[nodiscard]] uint32_t get_width();
 

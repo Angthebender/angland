@@ -35,13 +35,19 @@ constexpr size_t k_max_channels{64};
 
 // Hardware volume belongs to the card's active route; writing the node alone would bypass the mixer and
 // not be remembered by the session manager. Bound only while the volume is being controlled.
+/// What to write to the sink; what is left out stays as it is.
+struct Wanted {
+	optional<float> level_{};
+	optional<bool>  is_muted_{};
+};
+
 struct Card {
 	pw_device*      proxy_{};
 	spa_hook        hook_{};
 	int             sync_{};
 	bool            is_ready_{}; // the routes known so far are complete
 	optional<int>   route_{};
-	optional<float> pending_{};
+	optional<Wanted> pending_{};
 };
 
 pw_loop*     loop{};
@@ -129,29 +135,30 @@ const pw_node_events k_node_events{[] {
 	return e;
 }()};
 
-void add_volume_props(spa_pod_builder& b, float level) {
-	array<float, k_max_channels> vols{};
-	const float                  peak{level * level * level};
-	ranges::transform(balance, vols.begin(), [peak](float share) { return share * peak; });
-
+void add_volume_props(spa_pod_builder& b, const Wanted& wanted) {
 	spa_pod_frame frame{};
 	spa_pod_builder_push_object(&b, &frame, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
-	if(level > 0.f) {
+	if(wanted.is_muted_) {
 		spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
-		spa_pod_builder_bool(&b, false);
+		spa_pod_builder_bool(&b, *wanted.is_muted_);
 	}
-	spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
-	spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float, channel_count, vols.data());
+	if(wanted.level_) {
+		array<float, k_max_channels> vols{};
+		const float                  peak{*wanted.level_ * *wanted.level_ * *wanted.level_};
+		ranges::transform(balance, vols.begin(), [peak](float share) { return share * peak; });
+		spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
+		spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float, channel_count, vols.data());
+	}
 	spa_pod_builder_pop(&b, &frame);
 }
 
-void write_volume(float level) {
+void write_volume(const Wanted& wanted) {
 	alignas(8) array<uint8_t, 1024> buf{};
 	spa_pod_builder                 b{};
 	spa_pod_builder_init(&b, buf.data(), buf.size());
 
 	if(!card.route_) {
-		add_volume_props(b, level);
+		add_volume_props(b, wanted);
 		pw_node_set_param(node, SPA_PARAM_Props, 0, reinterpret_cast<const spa_pod*>(buf.data()));
 		return;
 	}
@@ -163,7 +170,7 @@ void write_volume(float level) {
 	spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_device, 0);
 	spa_pod_builder_int(&b, profile_device);
 	spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_props, 0);
-	add_volume_props(b, level);
+	add_volume_props(b, wanted);
 	spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_save, 0);
 	spa_pod_builder_bool(&b, true);
 	spa_pod_builder_pop(&b, &frame);
@@ -316,8 +323,8 @@ void on_core_done(void*, uint32_t id, int seq) {
 	if(id != PW_ID_CORE || !card.proxy_ || card.is_ready_ || seq != card.sync_)
 		return;
 	card.is_ready_ = true;
-	if(const auto level{exchange(card.pending_, nullopt)})
-		write_volume(*level);
+	if(const auto wanted{exchange(card.pending_, nullopt)})
+		write_volume(*wanted);
 }
 
 const pw_core_events k_core_events{[] {
@@ -467,19 +474,32 @@ optional<Volume> get_volume() {
 	return current;
 }
 
-void set_volume(float level) {
+void change(const Wanted& wanted) {
 	if(!node || !current)
 		return;
-	level = max(level, 0.f);
 	if(card_id != SPA_ID_INVALID && profile_device >= 0) {
 		if(!card.proxy_)
 			bind_card();
 		if(card.proxy_ && !card.is_ready_) {
-			card.pending_ = level;
+			// Both can wait for the card; the newer one of each kind counts.
+			Wanted& pending{card.pending_ ? *card.pending_ : card.pending_.emplace()};
+			if(wanted.level_)
+				pending.level_ = wanted.level_;
+			if(wanted.is_muted_)
+				pending.is_muted_ = wanted.is_muted_;
 			return;
 		}
 	}
-	write_volume(level);
+	write_volume(wanted);
+}
+
+void set_volume(float level) {
+	level = max(level, 0.f);
+	change({.level_ = level, .is_muted_ = level > 0.f ? optional{false} : nullopt});
+}
+
+void set_muted(bool is_muted) {
+	change({.is_muted_ = is_muted});
 }
 
 void release_control() {

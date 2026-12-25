@@ -130,6 +130,11 @@ bool Animator::is_active(Object::Handle h, Prop p) const {
 	return ranges::any_of(entries_, [h, p](const Entry& e) { return e.h_ == h && e.prop_ == p; });
 }
 
+float Animator::get_velocity(Object::Handle h, Prop p) const {
+	const auto it{ranges::find_if(entries_, [h, p](const Entry& e) { return e.h_ == h && e.prop_ == p; })};
+	return it != entries_.end() && it->mode_ == Mode::Spring ? it->velocity_ : 0.f;
+}
+
 std::optional<float> Animator::get_target(Object::Handle h, Prop p) const {
 	for(const Entry& e : entries_)
 		if(e.h_ == h && e.prop_ == p)

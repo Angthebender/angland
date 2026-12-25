@@ -5,11 +5,13 @@
 **Done**
 - v1.0.0 tagged and pushed; baseline in `PERF.md`
 - Plan in `ROADMAP.md`, rules in `CLAUDE.md`
+- 1 `scroll`: volume and mute on the pill, rubber stretch on pill and sliders
 
-**Next:** roadmap item 1, branch `scroll`
+**Next:** roadmap item 2, branch `fullscreen`
 
 **Good to know**
 - The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.
-- Test rig: `build/rig/up.sh NAME`, `. build/rig/NAME/env.sh`, `build/rig/isl.sh BINARY`, `build/rig/down.sh NAME`.
+- Test rig: `build/rig/up.sh NAME`, `. build/rig/enter.sh NAME`, `build/rig/isl.sh BINARY`, `build/rig/down.sh NAME`.
+- Sanitizer build: `build/v2-asan`. Its log always shows five leaked blocks from system libraries (M-128).
 - Commits carry no co-author or attribution line.
 - The goal ends only when a file named `STOP` exists in the repo root.

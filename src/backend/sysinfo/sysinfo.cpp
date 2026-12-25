@@ -128,6 +128,10 @@ void set_volume(float level) {
 	Pipewire::set_volume(level);
 }
 
+void set_muted(bool is_muted) {
+	Pipewire::set_muted(is_muted);
+}
+
 void set_brightness(float level) {
 	Backlight::set_brightness(level);
 }

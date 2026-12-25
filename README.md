@@ -101,6 +101,8 @@ git pull && ./install.sh     # update, then: angland quit && angland
 | --- | --- |
 | Click the pill | Open the music player |
 | Right-click the pill | Open Control Center |
+| Scroll on the pill | Change the volume |
+| Middle-click the pill | Mute the sound |
 | Drag it left or right | Switch between the clock, the tools and Glance, your own page |
 | Drag it up | Hide it |
 | Click again, or press <kbd>Esc</kbd> | Close what is open |
