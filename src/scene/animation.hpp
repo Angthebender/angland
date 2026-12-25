@@ -97,6 +97,9 @@ public:
 	/// @brief Returns the value the property is heading to, if it is animated.
 	[[nodiscard]] std::optional<float> get_target(Object::Handle h, Prop p) const;
 
+	/// @brief Returns how fast a spring moves the property, per second; 0 when none does.
+	[[nodiscard]] float get_velocity(Object::Handle h, Prop p) const;
+
 	/// @brief Returns true if no animations are running.
 	[[nodiscard]] bool is_empty() const { return entries_.empty(); }
 

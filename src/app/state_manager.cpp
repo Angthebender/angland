@@ -93,6 +93,12 @@ constexpr float k_lift_to_hide{14.f};  // how far up a drag has to go to hide th
 constexpr float k_hidden_clearance{6.f};
 constexpr float k_drop_widen_delay{150.f};
 
+// The pill is rubber where the volume ends: it gets longer and thinner, then springs back.
+constexpr float k_max_stretch{18.f};
+constexpr float k_thinning{.3f};       // height lost per pixel stretched
+constexpr float k_stretch_push{42.f};   // speed per pixel scrolled past the end
+constexpr float k_max_stretch_push{640.f};
+
 float anchor_top{};
 
 StateType resting_state{StateType::Clock}; // collapsed page to return to
@@ -171,13 +177,26 @@ void on_bg_click(const Object::Event& e) {
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : page);
 	} else if(e.button_ == Object::Button::Right) {
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : StateType::ControlCenter);
+	} else if(e.button_ == Object::Button::Middle && !is_expended(Island::get_state())) {
+		SysInfoView::toggle_mute();
 	}
 }
 
 void hover(bool is_on);
 
-void spring_to(const Prop p, const float to, const Spring& spring, const float delay = 0.f, AnimCallback on_done = {}) {
-	ctx.animate(Object::SAnimDesc{.h_ = bg, .to_ = to, .s_ = spring, .delay_ = delay, .p_ = p, .on_done_ = std::move(on_done)});
+void spring_to(const Prop p, const float to, const Spring& spring, const float delay = 0.f, AnimCallback on_done = {}, const float push = 0.f) {
+	ctx.animate(Object::SAnimDesc{
+		.h_ = bg, .to_ = to, .s_ = spring, .delay_ = delay, .p_ = p, .on_done_ = std::move(on_done), .velocity_ = push});
+}
+
+void on_pill_settled() {
+	if(ctx.is_animating(bg, Prop::W) || ctx.is_animating(bg, Prop::H))
+		return;
+	Island::set_priority(Island::k_priority_normal);
+	// Hover events were dropped during the transition; catch up with the pointer.
+	if(ctx.get_hovered() == bg)
+		hover(true);
+	Island::request_redraw(true);
 }
 
 // Width, height and corners share one spring, so the island always changes as one shape.
@@ -187,17 +206,8 @@ void resize(const StateSize& size, bool is_expended, const float delay = 0.f) {
 
 	AnimCallback on_done{};
 
-	if(!is_expended) {
-		on_done = [] {
-			if(ctx.is_animating(bg, Prop::W) || ctx.is_animating(bg, Prop::H))
-				return;
-			Island::set_priority(Island::k_priority_normal);
-			// Hover events were dropped during the transition; catch up with the pointer.
-			if(ctx.get_hovered() == bg)
-				hover(true);
-			Island::request_redraw(true);
-		};
-	}
+	if(!is_expended)
+		on_done = on_pill_settled;
 
 	const auto  width{static_cast<float>(size.width_)};
 	const auto  height{static_cast<float>(size.height_)};
@@ -207,6 +217,31 @@ void resize(const StateSize& size, bool is_expended, const float delay = 0.f) {
 	spring_to(Prop::W, width, spring, delay, on_done);
 	spring_to(Prop::H, height, spring, delay, on_done);
 	spring_to(Prop::Radius, size.radius_, spring, delay);
+}
+
+void stretch_pill(const float past) {
+	const StateSize size{size_of(Island::get_state())};
+	const auto      width{static_cast<float>(size.width_)};
+	const auto      height{static_cast<float>(size.height_)};
+	// The further it is stretched, the less it gives.
+	// Measured by the height, because the width may still be on its way to the popup's.
+	const float room{clamp(1.f - (height - ctx.get_frame(bg).height_) / (k_max_stretch * k_thinning), 0.f, 1.f)};
+	const float speed{max(-ctx.get_velocity(bg, Prop::H) / k_thinning, 0.f)}; // of the pushes before
+	const float push{clamp(abs(past) * k_stretch_push * room, 0.f, max(k_max_stretch_push - speed, 0.f))};
+	Island::set_priority(Island::k_priority_transition);
+	spring_to(Prop::W, width, Springs::k_rubber, 0.f, on_pill_settled, push);
+	spring_to(Prop::H, height, Springs::k_rubber, 0.f, on_pill_settled, -push * k_thinning);
+	spring_to(Prop::Radius, size.radius_, Springs::k_rubber, 0.f, {}, -push * k_thinning * .5f);
+	Island::request_redraw(true);
+}
+
+// Lists and sliders inside a page take their own scrolling; what reaches the pill is for the volume.
+void on_bg_scroll(const Object::Event& e) {
+	const StateType state{Island::get_state()};
+	if(is_expended(state) || state == StateType::Device || state == StateType::Notification)
+		return;
+	if(const float past{SysInfoView::turn_volume(e.dy_)}; past != 0.f && Island::get_state() == StateType::Osd)
+		stretch_pill(past);
 }
 
 void scale_bg(const float to, const Spring& spring = Springs::k_press) {
@@ -435,6 +470,7 @@ void init(const Resources& arg_resources) {
 	// Hover grows only the capsule: scaled content would move its items by fractions of a pixel each frame.
 	ctx.set_scale_inherited(bg, false);
 	ctx.on(bg, Object::EventType::HoverEnter | Object::EventType::HoverLeave, on_hovered);
+	ctx.on(bg, Object::EventType::Scroll, on_bg_scroll);
 
 	IdlePills::init(resources.main_font_);
 	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, [](const StateType state) {

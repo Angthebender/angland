@@ -222,7 +222,9 @@ White text needs a black tint of at least **54 %** to reach 4.5:1 over a pure wh
 - **Interruptible:** clicking mid-animation reverses it from the current position and speed.
 - Drags follow the pointer 1:1. On release use its velocity. Past the end, resist with a rubber band.
 - **Rubber band of a slider:** it gets longer by `d * 14 / (d + 14)`, with `d` = 0.55 x the distance past the end, and up to
-  3 px thinner. The other end stays put, the glyph keeps its shape, the value stays at its limit.
+  7 px thinner. The other end stays put, the glyph keeps its shape, the value stays at its limit.
+- **Rubber pill:** scrolling past silent or 100 % makes the whole pill up to 18 px longer and 5 px thinner, then it springs back on
+  `rubber`. Pushes do not add up, so its content always fits.
 - **First start:** a dot grows into the pill in place. **Hidden** (swipe up, or `angland hide`): it slides up behind the edge
   and the windows get its space. **Back:** it drops down as a dot and opens on the way.
 - Nothing lasts over 2 s **[HIG]**. HUD stays 1.25 s after the last change, notifications 5 s, paused while hovered.
@@ -298,7 +300,8 @@ Playing but silent: the same dots without redraws, until sound returns.
 | Click clock | Open Control Center |
 | Click outside or Escape | Close |
 | Horizontal drag or two-finger swipe | Change page, or skip track when music shows (setting) |
-| Scroll on the island | Volume |
+| Scroll on the pill | Volume, 5 % a notch; past the end it stretches. Panels ignore it |
+| Middle-click the pill | Mute |
 | Right-click | Settings |
 | Drag the pill up | Hide. Resting the pointer at the top edge for 120 ms brings it back |
 | Tab, arrows, Return | Move and activate in panels, with a visible focus ring |

@@ -457,6 +457,9 @@ public:
 	/// @brief Returns true if the property is animated.
 	[[nodiscard]] bool is_animating(Handle h, Prop p) const { return anim_.is_active(h, p); }
 
+	/// @brief Returns how fast a spring moves the property, per second; 0 when none does.
+	[[nodiscard]] float get_velocity(Handle h, Prop p) const { return anim_.get_velocity(h, p); }
+
 	/// @brief Returns the value an animated property is heading to.
 	[[nodiscard]] std::optional<float> get_anim_target(Handle h, Prop p) const { return anim_.get_target(h, p); }
 

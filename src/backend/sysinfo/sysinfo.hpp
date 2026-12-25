@@ -82,6 +82,9 @@ void remove_listener(Listener listener);
 /// @brief Sets the default sink's perceptual volume, 1.0 = 100%, keeping its balance; above zero it also unmutes.
 void set_volume(float level);
 
+/// @brief Mutes or unmutes the default sink and keeps its volume.
+void set_muted(bool is_muted);
+
 /// @brief Sets the backlight brightness 0..1; it never goes fully dark.
 void set_brightness(float level);
 

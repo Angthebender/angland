@@ -8,7 +8,7 @@ settings window. Those are not rebuilt.
 ## Now
 | # | Item | Branch | Work | Done when |
 | --- | --- | --- | --- | --- |
-| [ ] 1 | **Scroll on the pill changes the volume**, and a middle click mutes | `scroll` | S | A wheel notch over the resting pill moves the volume 5 %, the popup shows it, and lists still scroll |
+| [x] 1 | **Scroll on the pill changes the volume**, and a middle click mutes | `scroll` | S | A wheel notch over the resting pill moves the volume 5 %, the popup shows it, and lists still scroll. Past the end the pill and the sliders stretch like rubber |
 | [ ] 2 | **Fullscreen**: the island leaves for films and games, and a ringing timer or critical notification still shows | `fullscreen` | M | A fullscreen window hides it on that monitor only, 0 % CPU, and an alert appears above the window |
 | [ ] 3 | **Choose the sound output and microphone** in Control Center, with mute | `audio` | M | Click the speaker, pick a device, sound moves there; unplugging it falls back without an empty list |
 | [ ] 4 | **Lighter player**: 4.5 % CPU with loud music today | `player` | M | The same tone reads at most 2 % and the bars look the same in screenshots |

@@ -59,6 +59,13 @@ Evidence:
 
 ## Open
 
+### M-151 · P2 · untested · scrolling and muting on real hardware
+Found: 2026-12-25, lead. Seen in the rig with a virtual sink and pointer: one notch is 5 %, fast notches add up, middle click mutes, and the
+stretch at both ends, also under ASan. UNVERIFIED: a real sound card, where mute is written to the card's route; a touchpad.
+
+### M-152 · P3 · gap · volume keys do not stretch the pill at 100 %
+Found: 2026-12-25, lead. Hyprland's keys call `wpctl`; at the limit nothing changes, so the island hears nothing.
+
 ### M-147 · P1 · perf · the open player costs 4.5 % with a loud, busy tone, budget 2 %
 Found: 2026-12-25, lead, v1.0.0 baseline in the rig, twice 4.50 % and 134 wakeups/s (`PERF.md`). Related: M-008, M-037, M-138. Roadmap item 4.
 
