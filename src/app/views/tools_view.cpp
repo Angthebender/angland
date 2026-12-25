@@ -15,6 +15,7 @@
 #include "app/views/panel.hpp"
 #include "app/views/plugin_items.hpp"
 #include "app/weather.hpp"
+#include "backend/timer.hpp"
 
 using namespace std;
 using Object::EventType;
@@ -30,6 +31,8 @@ Object::Context* context{};
 FontHandle       day_font{};
 Handle           row{};
 Handle           weather{};
+Handle           day{}; // the number on the sheet
+Timer::EventHandle midnight{};
 
 struct PluginTool {
 	string id_{};
@@ -53,18 +56,31 @@ string_view get_glyph(ToolsView::Tool tool) {
 	unreachable();
 }
 
-// The sheet shows what day it is. The page never stays open over midnight for long enough to matter: it is built anew
-// each time the pill comes to rest on it.
+void on_midnight();
+
+// The sheet shows what day it is, and one timer turns the leaf.
 void write_day(Handle icon) {
 	if(!day_font.id_)
 		day_font = Api::load_font("Inter", k_day_font, Text::Weight::DemiBold);
 	const auto   today{chrono::floor<chrono::days>(chrono::current_zone()->to_local(chrono::system_clock::now()))};
-	const Handle text{Widgets::make_text(*context, icon, day_font, Panel::k_primary)};
+	if(!day)
+		day = Widgets::make_text(*context, icon, day_font, Panel::k_primary);
+	const Handle text{day};
 	context->text(text).set_text(to_string(static_cast<unsigned>(chrono::year_month_day{today}.day())));
 	const Widgets::Ink ink{Widgets::get_ink(day_font, "0")};
 	context->set_pos(text,
 		(k_glyph - context->text(text).get_texture_width()) / 2.f,
 		round(k_day_y - (ink.top_ + ink.bottom_) / 2.f));
+	const auto tomorrow{chrono::current_zone()->to_sys(chrono::local_time<chrono::seconds>{today + chrono::days{1}}, chrono::choose::latest)};
+	Api::cancel_event(midnight);
+	midnight = Api::push_event(
+		chrono::ceil<chrono::microseconds>(tomorrow + chrono::seconds{1} - chrono::system_clock::now()), on_midnight, 0.f);
+}
+
+void on_midnight() {
+	midnight = {};
+	write_day({});
+	Island::request_redraw(true);
 }
 
 void on_click(const Object::Event& e) {
@@ -126,6 +142,9 @@ void stop() {
 		context->destroy(row);
 	row     = {};
 	weather = {};
+	day     = {};
+	Api::cancel_event(midnight);
+	midnight = {};
 	weather_file.clear();
 	plugins.clear();
 }

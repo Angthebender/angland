@@ -105,6 +105,9 @@ void grab_input();
 /// @brief Tells where the island is drawn, so the compositor repaints only that.
 void set_island_area(float x, float y, float width, float height);
 
+/// @brief Shows the text bar instead of the arrow, until the pointer leaves the surface. Does nothing if unsupported.
+void set_text_pointer(bool is_text);
+
 /// @brief Enables or disables background blur, warning once if unsupported.
 void set_blur(bool is_enabled);
 

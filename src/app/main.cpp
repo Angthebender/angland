@@ -13,6 +13,10 @@
 
 using namespace std;
 
+namespace {
+constexpr int k_already_running{3}; // the service does not start again after this one
+}
+
 int main(int argc, char** argv) {
 	const string_view command{argc > 1 ? argv[1] : ""};
 	if(command == "settings") {
@@ -44,7 +48,7 @@ int main(int argc, char** argv) {
 
 	if(!Control::init()) {
 		println(stderr, "angland is already running; `angland help` lists what it can be told");
-		return 1;
+		return k_already_running;
 	}
 	MainLoop::init();
 	Api::select_for_wayland();

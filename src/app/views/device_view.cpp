@@ -69,7 +69,8 @@ bool is_showing() {
 
 void on_next_timer() {
 	next_timer = {};
-	if(!is_showing())
+	// Also when one is still out: its time was up while a finger held the pill.
+	if(!is_showing() || end_timer == Timer::EventHandle{})
 		show_next();
 }
 

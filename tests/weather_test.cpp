@@ -72,7 +72,7 @@ void test_forecast() {
 	CHECK(OpenMeteo::get_week(*forecast, k_midnight + 12h).size() == 2);
 	CHECK(OpenMeteo::get_week(*forecast, k_midnight + 24h).size() == 1); // today comes first
 	CHECK(OpenMeteo::get_week(*forecast, k_midnight - 1h).size() == 2);
-	CHECK(OpenMeteo::get_week(*forecast, k_midnight + days{9}).size() == 1);
+	CHECK(OpenMeteo::get_week(*forecast, k_midnight + days{9}).empty()); // too old to call any day today
 	CHECK(OpenMeteo::get_week({}, k_midnight).empty());
 	CHECK(forecast->days_[0].code_ == 61 && forecast->days_[0].rain_ == 70);
 	CHECK(!forecast->days_[1].code_ && !forecast->days_[1].rain_); // unknown stays unknown

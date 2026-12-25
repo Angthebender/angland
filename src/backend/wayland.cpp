@@ -32,6 +32,7 @@
 #include "hyprland-ctm-control-v1-client-protocol.h"
 #include "gpu/gpu_surface.hpp"
 #include "utils/log.hpp"
+#include "cursor-shape-v1-client-protocol.h"
 #include "viewporter-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
@@ -57,6 +58,9 @@ fractional_scale_manager{nullptr};
 unique_ptr<wp_viewporter, DeleteWayland<wp_viewporter_destroy> > viewporter{nullptr};
 unique_ptr<wl_seat, DeleteWayland<wl_seat_release> > seat{nullptr};
 unique_ptr<wl_pointer, DeleteWayland<wl_pointer_release> > pointer{nullptr};
+unique_ptr<wp_cursor_shape_manager_v1, DeleteWayland<wp_cursor_shape_manager_v1_destroy> > shape_manager{nullptr};
+unique_ptr<wp_cursor_shape_device_v1, DeleteWayland<wp_cursor_shape_device_v1_destroy> > pointer_shape{nullptr};
+uint32_t enter_serial{}; // of the pointer, which each new shape has to name
 unique_ptr<wl_keyboard, DeleteWayland<wl_keyboard_release> > keyboard{nullptr};
 // Declared context → keymap → state so static destruction releases them in reverse.
 unique_ptr<xkb_context, DeleteWayland<xkb_context_unref> > xkb_ctx{nullptr};
@@ -345,12 +349,24 @@ Wayland::PointerButton to_pointer_button(uint32_t button) {
 	}
 }
 
+// Without a shape of its own a surface keeps the last one: the text bar or the resize arrow of the window below.
+void show_pointer(wp_cursor_shape_device_v1_shape shape) {
+	if(!shape_manager || !pointer)
+		return;
+	if(!pointer_shape)
+		pointer_shape.reset(wp_cursor_shape_manager_v1_get_pointer(shape_manager.get(), pointer.get()));
+	if(pointer_shape)
+		wp_cursor_shape_device_v1_set_shape(pointer_shape.get(), enter_serial, shape);
+}
+
 void pointer_enter(void*,
 	wl_pointer*,
-	uint32_t,
+	uint32_t    serial,
 	wl_surface* entered_surface,
 	wl_fixed_t  surface_x,
 	wl_fixed_t  surface_y) {
+	enter_serial = serial;
+	show_pointer(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
 	pointer_on = find_output(entered_surface);
 	if(!pointer_on)
 		return;
@@ -588,6 +604,7 @@ void seat_capabilities(void*, wl_seat* current_seat, uint32_t capabilities) {
 		has_pointer_frames = wl_pointer_get_version(pointer.get()) >= WL_POINTER_FRAME_SINCE_VERSION;
 	} else if(!has_pointer && pointer) {
 		release_pointer_focus();
+		pointer_shape.reset();
 		pointer.reset();
 	}
 
@@ -679,6 +696,9 @@ void registry_global(void*, wl_registry* registry, uint32_t name, const char* in
 			return;
 		}
 		Log::logger(Log::LogLevel::Debug, "Background effect manager bound successfully");
+	} else if(interface_name == wp_cursor_shape_manager_v1_interface.name) {
+		shape_manager.reset(static_cast<wp_cursor_shape_manager_v1*>(
+			wl_registry_bind(registry, name, &wp_cursor_shape_manager_v1_interface, 1u)));
 	} else if(interface_name == hyprland_ctm_control_manager_v1_interface.name) {
 		// Bound only while it is used: one client at a time may hold it.
 		ctm_global  = name;
@@ -1197,6 +1217,11 @@ void grab_input() {
 
 void set_island_area(float x, float y, float width, float height) {
 	live.island = to_rect(x, y, width, height);
+}
+
+void set_text_pointer(bool is_text) {
+	if(pointer_on)
+		show_pointer(is_text ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_TEXT : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
 }
 
 void set_blur(bool is_enabled) {

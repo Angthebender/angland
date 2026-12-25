@@ -320,9 +320,13 @@ void update_output() {
 	Panel::upload(*context, n.output_, SoundView::get_icon(kind), k_output);
 }
 
+void update_header();
+
 void on_sysinfo(SysInfo::Update u) {
 	if(!n.content_)
 		return;
+	if(SysInfo::has_flag(u, SysInfo::Update::Power))
+		update_header();
 	if(SysInfo::has_flag(u, SysInfo::Update::Brightness))
 		Levels::sync(Levels::Id::Display, true);
 	if(SysInfo::has_flag(u, SysInfo::Update::Volume))

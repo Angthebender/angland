@@ -59,7 +59,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 
 ## P2: clearly broken or visibly off
 
-### [ ] MF-03 · state · opening a panel from a peeking pill leaves the island in "peeking" · READ
+### [x] MF-03 · state · opening a panel from a peeking pill leaves the island in "peeking" · READ · FIXED 2026-12-25
 - **Where:** `src/app/state_manager.cpp`: `is_peeking` is set at `:777` and `:790`, and cleared only at `:637`, `:642`, `:679` and `:698`
 - **Reproduce:** hide the island. Let a notification or the timer bring it back. Click it to open the player or Control Center.
 - **What happens:** the windows get no space for the island (`apply_zone()` gives 0), and `end_alert()` or `end_notice()` can later slide away
@@ -88,7 +88,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - **Fix:** learn the real output from `wl_surface.enter` and store its id. Treat 0 as "unknown", not as "another one".
 - **Check:** in the rig with the setting off: fullscreen on, notification, fullscreen off.
 
-### [ ] MF-07 · devices · a device alert can stay open for good · READ
+### [x] MF-07 · devices · a device alert can stay open for good · READ · FIXED 2026-12-25
 - **Where:** `src/app/views/device_view.cpp:70` (`on_next_timer`), `:82` (`show_next`), `:101` (`on_end`)
 - **Reproduce:** two device alerts close together. Hold the pill while the first one ends.
 - **Cause:** `on_end()` calls `show_next()`, which plans a retry because of the drag. The retry does nothing while an alert is showing, and no end
@@ -96,7 +96,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - **Fix:** let the retry run when the end timer is over, or end the current alert once the drag is over.
 - **Check:** `tests/devices_test.cpp`, or the rig with two mock devices and a held pointer.
 
-### [ ] MF-08 · music · a small cover file with huge dimensions can fill the memory · READ
+### [x] MF-08 · music · a small cover file with huge dimensions can fill the memory · READ · FIXED 2026-12-25
 - **Where:** `src/graphics/image.cpp:66` (`decode_square`)
 - **Cause:** `load_square()` and `load_cover()` check the size first; this one does not. A PNG of a few kB can claim tens of thousands of pixels
   per side, which is gigabytes of RGBA, on the frame loop. Covers come from the internet.
@@ -111,19 +111,19 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - **Fix:** on an error or "unconnected", drop the stream outside its own callback, and start again when the core is back (`add_core_listener`).
 - **Check:** in the rig with its own PipeWire: play, restart that PipeWire, see the bars move again.
 
-### [ ] MF-10 · controls · the battery in Control Center is up to a minute late · READ
+### [x] MF-10 · controls · the battery in Control Center is up to a minute late · READ · FIXED 2026-12-25
 - **Where:** `src/app/views/control_center.cpp:320` (`on_sysinfo`)
 - **Cause:** it handles brightness, volume and devices, but not `SysInfo::Update::Power`. Only the minute tick calls `update_header()`.
 - **Fix:** call `update_header()` for `Power`.
 - **Check:** open the page, change the mock UPower's state, and see the bolt appear at once.
 
-### [ ] MF-11 · notifications · a notification that comes during a swipe can get stuck · READ
+### [x] MF-11 · notifications · a notification that comes during a swipe can get stuck · READ · GONE 2026-12-25: notifications have their own card now
 - **Where:** `src/app/views/notification_view.cpp:160` (`show_next`)
 - **Cause:** the check of the priority returns before the check for a drag that plans the retry. If nothing else brings the pill to rest, the
   notification waits until the next one.
 - **Fix:** check `is_dragging()` first. Look at `device_view.cpp:82`, which has the same order.
 
-### [ ] MF-12 · wayland · the island never sets a pointer shape · READ
+### [x] MF-12 · wayland · the island never sets a pointer shape · READ · FIXED 2026-12-25
 - **Where:** `src/backend/wayland.cpp`; no `set_cursor` or `cursor_shape` anywhere in `src`
 - **What happens:** Wayland asks each surface to set its pointer on enter. Without it the last one stays: a text bar or a resize arrow over the pill.
 - **Fix:** `wp_cursor_shape_v1` where the compositor has it: `default`, and `text` over the password field. The protocol file ships with
@@ -142,9 +142,9 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 **Notifications and state**
 - [x] **MF-14** · READ · `notification_view.cpp:271` · the picture is moved out on the first show, so a notification that comes back after the volume
   popup has lost it. Keep it until the notification is gone.
-- [ ] **MF-15** · READ · `notification_view.cpp:83` (`break_lines`) · text without spaces (Chinese, Japanese, Thai) gets one cut line. Break between
+- [x] **MF-15** · READ · `notification_view.cpp:83` (`break_lines`) · text without spaces (Chinese, Japanese, Thai) gets one cut line. Break between
   characters when no space fits.
-- [ ] **MF-16** · READ · `state_manager.cpp` (`refresh_cover`) · returns during a drag and nobody asks again, so the island stays over a fullscreen
+- [x] **MF-16** · READ · `state_manager.cpp` (`refresh_cover`) · returns during a drag and nobody asks again, so the island stays over a fullscreen
   window. Call it when the drag ends.
 - [ ] **MF-17** · READ · `src/app/fullscreen.cpp:95`, `src/backend/wminfo/hyprland.cpp:245` · a failed question to Hyprland is not asked again; the state is old
   until the next event. Try once more after a short wait. No polling.
@@ -161,8 +161,8 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - [ ] **MF-23** · READ · `wifi.cpp`, `bluetooth.cpp` · after the system bus is lost, an open page never connects again until it is reopened.
 
 **Sound, music and screen**
-- [ ] **MF-24** · READ · `src/app/views/sound_view.cpp:187` · only device ids are compared, so a new name, icon or note is not shown.
-- [ ] **MF-25** · READ · `sound_view.cpp:185`, `src/backend/sysinfo/pipewire.cpp:529` · a row can stay chosen although the switch did not happen. Go back to the real
+- [x] **MF-24** · READ · `src/app/views/sound_view.cpp:187` · only device ids are compared, so a new name, icon or note is not shown.
+- [x] **MF-25** · READ · `sound_view.cpp:185`, `src/backend/sysinfo/pipewire.cpp:529` · a row can stay chosen although the switch did not happen. Go back to the real
   default after a short time.
 - [ ] **MF-26** · READ · `src/music/media.cpp:241` · when the player connection fails, music is off until a restart and the page keeps the old track.
   Tell the listener before it is cleared, and connect again.
@@ -170,17 +170,17 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
   file. Try again on a track change.
 - [ ] **MF-28** · READ · `media.cpp:72`, `src/lyricsmpris/detail/mpris.cpp:295` · `data:` covers and WebP or AVIF covers show nothing. At least decode base64 `data:`.
 - [ ] **MF-29** · READ · `src/music/spotify_bridge.cpp:512` · if its port was busy at start, it never tries again while the file is unchanged.
-- [ ] **MF-30** · READ · `src/app/views/timer_view.cpp:910`, `src/app/modes.cpp:40` · turning on Silent while the timer rings does not stop the sound.
+- [x] **MF-30** · READ · `src/app/views/timer_view.cpp:910`, `src/app/modes.cpp:40` · turning on Silent while the timer rings does not stop the sound.
 - [ ] **MF-31** · READ · `src/backend/sysinfo/backlight.cpp:124`, `:82` · opens the system bus on the frame loop. With two equal backlights, folder order decides.
 
 **Pages**
-- [ ] **MF-32** · READ · `src/app/views/custom_view.cpp:558` · volume, mute and battery in Glance wait for the refresh, up to an hour. Update on the event.
+- [x] **MF-32** · READ · `src/app/views/custom_view.cpp:558` · volume, mute and battery in Glance wait for the refresh, up to an hour. Update on the event.
 - [ ] **MF-33** · READ · `custom_view.cpp:380` · a row that is too long drops only the date; the rest is cut on both sides. Drop items by importance.
-- [ ] **MF-34** · READ · `timer_view.cpp:357` · 90 minutes typed with the hours at 23 becomes 30 without a word. Stop at the longest time.
-- [ ] **MF-35** · READ · `src/app/views/tools_view.cpp:44` · shows yesterday's date if the pill rests there past midnight.
+- [x] **MF-34** · READ · `timer_view.cpp:357` · 90 minutes typed with the hours at 23 becomes 30 without a word. Stop at the longest time.
+- [x] **MF-35** · READ · `src/app/views/tools_view.cpp:44` · shows yesterday's date if the pill rests there past midnight.
 - [ ] **MF-36** · READ · `src/app/calendars.cpp:106`, `:373`, `src/backend/calendar/feed.cpp:59` · a server that is down (5xx, 429, a login page) reads as a bad link and waits
   30 minutes. Tell "can't be reached" from "wrong link".
-- [ ] **MF-37** · READ · `src/backend/weather/open_meteo.cpp:201`, `src/app/views/weather_view.cpp:204` · a forecast over about 8 days old calls its last day "Today".
+- [x] **MF-37** · READ · `src/backend/weather/open_meteo.cpp:201`, `src/app/views/weather_view.cpp:204` · a forecast over about 8 days old calls its last day "Today".
 - [ ] **MF-38** · READ · `src/app/wallpapers.cpp:235` · the ring moves to a picture even if the tool failed. Also `:132`: it waits forever for a tool that
   ignores SIGTERM. Kill it after a limit.
 - [ ] **MF-39** · READ · `wallpapers.cpp` · thumbnails out of sight stay in memory (up to 500), and a choice waits behind all queued thumbnails. Related: M-146.
@@ -190,11 +190,11 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 **Config, start and service**
 - [ ] **MF-41** · READ · `config.cpp:146` (`watch`) · if inotify fails, it tries and logs on every pass of the loop, with an error number that may be from
   another call. If the folder is replaced, live reload ends for good.
-- [ ] **MF-42** · READ · `state_manager.cpp:272` (`apply_zone`) · `zone` has no upper limit. A typo can push all windows off the screen.
+- [x] **MF-42** · READ · `state_manager.cpp:272` (`apply_zone`) · `zone` has no upper limit. A typo can push all windows off the screen.
 - [ ] **MF-43** · READ · `config.cpp:90`, `src/backend/effects/glass.cpp:74` · ignore `XDG_CONFIG_HOME`, but `spotify_bridge.cpp:435`, `scripts/spotify-setup.py:76` and `install.sh:24` use it.
   Use one function everywhere, and keep finding the old file.
 - [ ] **MF-44** · READ · `src/app/control.cpp:287` · `angland start` says "running" even if the island never answered in 2 s.
-- [ ] **MF-45** · SUSPECT · `angland.service.in` · "already running" exits with 1 (`main.cpp:45`), and the service then starts again every 2 s, maybe forever. Use an
+- [x] **MF-45** · SUSPECT · `angland.service.in` · "already running" exits with 1 (`main.cpp:45`), and the service then starts again every 2 s, maybe forever. Use an
   exit code with `RestartPreventExitStatus`.
 - [ ] **MF-46** · READ · `src/backend/ipc.hpp:23`, `:52` · Hyprland questions on the frame loop can block for up to 1 s each. Related: M-084, M-012.
 

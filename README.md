@@ -134,6 +134,18 @@ I also wanted to find out what Claude can do. This is what it got me.
   your config, which Settings gives you. Without it you get a clean blur.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 45 MB of memory.
 
+### Polished in version 2
+
+- **It stretches.** Pull the volume past its end and the bar gets longer and thinner, like rubber, then springs back.
+- **It answers at once.** Glance shows a new volume or mute the moment you change it, not at the next refresh.
+- **Silent means silent.** It hushes a timer that is already ringing; the alert stays on the screen.
+- **It stays when you want it.** Open a page while a hidden pill is out for a timer, and it no longer slides away under your hand.
+- **One after the other.** Two devices that connect together each get their turn, even while you hold the pill.
+- **Any language.** Notifications in Chinese or Japanese wrap over the lines instead of being cut.
+- **The right pointer.** An arrow over the pill and a text bar over the fields, whatever window is below.
+- **Honest numbers.** A timer stops at 23 h 59 min, the calendar icon turns at midnight, and old weather is never called “Today”.
+- **Your settings are safe.** One wrong value in the file no longer costs you the others.
+
 **On the way:** battery and charging.
 
 > [!NOTE]
