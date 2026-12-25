@@ -484,7 +484,7 @@ void init(const Resources& arg_resources) {
 	ctx.on(bg, Object::EventType::Scroll, on_bg_scroll);
 
 	IdlePills::init(resources.main_font_);
-	SysInfoView::init(ctx, {.value_ = resources.main_font_, .label_ = resources.title_}, [](const StateType state) {
+	SysInfoView::init(ctx, [](const StateType state) {
 		if(state == StateType::Osd)
 			StateManager::avoid_fullscreen();
 		StateManager::switch_state(state);
