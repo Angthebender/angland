@@ -21,6 +21,9 @@ void open_settings(std::string_view page = {});
 /// @brief Hands a web address to the user's browser; anything but a plain https address is ignored.
 void open_link(std::string_view link);
 
+/// @brief Opens the page of a Wi-Fi network that wants a sign-in, in the user's browser.
+void open_sign_in();
+
 /// @brief Opens the socket; returns false if another island already answers on this display.
 [[nodiscard]] bool init();
 

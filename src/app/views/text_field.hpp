@@ -19,6 +19,7 @@ public:
 		size_t           max_length_{128};                     // bytes
 		void (*          on_submit_)(std::string_view text){}; // Enter; may stop the field
 		void (*          on_cancel_)(){};                      // Escape; may stop the field
+		void (*          on_tab_)(){};                         // Tab, in either direction
 	};
 
 	static constexpr float k_height{40.f};
@@ -39,6 +40,11 @@ public:
 
 	/// @brief Destroys the nodes, then wipes and frees the text. Does nothing if not started.
 	void stop();
+
+	/// @brief Sends the keys here.
+	void focus();
+
+	[[nodiscard]] bool is_focused() const;
 
 	[[nodiscard]] bool is_started() const { return ctx_ != nullptr; }
 
@@ -68,4 +74,6 @@ private:
 	size_t                      caret_{}; // byte offset, always at the start of a character
 	Object::Handle              box_{}, view_{}, line_{}, label_{}, placeholder_{}, caret_node_{};
 	std::vector<Object::Handle> dots_{};
+
+	static inline TextField* focused_{}; // the one that was focused last and is still there
 };

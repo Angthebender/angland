@@ -38,3 +38,4 @@ release build, warm shader cache, default settings, no hyprglass, load average a
 | 2026-12-25 | `config`, `notifications`, `pages`, `osd`, `inbox`, `camera` | 0.05 % / 42.5 MB | Measured after six notifications and their card | Same as v1 at rest |
 | 2026-12-25 | `monitor` | 0.05 % / 33.6 MB | Activity page open, a reading every 2 s: 2.8 % | Nothing is read once it is closed |
 | 2026-12-25 | `plugins` | 0.00 % / 43.0 MB | A plugin that hangs, one that crashes and one that floods at once: 0.10 % | Same as v1 at rest |
+| 2026-12-25 | `enterprise` | 0.00 % / 43.4 MB | One more bus connection, silent until NetworkManager says that a network wants a sign-in | Same as v1 at rest |

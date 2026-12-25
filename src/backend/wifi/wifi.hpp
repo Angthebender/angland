@@ -47,8 +47,9 @@ enum class Error : uint8_t {
 	None,
 	Denied,        // polkit refused the action
 	WrongPassword, // missing, malformed, or rejected by the network
+	WrongLogin,    // an 802.1X network refused the login, or its certificate is not one we can check
 	NotFound,      // the network is out of range
-	Unsupported,   // WEP and 802.1X networks can only be joined through a saved profile
+	Unsupported,   // WEP networks, and with iwd 802.1X ones, can only be joined through a saved profile
 	Failed,
 };
 
@@ -58,6 +59,14 @@ struct State {
 	bool             is_scanning{};
 	std::string_view ssid;       // the network being joined or joined; empty otherwise
 	uint8_t          strength{}; // 0 to 100, of that network
+	bool             needs_sign_in{}; // joined, but a web page has to let us through first
+};
+
+/// @brief What a network is joined with. Only an Enterprise network has a user.
+struct Login {
+	std::string_view user;
+	std::string_view password;
+	bool             should_verify{true}; // the network has to prove who it is before it gets the password
 };
 
 /// @brief A visible network; access points sharing an SSID are merged into the strongest one.
@@ -100,6 +109,9 @@ void set_listener(void (*listener)(Update));
 /// process() or stop().
 [[nodiscard]] std::span<const std::string_view> get_saved();
 
+/// @brief Returns the domain whose servers may ask for a password: for "me@login.cuny.edu" it is "cuny.edu". Empty without one.
+[[nodiscard]] std::string_view get_login_domain(std::string_view user);
+
 /// @brief Returns why the last action failed, until the next action is requested.
 [[nodiscard]] Error get_error();
 
@@ -109,10 +121,10 @@ bool set_enabled(bool is_enabled);
 /// @brief Asks the device to scan; returns false if the request could not be sent.
 bool scan();
 
-/// @brief Joins a visible network, or a saved one when password is empty. A non-empty password replaces any
-/// saved profile; a new profile is kept only once it connects. Returns false, with get_error() set, if the
+/// @brief Joins a visible network, or a saved one when the password is empty. A new profile is kept only once it
+/// connects, and only then replaces the saved ones. Returns false, with get_error() set, if the
 /// request could not be sent; later failures arrive as Update::Error.
-bool connect(std::string_view ssid, std::string_view password = {});
+bool connect(std::string_view ssid, const Login& login = {});
 
 /// @brief Disconnects the device. The daemon will not auto-connect again until the next connect().
 bool disconnect();

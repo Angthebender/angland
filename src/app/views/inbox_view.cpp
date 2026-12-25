@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/attention.hpp"
+#include "app/control.hpp"
 #include "app/inbox.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
@@ -47,7 +48,10 @@ string format_age(system_clock::time_point time) {
 void on_choose(size_t index) {
 	const Inbox::Entry entry{Inbox::get_entries()[index]};
 	Inbox::remove(entry.id_);
-	Attention::focus_app(entry.app_id_, entry.app_);
+	if(entry.id_ == Notifications::k_own_id)
+		Control::open_sign_in();
+	else
+		Attention::focus_app(entry.app_id_, entry.app_);
 	on_leave();
 }
 

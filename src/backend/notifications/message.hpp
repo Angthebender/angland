@@ -58,6 +58,7 @@ struct Message {
 	std::chrono::milliseconds timeout_{-1}; // -1: ours to decide
 };
 
+inline constexpr uint32_t         k_own_id{0}; // a message of the island itself; apps count from 1
 inline constexpr std::string_view k_default_action{"default"};
 inline constexpr size_t           k_max_title{160};
 inline constexpr size_t           k_max_body{600};

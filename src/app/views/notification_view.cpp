@@ -13,12 +13,14 @@
 #include "app/API.hpp"
 #include "app/attention.hpp"
 #include "app/card.hpp"
+#include "app/control.hpp"
 #include "app/inbox.hpp"
 #include "app/island.hpp"
 #include "app/modes.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
+#include "backend/wifi/portal.hpp"
 #include "backend/app_info.hpp"
 #include "backend/notifications/server.hpp"
 #include "config/config.hpp"
@@ -208,7 +210,8 @@ void show_next() {
 }
 
 void on_message(Message message) {
-	Attention::add_app(message.app_id_, message.app_);
+	if(message.id_ != Notifications::k_own_id)
+		Attention::add_app(message.app_id_, message.app_);
 	Inbox::add(message);
 	load_picture(message);
 	// A film or a game on the only monitor is as good as Silent; the workspace is marked either way.
@@ -237,6 +240,19 @@ void on_withdrawn(uint32_t id) {
 		Notifications::close(id, Reason::Withdrawn);
 }
 
+void on_portal(bool needs_sign_in) {
+	on_withdrawn(Notifications::k_own_id);
+	if(needs_sign_in)
+		on_message({
+			.id_          = Notifications::k_own_id,
+			.app_         = "Wi-Fi",
+			.title_       = "Sign in to Wi-Fi",
+			.body_        = "Click to open its page.",
+			.image_       = format("{}/glyph-icons/wifi_3.png", ANGLAND_RESOURCE_DIR),
+			.has_default_ = true,
+		});
+}
+
 // ---- The view ---------------------------------------------------------------
 
 void on_content(const Object::Event& e) {
@@ -249,9 +265,13 @@ void on_content(const Object::Event& e) {
 			break;
 		case Object::EventType::Click:
 			if(e.button_ == Object::Button::Left) {
-				if(current->has_default_)
-					Notifications::invoke(current->id_, Notifications::k_default_action);
-				Attention::focus_app(current->app_id_, current->app_);
+				if(current->id_ == Notifications::k_own_id) {
+					Control::open_sign_in();
+				} else {
+					if(current->has_default_)
+						Notifications::invoke(current->id_, Notifications::k_default_action);
+					Attention::focus_app(current->app_id_, current->app_);
+				}
 			}
 			Inbox::remove(current->id_);
 			finish(Reason::Dismissed);
@@ -417,6 +437,7 @@ namespace NotificationView {
 void init(const Fonts& arg_fonts) {
 	fonts = arg_fonts;
 	apply_config();
+	Wifi::Portal::start(on_portal);
 }
 
 void apply_config() {
@@ -430,6 +451,7 @@ void apply_config() {
 }
 
 void shutdown() {
+	Wifi::Portal::stop();
 	close_all(waiting.clear());
 	if(current)
 		Notifications::close(current->id_, Reason::Expired);

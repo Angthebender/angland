@@ -50,7 +50,12 @@ constexpr uint32_t k_state_failed{120};
 // NMDeviceStateReason
 constexpr uint32_t k_reason_no_secrets{7};
 constexpr uint32_t k_reason_supplicant_disconnect{8};
+constexpr uint32_t k_reason_supplicant_failed{10};
+constexpr uint32_t k_reason_supplicant_timeout{11};
 constexpr uint32_t k_reason_ssid_not_found{53};
+
+// NMConnectivityState
+constexpr uint32_t k_connectivity_portal{2};
 
 // NM80211ApFlags and NM80211ApSecurityFlags
 constexpr uint32_t k_ap_privacy{0x1};
@@ -81,6 +86,8 @@ uint32_t device{}; // 0 while there is no Wi-Fi device
 uint32_t device_state{};
 int64_t  last_scan{};
 uint32_t created{}; // profile added by the connect() in flight, deleted again if it fails
+bool     is_login{}; // it has a user and a password
+vector<uint32_t> replaced{}; // the profiles it takes the place of, once it works
 
 steady_clock::time_point scan_started{};
 
@@ -230,6 +237,10 @@ int read_props(sd_bus_message* m, string_view path, string_view iface) {
 			} else if(key == "WirelessHardwareEnabled") {
 				r = read_bool(msg, value);
 				assign(is_hardware_enabled, value, Update::State);
+			} else if(key == "Connectivity") {
+				uint32_t connectivity{};
+				r = sd_bus_message_read(msg, "v", "u", &connectivity);
+				assign(needs_sign_in, connectivity == k_connectivity_portal, Update::State);
 			} else {
 				return nullopt;
 			}
@@ -405,9 +416,14 @@ int on_properties(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/
 
 Error error_of(uint32_t reason) {
 	switch(reason) {
+		// Without somebody to ask, this is how a refused password ends.
 		case k_reason_no_secrets:
+			return is_login ? Error::WrongLogin : Error::WrongPassword;
+		// What a refused login or certificate ends in. With a password it is a weak signal more often than not.
 		case k_reason_supplicant_disconnect:
-			return Error::WrongPassword;
+		case k_reason_supplicant_failed:
+		case k_reason_supplicant_timeout:
+			return is_login ? Error::WrongLogin : Error::Failed;
 		case k_reason_ssid_not_found:
 			return Error::NotFound;
 		default:
@@ -425,6 +441,11 @@ int on_device_state(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error
 		return 0;
 
 	if(state == k_state_activated) {
+		// The new profile works, so the ones before it can go.
+		if(is_requested && created != 0)
+			for(const uint32_t id : replaced)
+				static_cast<void>(call(make_path(k_connection_prefix, id).data(), k_connection_iface, "Delete", nullptr, nullptr, ""));
+		replaced.clear();
 		is_requested = false;
 		created      = 0;
 	} else if(state == k_state_failed) {
@@ -439,6 +460,7 @@ int on_device_state(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error
 				nullptr,
 				nullptr,
 				""));
+		replaced.clear();
 		is_requested = false;
 		created      = 0;
 	}
@@ -511,6 +533,9 @@ void reset() {
 	last_scan           = 0;
 	scan_started        = {};
 	created             = 0;
+	is_login            = false;
+	needs_sign_in       = false;
+	replaced.clear();
 }
 
 Status get_status() {
@@ -549,10 +574,41 @@ bool forget(const Saved& s) {
 	return call(make_path(k_connection_prefix, s.id).data(), k_connection_iface, "Delete", on_action, tag(), "");
 }
 
-bool add_and_activate(const Ap& ap, string_view password) {
-	const char* const key_mgmt{key_mgmt_of(ap.raw_security)};
-	const string      psk{password};
+/// @brief Appends the 802-1x part of a profile: the login goes through a tunnel to the network's own server.
+int append_login(sd_bus_message* m, const Login& login) {
+	const string user{login.user};
+	const string password{login.password};
+	const string domain{get_login_domain(login.user)};
+	int          r{sd_bus_message_open_container(m, SD_BUS_TYPE_DICT_ENTRY, "sa{sv}")};
+	if(r >= 0)
+		r = sd_bus_message_append(m, "s", "802-1x");
+	if(r >= 0)
+		r = sd_bus_message_open_container(m, SD_BUS_TYPE_ARRAY, "{sv}");
+	if(r >= 0)
+		r = sd_bus_message_append(m, "{sv}", "eap", "as", 2, "peap", "ttls");
+	if(r >= 0)
+		r = sd_bus_message_append(m, "{sv}", "phase2-auth", "s", "mschapv2");
+	if(r >= 0)
+		r = sd_bus_message_append(m, "{sv}", "identity", "s", user.c_str());
+	if(r >= 0)
+		r = sd_bus_message_append(m, "{sv}", "password", "s", password.c_str());
+	if(r >= 0 && login.should_verify)
+		r = sd_bus_message_append(m, "{sv}", "system-ca-certs", "b", 1);
+	if(r >= 0 && login.should_verify && !domain.empty())
+		r = sd_bus_message_append(m, "{sv}", "domain-suffix-match", "s", domain.c_str());
+	for(int i{}; i < 2 && r >= 0; ++i)
+		r = sd_bus_message_close_container(m);
+	return r;
+}
+
+bool add_and_activate(const Ap& ap, const Login& login) {
+	const bool        has_login{ap.security == Security::Enterprise};
+	const char* const key_mgmt{has_login ? "wpa-eap" : key_mgmt_of(ap.raw_security)};
+	const string      psk{has_login ? string_view{} : login.password};
 	sd_bus_message*   m{new_call(k_manager_path, k_manager_iface, "AddAndActivateConnection")};
+
+	if(m)
+		sd_bus_message_sensitive(m); // wiped when it is freed
 
 	int r{m ? sd_bus_message_open_container(m, SD_BUS_TYPE_ARRAY, "{sa{sv}}") : -ENOMEM};
 	if(r >= 0)
@@ -584,6 +640,8 @@ bool add_and_activate(const Ap& ap, string_view password) {
 		for(int i{}; i < 2 && r >= 0; ++i)
 			r = sd_bus_message_close_container(m);
 	}
+	if(has_login && r >= 0)
+		r = append_login(m, login);
 	if(r >= 0)
 		r = sd_bus_message_close_container(m);
 	if(r >= 0)
@@ -596,9 +654,15 @@ bool add_and_activate(const Ap& ap, string_view password) {
 	return send(m, on_added_connection, tag(), "AddAndActivateConnection");
 }
 
-bool connect(const Ap* ap, const Saved* s, string_view password) {
+bool connect(const Ap* ap, const Saved* s, const Login& login) {
 	if(device == 0)
 		return false;
+	replaced.clear();
+	// Asked for something else before the last one was through: that one did not get to work.
+	if(created != 0)
+		static_cast<void>(call(make_path(k_connection_prefix, created).data(), k_connection_iface, "Delete", nullptr, nullptr, ""));
+	created  = 0;
+	is_login = ap && ap->security == Security::Enterprise;
 	if(s)
 		return call(k_manager_path,
 			k_manager_iface,
@@ -612,8 +676,8 @@ bool connect(const Ap* ap, const Saved* s, string_view password) {
 
 	for(const Saved& old : saved)
 		if(old.ssid == ap->ssid)
-			static_cast<void>(forget(old));
-	return add_and_activate(*ap, password);
+			replaced.push_back(old.id);
+	return add_and_activate(*ap, login);
 }
 
 bool disconnect() {
@@ -637,6 +701,7 @@ const Detail::Backend k_backend{
 	.connect     = connect,
 	.disconnect  = disconnect,
 	.forget      = forget,
+	.can_login   = true,
 };
 
 }

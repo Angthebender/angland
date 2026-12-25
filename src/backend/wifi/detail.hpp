@@ -67,9 +67,10 @@ struct Backend {
 	bool (*set_enabled)(bool is_enabled);
 	bool (*scan)();
 	// saved is set when an existing profile should be used; ap may be null then.
-	bool (*connect)(const Ap* ap, const Saved* saved, std::string_view password);
+	bool (*connect)(const Ap* ap, const Saved* saved, const Login& login);
 	bool (*disconnect)();
 	bool (*forget)(const Saved& saved);
+	bool can_login; // joins 802.1X networks with a user and a password
 };
 
 inline sd_bus*        bus{};
@@ -79,6 +80,7 @@ inline uint32_t       active{};     // Ap::id being joined or joined, 0 if none
 inline bool           is_scanning{};
 inline bool           is_requested{}; // a connect() is in flight; only its failure is reported
 inline Error          error{};
+inline bool           needs_sign_in{}; // a captive portal holds the connection back
 inline Update         changes{};
 
 inline Timer::EventHandle scan_timer{};

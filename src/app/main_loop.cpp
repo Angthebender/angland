@@ -37,6 +37,7 @@
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
+#include "backend/wifi/portal.hpp"
 #include "backend/wifi/wifi.hpp"
 #include "backend/wminfo/wminfo.hpp"
 #include "config/config.hpp"
@@ -113,6 +114,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back(Notifications::get_poll_fd());
 	fds.push_back({.fd = Fullscreen::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = ActivityMonitor::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back(Wifi::Portal::get_poll_fd());
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -262,6 +264,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if(fds[16].revents != 0)
 		Notifications::process();
+
+	if(fds[19].revents != 0)
+		Wifi::Portal::process();
 
 	if(fds[17].revents & POLLIN)
 		Fullscreen::process();
