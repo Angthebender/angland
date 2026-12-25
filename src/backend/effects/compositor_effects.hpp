@@ -20,8 +20,11 @@ void set_tint(float tint_alpha);
 /// @brief Returns the connector of the monitor in use, "DP-1", or nothing if unknown. Valid until the next process().
 [[nodiscard]] std::string_view get_focused_monitor();
 
-/// @brief Sets who hears of every event of the compositor: "workspacev2" and "3,name". Hyprland only.
-void set_event_listener(void (*listener)(std::string_view name, std::string_view data));
+/// @brief Adds someone who hears of every event of the compositor: "workspacev2" and "3,name". Hyprland only.
+void add_event_listener(void (*listener)(std::string_view name, std::string_view data));
+
+/// @brief Removes a listener; no-op if it is not registered.
+void remove_event_listener(void (*listener)(std::string_view name, std::string_view data));
 
 /// @brief Closes the connection and frees its memory; rules already sent stay until the compositor reloads.
 void stop();

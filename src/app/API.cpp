@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "app/attention.hpp"
+#include "app/fullscreen.hpp"
 #include "app/calendars.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
@@ -186,6 +187,7 @@ void init() {
 	Calendars::init(CalendarView::refresh);
 	Weather::init(refresh_weather);
 	Attention::init(CustomView::refresh_workspaces);
+	Fullscreen::init(StateManager::refresh_cover);
 
 	Wayland::set_pointer_callbacks({
 		.motion_ = on_pointer_motion,
@@ -321,6 +323,7 @@ void shutdown() {
 	DeviceView::shutdown();
 	NotificationView::shutdown();
 	Attention::shutdown();
+	Fullscreen::shutdown();
 	SysInfoView::shutdown();
 	StateManager::stop();
 	TimerView::shutdown();

@@ -55,6 +55,16 @@ void move_to(uint32_t output);
 /// @brief Moves it to the monitor in use, if the compositor tells which one that is.
 void follow_focus();
 
+/// @brief The same for what may as well be seen elsewhere: a monitor with a fullscreen window is left alone if there is
+/// another one.
+void avoid_fullscreen();
+
+/// @brief Makes way for a fullscreen window, or comes back: to a free monitor, else out of the screen.
+void refresh_cover();
+
+/// @brief Returns true while the island is away only because of a fullscreen window.
+[[nodiscard]] bool is_put_away();
+
 /// @brief Returns true while it shows more than a resting page, so that the pointer on another monitor must not take it.
 [[nodiscard]] bool is_busy();
 
@@ -62,7 +72,7 @@ void follow_focus();
 void raise_alert();
 
 /// @brief Opens the pill for a notification, and brings a hidden island back for as long as it takes.
-void show_notice();
+void show_notice(bool is_critical);
 
 /// @brief The last notification is gone.
 void end_notice();

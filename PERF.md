@@ -31,3 +31,4 @@ release build, warm shader cache, default settings, no hyprglass, load average a
 | Date | Branch | Idle CPU / memory | Touched state | Verdict |
 | --- | --- | --- | --- | --- |
 | 2026-12-25 | `scroll` | 0.05 % / 42.7 MB | Scrolling without a pause: 7 % | Same as v1 at rest |
+| 2026-12-25 | `fullscreen` | 0.00 % / 41.7 MB | Under a fullscreen window: 0.05 % | Same as v1 |

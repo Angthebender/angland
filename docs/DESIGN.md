@@ -89,6 +89,10 @@ lets only critical ones through; the workspace is marked anyway.
 those brings the island over, unless something is open: then it takes a click. Alerts and commands go to the monitor with the
 focus. "Same on every monitor" in Settings mirrors it instead.
 
+**Fullscreen.** A film or a game gets its monitor for itself: the island slides up and goes to a free monitor, or out of the screen if there
+is none, and comes back afterwards. A ringing timer, a critical notification and whatever the user opens with a key come down over the
+window and leave again. With one monitor, other notifications stay silent meanwhile. A maximized window is not fullscreen.
+
 **Devices.** When one connects, the pill opens to 56 px: its icon (32) grows into the left round end from 0.4 on `expand`, then name
 and "Connected" slide in 8 px, then the battery ring (34, green, red from 20 %) fills in the right end. No ring without a real
 level; one that comes late joins in. It stays 2.5 s. A disconnect is shorter, 1.4 s, and dims the icon to 40 %. With more waiting:

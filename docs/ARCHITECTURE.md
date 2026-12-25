@@ -182,6 +182,10 @@ Every output has its own surface. The live scene is drawn on the active one, or 
 of its own on each other one, once a minute. `StateManager::move_to()` carries the island over and leaves its shape behind to shrink.
 `CompositorEffects` knows the focused monitor from Hyprland's events; elsewhere the island follows the pointer only.
 
+`src/app/fullscreen.cpp` tells which monitors a fullscreen window covers. It asks Hyprland (`j/clients`, `j/monitors`, on a worker thread) after
+a `fullscreen` event, and after changes of workspace only while such a window exists. `StateManager::refresh_cover()` decides where the
+island goes; `Wayland::set_above_fullscreen()` lifts its surface to the `overlay` layer for as long as it is out over the window.
+
 ## Keybinds
 `shortcuts` in the config is a list of `{keys, action, replace}`; an action is a command of `angland`. The island binds them in
 the running Hyprland over its request socket (`src/backend/shortcuts`) and removes them on exit. No file of Hyprland is touched.

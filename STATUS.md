@@ -6,8 +6,9 @@
 - v1.0.0 tagged and pushed; baseline in `PERF.md`
 - Plan in `ROADMAP.md`, rules in `CLAUDE.md`
 - 1 `scroll`: volume and mute on the pill, rubber stretch on pill and sliders
+- 2 `fullscreen`: makes way for films and games, alerts still come through
 
-**Next:** roadmap item 2, branch `fullscreen`
+**Next:** roadmap item 3, branch `audio`
 
 **Good to know**
 - The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.

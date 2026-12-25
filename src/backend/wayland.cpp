@@ -105,6 +105,7 @@ struct Output {
 	bool                       has_sent_input{};
 	SurfaceRect                drawn{}; // where the island was in the last frame
 	int32_t                    zone_sent{-1};
+	uint32_t                   layer_sent{ZWLR_LAYER_SHELL_V1_LAYER_TOP};
 	uint32_t                   keyboard_sent{ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE};
 };
 
@@ -1013,6 +1014,29 @@ void set_mirrored(bool arg_is_mirrored) {
 	for(const auto& o : outputs)
 		o->needs_frame = true;
 	has_pending_redraw = true;
+}
+
+vector<uint32_t> get_outputs() {
+	vector<uint32_t> out{};
+	for(const auto& o : outputs)
+		out.push_back(o->global);
+	return out;
+}
+
+bool is_mirroring() {
+	return is_mirrored;
+}
+
+void set_above_fullscreen(bool is_above) {
+	for(const auto& o : outputs) {
+		const uint32_t layer{is_above && shows_live(*o) ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY : ZWLR_LAYER_SHELL_V1_LAYER_TOP};
+		if(o->layer_sent == layer ||
+			zwlr_layer_surface_v1_get_version(o->layer.get()) < ZWLR_LAYER_SURFACE_V1_SET_LAYER_SINCE_VERSION)
+			continue;
+		o->layer_sent = layer;
+		zwlr_layer_surface_v1_set_layer(o->layer.get(), layer);
+		o->needs_frame = true;
+	}
 }
 
 uint32_t get_active_output() {
