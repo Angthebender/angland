@@ -59,6 +59,10 @@ Evidence:
 
 ## Open
 
+### M-157 · P0 · bug · 50 findings of a full read are in `misfits.md`
+Found: 2026-12-25, audit of commit `059c5ff` asked for by the director. Nothing is fixed yet, and only MF-01 was seen running.
+Each gets its own M-number here when work on it starts. First: MF-01 (settings overwritten), MF-02 (saved Wi-Fi networks deleted).
+
 ### M-156 · P2 · design · UI review of every page, asked for by the director
 Found: 2026-12-25, lead, from 15 screenshots at scale 1 and 2.
 Fixed on `visuals`: the muted speaker was half erased by its slash and changed size; the popup said "100%" with a bright ring while muted, and
