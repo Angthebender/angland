@@ -59,6 +59,13 @@ Evidence:
 
 ## Open
 
+### M-156 · P2 · design · UI review of every page, asked for by the director
+Found: 2026-12-25, lead, from 15 screenshots at scale 1 and 2.
+Fixed on `visuals`: the muted speaker was half erased by its slash and changed size; the popup said "100%" with a bright ring while muted, and
+was 33 px wider than the clock with nothing in the middle; the calendar's title stood 6 px off the other pages; one message was centered.
+Still open, each with its own roadmap item: secondary text over bright windows (M-055, `contrast`); the Bluetooth page keeps empty space under a
+short list (`bluetooth`); names cut at 80 px in the Wi-Fi and Bluetooth capsules (M-056, `wifi`); old README pictures (M-121).
+
 ### M-155 · P2 · untested · choosing real sound devices
 Found: 2026-12-25, lead. Seen in the rig with invented outputs and microphones: choosing, both mutes, unplugging the one in use, none at all, rapid
 clicks under ASan. UNVERIFIED on the director's HyperX, HDMI and digital output, with a real stream moving over, and with Bluetooth.

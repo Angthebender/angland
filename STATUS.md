@@ -8,8 +8,9 @@
 - 1 `scroll`: volume and mute on the pill, rubber stretch on pill and sliders
 - 2 `fullscreen`: makes way for films and games, alerts still come through
 - 3 `audio`: Sound page with outputs, microphones and mute
+- `visuals`: UI review from `missed.md` (M-156): mute icon, popup, page alignment
 
-**Next:** the director asked for a UI review from `missed.md` (branch `visuals`), then roadmap item 4, branch `player`
+**Next:** roadmap item 4, branch `player`
 
 **Good to know**
 - The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.

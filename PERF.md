@@ -33,3 +33,4 @@ release build, warm shader cache, default settings, no hyprglass, load average a
 | 2026-12-25 | `scroll` | 0.05 % / 42.7 MB | Scrolling without a pause: 7 % | Same as v1 at rest |
 | 2026-12-25 | `fullscreen` | 0.00 % / 41.7 MB | Under a fullscreen window: 0.05 % | Same as v1 |
 | 2026-12-25 | `audio` | 0.00 % / 41.0 MB | Sound page: not measured apart | Same as v1 at rest |
+| 2026-12-25 | `visuals` | 0.00 % / 42.8 MB | | After muting; within v1's 43.0 to 47.0 MB |
