@@ -19,7 +19,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Spotify like button | yes | yes | ? | Keep, optional | 4 |
 | Volume and brightness HUD | yes | yes | yes | Restyle | 5 |
 | Charging, unplugged, low battery | yes | part | yes | Complete; hide on desktops with no battery | 5 |
-| Wi-Fi list, join, forget | yes | part: no forget in the UI | no | Finish every state | 5 |
+| Wi-Fi list, join, forget | yes | yes | no | Done in v2 | 5 |
 | Bluetooth list, pair, connect | yes | part: no PIN prompts or forget | ? | Finish every state, add PIN prompts | 5 |
 | Device-connected card with battery | yes | no | ? | Bluetooth, USB and headphone jack; 22 icons, one per AirPods model, own choice in Settings | 5 |
 | Ethernet and VPN status | no | no | no | Show; VPN toggle for saved profiles | 5 |

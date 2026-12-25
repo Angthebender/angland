@@ -38,6 +38,8 @@ constexpr uint64_t k_connect_timeout_us{30'000'000};
 constexpr uint64_t k_pair_timeout_us{90'000'000}; // pairing may wait on a button press at the device
 constexpr auto     k_scan_duration{12s};
 constexpr auto     k_power_retry_delay{500ms};
+constexpr auto     k_first_retry{1s};
+constexpr auto     k_last_retry{60s};
 
 using Path    = array<char, 64>; // "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF" needs 38
 using Address = array<char, 17>;
@@ -63,11 +65,15 @@ sd_bus*  bus{};
 uint32_t generation{}; // bumped on every reload, so replies to an earlier load are dropped
 Path     adapter{};    // empty while there is none
 bool     has_owner{};
+bool     is_wanted{}; // between start and stop
 bool     is_powered{};
 bool     is_blocked{};
 bool     is_scanning{};
 bool     has_power_retry{};
 Error    error{};
+
+chrono::seconds    retry_delay{k_first_retry};
+Timer::EventHandle retry_timer{}; // to look for the system bus again
 Update   changes{};
 
 array<char, 64> owner{}; // unique name of BlueZ, the only caller the agent answers
@@ -527,6 +533,7 @@ int on_probe(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
 		reload();
 	else
 		Log::logger(Log::LogLevel::Debug, "Bluetooth: BlueZ is not running");
+	retry_delay = k_first_retry;
 	return 0;
 }
 
@@ -806,29 +813,8 @@ void finish() {
 		notify();
 }
 
-}
-
-void start() {
-	if(bus)
-		return;
-	int r{sd_bus_open_system(&bus)};
-	if(r >= 0)
-		sd_bus_set_description(bus, "angland-bluetooth");
-	if(r >= 0 && !subscribe())
-		r = -EIO;
-	if(r >= 0)
-		r = DBus::get_owner_async(bus, k_service, on_probe, nullptr);
-	if(r >= 0)
-		r = sd_bus_flush(bus);
-	if(r < 0) {
-		Log::logger(Log::LogLevel::Warning, "Bluetooth: connecting to the system bus failed: {}", strerror(-r));
-		stop();
-		return;
-	}
-	mark(Update::State);
-}
-
-void stop() {
+/// @brief Frees everything. What start() asked for stays, so that a lost bus is looked for again.
+void close() {
 	Timer::cancel(scan_timer);
 	Timer::cancel(power_timer);
 	drop_agent(false);
@@ -843,12 +829,52 @@ void stop() {
 	Utils::trim_heap();
 }
 
-bool is_active() {
-	return bus != nullptr;
+void open() {
+	int r{sd_bus_open_system(&bus)};
+	if(r >= 0)
+		sd_bus_set_description(bus, "angland-bluetooth");
+	if(r >= 0 && !subscribe())
+		r = -EIO;
+	if(r >= 0)
+		r = DBus::get_owner_async(bus, k_service, on_probe, nullptr);
+	if(r >= 0)
+		r = sd_bus_flush(bus);
+	if(r < 0) {
+		Log::logger(Log::LogLevel::Warning, "Bluetooth: connecting to the system bus failed: {}", strerror(-r));
+		close();
+		Timer::cancel(retry_timer);
+		retry_timer = Timer::push(retry_delay, open, 0.f);
+		retry_delay = min(2 * retry_delay, chrono::seconds{k_last_retry});
+		return;
+	}
+	mark(Update::State);
 }
 
-int get_fd() {
-	return bus ? sd_bus_get_fd(bus) : -1;
+}
+
+void start() {
+	if(exchange(is_wanted, true))
+		return;
+	retry_delay = k_first_retry;
+	open();
+}
+
+void stop() {
+	is_wanted = false;
+	Timer::cancel(retry_timer);
+	close();
+}
+
+bool is_active() {
+	return is_wanted;
+}
+
+pollfd get_poll_fd() {
+	return DBus::get_poll_fd(bus);
+}
+
+optional<chrono::steady_clock::time_point> get_next_deadline() {
+	return DBus::get_deadline(bus);
 }
 
 void process() {
@@ -859,7 +885,9 @@ void process() {
 	}
 	if(r < 0) {
 		Log::logger(Log::LogLevel::Warning, "Bluetooth: bus failed: {}", strerror(-r));
-		stop();
+		close();
+		Timer::cancel(retry_timer);
+		retry_timer = Timer::push(retry_delay, open, 0.f);
 		if(listener)
 			listener(Update::State | Update::Devices);
 		return;

@@ -24,6 +24,8 @@
 #include <wayland-client-core.h>
 #include <wayland-client-protocol.h>
 #include <wayland-client.h>
+#include <xkbcommon/xkbcommon-compose.h>
+#include <xkbcommon/xkbcommon-keysyms.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include "backend/timer.hpp"
@@ -66,6 +68,8 @@ unique_ptr<wl_keyboard, DeleteWayland<wl_keyboard_release> > keyboard{nullptr};
 unique_ptr<xkb_context, DeleteWayland<xkb_context_unref> > xkb_ctx{nullptr};
 unique_ptr<xkb_keymap, DeleteWayland<xkb_keymap_unref> > xkb_map{nullptr};
 unique_ptr<xkb_state, DeleteWayland<xkb_state_unref> > xkb_kb_state{nullptr};
+// Only there from the first dead key on until the keyboard goes: the table is large.
+unique_ptr<xkb_compose_state, DeleteWayland<xkb_compose_state_unref> > compose{nullptr};
 unique_ptr<ext_background_effect_manager_v1, DeleteWayland<ext_background_effect_manager_v1_destroy> > effect_manager{
 	nullptr};
 
@@ -456,6 +460,52 @@ uint8_t get_modifiers() {
 	return flags;
 }
 
+const char* get_locale() {
+	for(const char* const name : {"LC_ALL", "LC_CTYPE", "LANG"})
+		if(const char* const value{getenv(name)}; value && *value)
+			return value;
+	return "C";
+}
+
+bool starts_compose(xkb_keysym_t sym) {
+	return sym == XKB_KEY_Multi_key || (sym >= XKB_KEY_dead_grave && sym <= XKB_KEY_dead_longsolidusoverlay);
+}
+
+/// @brief Collects "´" and "e" into "é". Returns true while the key is only a part of something.
+bool feed_compose(xkb_keysym_t& sym, string& text) {
+	if(!compose) {
+		if(!starts_compose(sym))
+			return false;
+		xkb_compose_table* const table{xkb_compose_table_new_from_locale(xkb_ctx.get(), get_locale(), XKB_COMPOSE_COMPILE_NO_FLAGS)};
+		if(!table)
+			return false;
+		compose.reset(xkb_compose_state_new(table, XKB_COMPOSE_STATE_NO_FLAGS));
+		xkb_compose_table_unref(table);
+		if(!compose)
+			return false;
+	}
+	if(xkb_compose_state_feed(compose.get(), sym) == XKB_COMPOSE_FEED_IGNORED)
+		return false;
+	switch(xkb_compose_state_get_status(compose.get())) {
+		case XKB_COMPOSE_COMPOSING:
+			return true;
+		case XKB_COMPOSE_CANCELLED:
+			xkb_compose_state_reset(compose.get());
+			return true;
+		case XKB_COMPOSE_COMPOSED: {
+			array<char, 64> utf8{};
+			const int       length{xkb_compose_state_get_utf8(compose.get(), utf8.data(), utf8.size())};
+			text.assign(utf8.data(), static_cast<size_t>(clamp(length, 0, static_cast<int>(utf8.size()) - 1)));
+			sym = xkb_compose_state_get_one_sym(compose.get());
+			xkb_compose_state_reset(compose.get());
+			return false;
+		}
+		case XKB_COMPOSE_NOTHING:
+			break;
+	}
+	return false;
+}
+
 void emit_key(uint32_t code, bool is_repeat) {
 	if(!keyboard_callbacks.key)
 		return;
@@ -465,8 +515,14 @@ void emit_key(uint32_t code, bool is_repeat) {
 	// Enter, Backspace, Escape, Ctrl+letter etc. come out as C0 controls; consumers match their keysym instead.
 	if(text.size() == 1 && (static_cast<unsigned char>(text[0]) < 0x20 || text[0] == 0x7f))
 		text = {};
+	xkb_keysym_t sym{xkb_state_key_get_one_sym(xkb_kb_state.get(), code)};
+	string       composed{};
+	if(!is_repeat && feed_compose(sym, composed))
+		return;
+	if(!composed.empty())
+		text = composed;
 	keyboard_callbacks.key({
-		.keysym    = xkb_state_key_get_one_sym(xkb_kb_state.get(), code),
+		.keysym    = sym,
 		.modifiers = get_modifiers(),
 		.text      = text,
 		.is_repeat = is_repeat,
@@ -489,6 +545,7 @@ void on_repeat() {
 
 void release_keyboard_focus() {
 	stop_repeat();
+	compose.reset();
 	if(exchange(is_keyboard_focused, false) && keyboard_callbacks.leave)
 		keyboard_callbacks.leave();
 }

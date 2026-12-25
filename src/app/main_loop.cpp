@@ -100,8 +100,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = is_stdin_open ? STDIN_FILENO : -1, .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = SysInfo::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = WmInfo::get_fd(), .events = POLLIN, .revents = 0});
-	fds.push_back({.fd = Wifi::get_fd(), .events = POLLIN, .revents = 0});
-	fds.push_back({.fd = Bluetooth::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back(Wifi::get_poll_fd());
+	fds.push_back(Bluetooth::get_poll_fd());
 	fds.push_back({.fd = CompositorEffects::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = Control::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = signal_fd, .events = POLLIN, .revents = 0});
@@ -139,7 +139,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	const auto weather_deadline{Weather::get_next_deadline()};
 	const auto device_deadline{Devices::get_next_deadline()};
 	const auto plugin_deadline{Plugins::get_next_deadline()};
-	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline, device_deadline, plugin_deadline}) {
+	const auto wifi_deadline{Wifi::get_next_deadline()};
+	const auto bluetooth_deadline{Bluetooth::get_next_deadline()};
+	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline, device_deadline, plugin_deadline, wifi_deadline, bluetooth_deadline}) {
 		if(!deadline)
 			continue;
 		const nanoseconds left{max(nanoseconds{*deadline - steady_clock::now()}, 0ns)};
@@ -219,10 +221,10 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	if(fds[4].revents != 0)
 		WmInfo::process();
 
-	if(fds[5].revents != 0)
+	if(fds[5].revents != 0 || (wifi_deadline && steady_clock::now() >= *wifi_deadline))
 		Wifi::process();
 
-	if(fds[6].revents != 0)
+	if(fds[6].revents != 0 || (bluetooth_deadline && steady_clock::now() >= *bluetooth_deadline))
 		Bluetooth::process();
 
 	if(fds[7].revents != 0 && CompositorEffects::process()) {

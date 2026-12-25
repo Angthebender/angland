@@ -30,6 +30,9 @@ using namespace Detail;
 
 constexpr uint64_t k_call_timeout_us{5'000'000};
 constexpr auto     k_scan_duration{12s};
+constexpr auto     k_join_duration{90s}; // the daemon gives up earlier, unless it hangs
+constexpr auto     k_first_retry{1s};
+constexpr auto     k_last_retry{60s};
 
 // In order of preference: NetworkManager may itself run on top of iwd, and then it is the one in charge.
 constexpr array k_backends{
@@ -44,6 +47,11 @@ using Owner = array<char, 64>;
 
 array<Owner, k_backends.size()> owners{};
 size_t                          pending_probes{};
+
+bool                 is_wanted{};   // between start and stop
+chrono::seconds      retry_delay{k_first_retry};
+Timer::EventHandle   retry_timer{}; // to look for the system bus again
+Timer::EventHandle   join_timer{};
 
 vector<Network>     networks;
 vector<string_view> saved_names;
@@ -63,7 +71,8 @@ void reset_shared() {
 	active       = 0;
 	Timer::cancel(scan_timer);
 	is_scanning  = false;
-	is_requested = false;
+	has_loaded   = false;
+	end_request();
 	aps.clear();
 	saved.clear();
 	mark(Update::State | Update::Networks);
@@ -72,6 +81,8 @@ void reset_shared() {
 void select_backend() {
 	if(pending_probes > 0)
 		return;
+	retry_delay = k_first_retry;
+	mark(Update::State); // even without a daemon: that is known now
 	const Backend* wanted{};
 	for(size_t i{}; i < k_backends.size() && !wanted; ++i)
 		if(owners[i][0] != '\0')
@@ -146,7 +157,8 @@ bool probe() {
 
 void rebuild() {
 	networks.clear();
-	const Ap* const current{find_ap(active)};
+	const Ap* const   current{find_ap(active)};
+	const string_view joined{is_requested ? request_ssid.get() : current ? current->ssid.get() : string_view{}};
 	for(const Ap& ap : aps) {
 		const string_view ssid{ap.ssid.get()};
 		if(ssid.empty())
@@ -158,7 +170,7 @@ void rebuild() {
 				.strength  = ap.strength,
 				.security  = ap.security,
 				.is_saved  = ranges::contains(saved, ap.ssid, &Saved::ssid),
-				.is_active = current && current->ssid == ap.ssid,
+				.is_active = ssid == joined,
 			});
 		} else if(ap.strength > it->strength) {
 			it->strength = ap.strength;
@@ -193,6 +205,57 @@ void on_scan_timeout() {
 	notify();
 }
 
+/// @brief Frees everything. What start() asked for stays, so that a lost bus is looked for again.
+void close() {
+	// Matches and the agent hold references to the bus, so they go first.
+	if(backend) {
+		drop_matches();
+		backend->reset();
+		backend = nullptr;
+	}
+	bus = sd_bus_flush_close_unref(bus);
+	reset_shared();
+	owners         = {};
+	pending_probes = 0;
+	release(aps);
+	release(saved);
+	release(networks);
+	release(saved_names);
+	error   = Error::None;
+	changes = Update::None;
+	Utils::trim_heap();
+}
+
+void open() {
+	if(const int r{sd_bus_open_system(&bus)}; r < 0) {
+		bus = nullptr;
+		Log::logger(Log::LogLevel::Warning, "Wifi: cannot connect to the system bus: {}", strerror(-r));
+	} else {
+		sd_bus_set_method_call_timeout(bus, k_call_timeout_us);
+		if(probe())
+			return;
+		close();
+	}
+	Timer::cancel(retry_timer);
+	retry_timer = Timer::push(retry_delay, open, 0.f);
+	retry_delay = min(2 * retry_delay, chrono::seconds{k_last_retry});
+}
+
+// The page is gone, and what it had asked for is over.
+void close_if_done() {
+	if(bus && !is_wanted && !is_requested)
+		close();
+}
+
+void on_join_timeout() {
+	Log::logger(Log::LogLevel::Warning, "Wifi: joining took too long");
+	static_cast<void>(backend && backend->disconnect());
+	end_request();
+	fail(Error::Failed);
+	notify();
+	close_if_done();
+}
+
 bool begin() {
 	error = Error::None;
 	if(backend)
@@ -210,6 +273,12 @@ bool finish(bool is_sent) {
 }
 
 namespace Detail {
+
+void end_request() {
+	Timer::cancel(join_timer);
+	request_ssid = {};
+	assign(is_requested, false, Update::State | Update::Networks);
+}
 
 string_view get_owner() {
 	for(size_t i{}; i < k_backends.size(); ++i)
@@ -234,44 +303,30 @@ void limit_scan(chrono::microseconds duration) {
 }
 
 void start() {
-	if(bus)
+	if(exchange(is_wanted, true))
 		return;
-	if(const int r{sd_bus_open_system(&bus)}; r < 0) {
-		bus = nullptr;
-		Log::logger(Log::LogLevel::Warning, "Wifi: cannot connect to the system bus: {}", strerror(-r));
-		return;
-	}
-	sd_bus_set_method_call_timeout(bus, k_call_timeout_us);
-	if(!probe())
-		stop();
+	error       = Error::None;
+	retry_delay = k_first_retry;
+	if(!bus)
+		open();
 }
 
 void stop() {
-	// Matches and the agent hold references to the bus, so they go first.
-	if(backend) {
-		drop_matches();
-		backend->reset();
-		backend = nullptr;
-	}
-	bus = sd_bus_flush_close_unref(bus);
-	reset_shared();
-	owners         = {};
-	pending_probes = 0;
-	release(aps);
-	release(saved);
-	release(networks);
-	release(saved_names);
-	error   = Error::None;
-	changes = Update::None;
-Utils::trim_heap();
+	is_wanted = false;
+	Timer::cancel(retry_timer);
+	close_if_done();
 }
 
 bool is_active() {
-	return bus != nullptr;
+	return is_wanted;
 }
 
-int get_fd() {
-	return bus ? sd_bus_get_fd(bus) : -1;
+pollfd get_poll_fd() {
+	return DBus::get_poll_fd(bus);
+}
+
+optional<chrono::steady_clock::time_point> get_next_deadline() {
+	return DBus::get_deadline(bus);
 }
 
 void process() {
@@ -282,12 +337,17 @@ void process() {
 	}
 	if(r < 0) {
 		Log::logger(Log::LogLevel::Warning, "Wifi: lost the system bus: {}", strerror(-r));
-		stop();
+		close();
 		mark(Update::State | Update::Networks);
+		if(is_wanted) {
+			Timer::cancel(retry_timer);
+			retry_timer = Timer::push(retry_delay, open, 0.f);
+		}
 	} else if(backend && backend->flush) {
 		backend->flush();
 	}
 	notify();
+	close_if_done();
 }
 
 void set_listener(void (*l)(Update)) {
@@ -301,7 +361,18 @@ State get_state() {
 		.ssid        = {},
 		.strength    = 0,
 		.needs_sign_in = needs_sign_in,
+		.is_loading    = bus && (pending_probes > 0 || (backend && !has_loaded)),
+		.has_service   = backend != nullptr,
+		.is_blocked    = is_blocked,
 	};
+	// Between the old network and the new one the device is nowhere for a moment. That is no news to anybody.
+	if(is_requested && s.status >= Status::Disconnected) {
+		const Ap* const ap{find_strongest(request_ssid.get())};
+		s.status   = Status::Connecting;
+		s.ssid     = request_ssid.get();
+		s.strength = ap ? ap->strength : uint8_t{};
+		return s;
+	}
 	if(s.status == Status::Connecting || s.status == Status::Connected)
 		if(const Ap* const ap{find_ap(active)}) {
 			s.ssid     = ap->ssid.get();
@@ -353,16 +424,33 @@ string_view get_login_domain(string_view user) {
 	return parent;
 }
 
+namespace {
+
+bool request_join(string_view ssid, const Ap* ap, const Saved* profile, const Login& login) {
+	++request;
+	if(!finish(backend->connect(ap, profile, login))) {
+		end_request();
+		return false;
+	}
+	request_ssid.set(ssid);
+	is_requested = true;
+	Timer::cancel(join_timer);
+	join_timer = Timer::push(k_join_duration, on_join_timeout, 0.f);
+	mark(Update::State | Update::Networks);
+	rebuild(); // for whoever looks before the first answer
+	return true;
+}
+
+}
+
 bool connect(string_view ssid, const Login& login) {
 	if(!begin())
 		return false;
 
 	const Ap* const ap{find_strongest(ssid)};
 	if(login.password.empty())
-		if(const auto it{ranges::find(saved, ssid, [](const Saved& s) { return s.ssid.get(); })}; it != saved.end()) {
-			is_requested = finish(backend->connect(ap, &*it, {}));
-			return is_requested;
-		}
+		if(const auto it{ranges::find(saved, ssid, [](const Saved& s) { return s.ssid.get(); })}; it != saved.end())
+			return request_join(ssid, ap, &*it, {});
 
 	if(!ap) {
 		error = Error::NotFound;
@@ -380,14 +468,13 @@ bool connect(string_view ssid, const Login& login) {
 		error = Error::WrongLogin;
 		return false;
 	}
-	is_requested = finish(backend->connect(ap, nullptr, login));
-	return is_requested;
+	return request_join(ssid, ap, nullptr, login);
 }
 
 bool disconnect() {
 	if(!begin())
 		return false;
-	is_requested = false;
+	end_request();
 	return finish(backend->disconnect());
 }
 

@@ -64,8 +64,14 @@ bool check_reply(sd_bus_message* m, string_view what) {
 }
 
 int on_action(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
-	if(is_current(userdata) && check_reply(m, "request"))
-		is_requested = false;
+	if(is_current(userdata))
+		check_reply(m, "request");
+	return 0;
+}
+
+int on_join(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
+	if(is_current(userdata) && value_of(userdata) == request && is_requested && check_reply(m, "joining"))
+		end_request();
 	return 0;
 }
 

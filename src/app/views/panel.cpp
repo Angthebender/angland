@@ -131,6 +131,10 @@ Handle make_button(Object::Context& ctx,
 	return h;
 }
 
+void show_plain(Object::Context& ctx, const Object::Event& e) {
+	on_plain(ctx, e);
+}
+
 Handle make_round_button(Object::Context& ctx,
 	Handle                                parent,
 	string_view                           icon,

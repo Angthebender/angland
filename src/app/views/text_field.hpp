@@ -16,7 +16,7 @@ public:
 		std::string_view placeholder_; // shown while the field is empty
 		std::string_view text_{};      // what it starts with
 		float            width_{};
-		bool             is_password_{};                       // shows dots, and never hands the text to the renderer
+		bool             is_password_{};                       // shows dots and an eye; the renderer gets the text only while that is open
 		size_t           max_length_{128};                     // bytes
 		void (*          on_submit_)(std::string_view text){}; // Enter; may stop the field
 		void (*          on_change_)(){};                      // the text is another one
@@ -46,6 +46,9 @@ public:
 	/// @brief Sends the keys here.
 	void focus();
 
+	/// @brief Marks the whole text, so that the next key replaces it.
+	void select_all();
+
 	[[nodiscard]] bool is_focused() const;
 
 	[[nodiscard]] bool is_started() const { return ctx_ != nullptr; }
@@ -57,6 +60,12 @@ private:
 	bool on_key(const Object::KeyEvent& e);
 
 	void on_click(const Object::Event& e);
+
+	void on_eye(const Object::Event& e);
+
+	bool erase_selection();
+
+	void drop_revealed();
 
 	void insert(std::string_view s);
 
@@ -75,7 +84,10 @@ private:
 	std::string                 text_{};
 	size_t                      caret_{}; // byte offset, always at the start of a character
 	Object::Handle              box_{}, view_{}, line_{}, label_{}, placeholder_{}, caret_node_{};
+	Object::Handle              selection_{}, eye_{};
 	std::vector<Object::Handle> dots_{};
+	bool                        is_selected_{};
+	bool                        is_revealed_{};
 
 	static inline TextField* focused_{}; // the one that was focused last and is still there
 };

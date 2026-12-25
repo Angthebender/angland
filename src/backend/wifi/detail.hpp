@@ -4,7 +4,9 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -78,9 +80,13 @@ inline const Backend* backend{};
 inline uint32_t       generation{}; // bumped on every reset, so replies to an earlier load are dropped
 inline uint32_t       active{};     // Ap::id being joined or joined, 0 if none
 inline bool           is_scanning{};
+inline bool           has_loaded{};   // the daemon has said what there is
 inline bool           is_requested{}; // a connect() is in flight; only its failure is reported
+inline uint32_t       request{};      // number of the last connect(), so that a late answer to an earlier one is known
+inline Ssid           request_ssid{}; // the network it is for
 inline Error          error{};
 inline bool           needs_sign_in{}; // a captive portal holds the connection back
+inline bool           is_blocked{};    // the radio is off by a hardware switch
 inline Update         changes{};
 
 inline Timer::EventHandle scan_timer{};
@@ -102,6 +108,19 @@ void assign(T& dst, T value, Update u) {
 	mark(u);
 }
 
+/// @brief A copy of a password that leaves nothing behind.
+struct Secret {
+	std::string text_;
+
+	explicit Secret(std::string_view s) : text_{s} {}
+
+	Secret(const Secret&) = delete;
+
+	Secret& operator=(const Secret&) = delete;
+
+	~Secret() { explicit_bzero(text_.data(), text_.size()); }
+};
+
 /// @brief Ends the scanning state and its timeout.
 inline void stop_scan() {
 	Timer::cancel(scan_timer);
@@ -110,6 +129,9 @@ inline void stop_scan() {
 
 /// @brief Ends the scanning state after duration unless something ends it earlier; replaces the previous limit.
 void limit_scan(std::chrono::microseconds duration);
+
+/// @brief Ends the connect() in flight, whether it worked or not.
+void end_request();
 
 /// @brief Records a failure for get_error() and reports it as Update::Error.
 void fail(Error e);
@@ -143,6 +165,9 @@ bool check_reply(sd_bus_message* m, std::string_view what);
 
 /// @brief Reply handler that only reports failures.
 int on_action(sd_bus_message* m, void* userdata, sd_bus_error* error);
+
+/// @brief Reply handler of a connect(), sent with tag(request): a failure ends it.
+int on_join(sd_bus_message* m, void* userdata, sd_bus_error* error);
 
 /// @brief Builds a call to the selected daemon that never starts it through bus activation; nullptr on failure.
 [[nodiscard]] sd_bus_message* new_call(const char* path, const char* iface, const char* member);

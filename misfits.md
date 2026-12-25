@@ -67,7 +67,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - **Fix:** when the user opens something (`on_bg_click`, or `switch_state` to an expanded page), clear `is_peeking` and call `apply_zone()`.
 - **Check:** in the rig: hide, `notify-send`, click, wait past the alert. The panel stays and the zone is back.
 
-### [ ] MF-04 · wifi · bluetooth · "Connecting…" and "Pairing…" can stay forever · READ
+### [x] MF-04 · wifi · bluetooth · "Connecting…" and "Pairing…" can stay forever · FIXED 2026-12-25 on `wifi` (watched for Wi-Fi: a silent service ends after 30 s)
 - **Where:** `src/backend/wifi/detail.cpp:81`, `src/backend/bluetooth/bluetooth.cpp:254`, `src/app/main_loop.cpp:100`
 - **Cause:** the calls have timeouts of 5 to 120 s, but sd-bus only applies them when it is processed. `sd_bus_get_timeout` is used in
   `lyricsmpris/detail/mpris.cpp` alone. If the daemon hangs, no message comes, nobody wakes the bus and the timeout never fires.
@@ -75,7 +75,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - **Fix:** give the loop the bus's own deadline and `sd_bus_get_events()`, as `devices/system_bus.cpp:328` does for events. One small shared helper.
 - **Check:** a mock service that never answers. The page shows an error when the time is up, and rest has no new wakeups.
 
-### [ ] MF-05 · wifi · leaving the page while connecting keeps a wrong password saved · READ
+### [x] MF-05 · wifi · leaving the page while connecting keeps a wrong password saved · FIXED 2026-12-25 on `wifi`
 - **Where:** `src/app/views/cc_wifi.cpp:410` (`stop`), `src/backend/wifi/wifi.cpp:249`, `nm.cpp:83` (`created`)
 - **Cause:** a failed new profile is deleted in `on_device_state()`, but closing the page closes the bus first.
 - **What happens:** NetworkManager keeps the bad profile and may try it again by itself.
@@ -153,12 +153,12 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 - [ ] **MF-19** · SUSPECT · `state_manager.cpp:752` (`follow_focus`) · sets the height without stopping an animation that runs on it. Look for a jump.
 
 **Wi-Fi and Bluetooth**
-- [ ] **MF-20** · READ · `nm.cpp:552` (`add_and_activate`) · the password copy is not wiped and the message is not marked sensitive. `iwd.cpp:195` does wipe. Use
+- [x] **MF-20** · FIXED 2026-12-25 on `wifi` · `nm.cpp:552` (`add_and_activate`) · the password copy is not wiped and the message is not marked sensitive. `iwd.cpp:195` does wipe. Use
   `explicit_bzero` and `sd_bus_message_sensitive`.
-- [ ] **MF-21** · READ · `src/app/views/text_field.cpp` · no dead keys or compose, no paste, no button to show the password (`docs/FEATURES.md` asks for that one).
+- [ ] **MF-21** · eye button and dead keys · FIXED 2026-12-25 on `wifi`, paste is open · `src/app/views/text_field.cpp` · no dead keys or compose, no paste, no button to show the password (`docs/FEATURES.md` asks for that one).
   Compose is part of xkbcommon, which is already used.
-- [ ] **MF-22** · READ · `cc_wifi.cpp:30`, `:154` · the list ends at 24 networks and does not say so.
-- [ ] **MF-23** · READ · `wifi.cpp`, `bluetooth.cpp` · after the system bus is lost, an open page never connects again until it is reopened.
+- [x] **MF-22** · FIXED 2026-12-25 on `wifi` · `cc_wifi.cpp:30`, `:154` · the list ends at 24 networks and does not say so.
+- [x] **MF-23** · FIXED 2026-12-25 on `wifi` (watched for Wi-Fi) · `wifi.cpp`, `bluetooth.cpp` · after the system bus is lost, an open page never connects again until it is reopened.
 
 **Sound, music and screen**
 - [x] **MF-24** · READ · `src/app/views/sound_view.cpp:187` · only device ids are compared, so a new name, icon or note is not shown.

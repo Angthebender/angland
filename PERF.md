@@ -41,3 +41,4 @@ release build, warm shader cache, default settings, no hyprglass, load average a
 | 2026-12-25 | `enterprise` | 0.00 % / 43.4 MB | One more bus connection, silent until NetworkManager says that a network wants a sign-in | Same as v1 at rest |
 | 2026-12-25 | `events` | 0.00 % / 43.6 MB | The file is read at the start and written only when something changed | Same as v1 at rest |
 | 2026-12-25 | `polish` | 0.00 % / 40.7 MB | One timer until midnight while the tools are shown | Same as v1 at rest |
+| 2026-12-25 | `wifi` | 0.05 % / 38.6 MB | Wi-Fi page open, scan over: 0.00 % / 39.6 MB. Same after closing it | Lighter than v1 at rest |

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string>
+#include <utility>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -25,6 +27,10 @@ constexpr float k_dot{7.f};
 constexpr float k_dot_step{11.f};
 constexpr float k_caret_width{1.5f};
 constexpr float k_caret_height{18.f};
+constexpr float k_eye{18.f};
+constexpr float k_eye_button{30.f};
+constexpr float k_eye_inset{(TextField::k_height - k_eye_button) / 2.f};
+constexpr Color k_selection{"#0A84FF73"};
 
 bool is_continuation(char c) {
 	return (static_cast<unsigned char>(c) & 0xC0) == 0x80;
@@ -44,6 +50,11 @@ size_t previous_char(string_view s, size_t at) {
 	while(at > 0 && is_continuation(s[at]))
 		--at;
 	return at;
+}
+
+/// @brief Returns the width the text has: the eye takes its place from it.
+float get_room(const TextField::Desc& desc) {
+	return desc.width_ - k_inset - (desc.is_password_ ? k_eye_button + 2.f * k_eye_inset : k_inset);
 }
 
 size_t count_chars(string_view s) {
@@ -75,9 +86,15 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 	ctx.on_key(box_, Object::KeyCallback::bind<&TextField::on_key>(*this));
 
 	view_ = ctx.create_group(box_,
-		{.x_ = k_inset, .y_ = 0.f, .width_ = desc.width_ - 2.f * k_inset, .height_ = k_height});
+		{.x_ = k_inset, .y_ = 0.f, .width_ = get_room(desc), .height_ = k_height});
 	ctx.set_clip(view_, true);
 	line_ = ctx.create_group(view_, {.width_ = desc.width_, .height_ = k_height});
+	selection_ = ctx.create_rect(line_,
+		Object::RectDesc{
+			.frame_  = {.y_ = (k_height - k_caret_height) / 2.f - 2.f, .height_ = k_caret_height + 4.f},
+			.color_  = k_selection,
+			.radius_ = 4.f,
+		});
 
 	const auto make_label = [&](const Color& color) {
 		const Text::Metrics m{Text::get_metrics(desc.font_)};
@@ -87,8 +104,16 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 	};
 	placeholder_ = make_label(k_placeholder);
 	ctx.text(placeholder_).set_text(desc.placeholder_);
-	if(!desc.is_password_)
-		label_ = make_label(Panel::k_primary);
+	label_ = make_label(Panel::k_primary);
+	if(desc.is_password_) {
+		eye_ = Panel::make_button(ctx,
+			box_,
+			{.x_ = desc.width_ - k_eye_button - k_eye_inset, .y_ = k_eye_inset, .width_ = k_eye_button, .height_ = k_eye_button},
+			k_eye_button / 2.f,
+			Panel::Style::Plain,
+			Object::EventCallback::bind<&TextField::on_eye>(*this));
+		Panel::make_icon(ctx, eye_, "eye", k_eye, Panel::k_secondary);
+	}
 
 	caret_node_ = ctx.create_rect(line_,
 		Object::RectDesc{
@@ -108,6 +133,7 @@ void TextField::stop() {
 		return;
 	if(focused_ == this)
 		focused_ = nullptr;
+	drop_revealed();
 	if(ctx_->get_hovered() == box_)
 		Wayland::set_text_pointer(false);
 	ctx_->destroy(box_);
@@ -116,7 +142,8 @@ void TextField::stop() {
 	Utils::release(dots_);
 	caret_ = 0;
 	desc_  = {};
-	box_ = view_ = line_ = label_ = placeholder_ = caret_node_ = {};
+	box_ = view_ = line_ = label_ = placeholder_ = caret_node_ = selection_ = eye_ = {};
+	is_selected_ = is_revealed_ = false;
 	ctx_ = nullptr;
 }
 
@@ -128,7 +155,42 @@ void TextField::wipe() {
 }
 
 void TextField::on_click([[maybe_unused]] const Object::Event& e) {
+	is_selected_ = false;
 	focus();
+	refresh();
+}
+
+void TextField::on_eye([[maybe_unused]] const Object::Event& e) {
+	is_revealed_ = !is_revealed_;
+	if(!is_revealed_)
+		drop_revealed();
+	for(const Handle icon : ctx_->children(eye_))
+		Panel::upload(*ctx_, icon, is_revealed_ ? "glyph-icons/eye_off" : "glyph-icons/eye", k_eye);
+	focus();
+	refresh();
+}
+
+void TextField::drop_revealed() {
+	if(!desc_.is_password_ || !label_)
+		return;
+	// The node keeps its buffer, so the text is written over before it goes.
+	ctx_->text(label_).set_text(string(text_.size(), ' '));
+	ctx_->text(label_).set_text({});
+}
+
+void TextField::select_all() {
+	if(!ctx_ || text_.empty())
+		return;
+	is_selected_ = true;
+	caret_       = text_.size();
+	refresh();
+}
+
+bool TextField::erase_selection() {
+	if(!exchange(is_selected_, false))
+		return false;
+	erase(0, text_.size());
+	return true;
 }
 
 void TextField::focus() {
@@ -166,10 +228,14 @@ bool TextField::on_key(const Object::KeyEvent& e) {
 				desc_.on_submit_(text_);
 			return true;
 		case XKB_KEY_BackSpace:
+			if(erase_selection())
+				return true;
 			erase(previous_char(text_, caret_), caret_);
 			return true;
 		case XKB_KEY_Delete:
 		case XKB_KEY_KP_Delete:
+			if(erase_selection())
+				return true;
 			erase(caret_, next_char(text_, caret_));
 			return true;
 		case XKB_KEY_Left:
@@ -188,12 +254,20 @@ bool TextField::on_key(const Object::KeyEvent& e) {
 		case XKB_KEY_KP_End:
 			caret_ = text_.size();
 			break;
+		case XKB_KEY_a:
+			if(e.is_ctrl_ && !e.is_alt_ && !e.is_super_) {
+				select_all();
+				return true;
+			}
+			[[fallthrough]];
 		default:
 			if(e.text_.empty() || e.is_ctrl_ || e.is_alt_ || e.is_super_)
 				return false;
+			erase_selection();
 			insert(e.text_);
 			return true;
 	}
+	is_selected_ = false;
 	refresh();
 	return true;
 }
@@ -246,11 +320,18 @@ float TextField::refresh_text() {
 }
 
 void TextField::refresh() {
-	const float x{desc_.is_password_ ? refresh_dots() : refresh_text()};
+	const bool  is_text{!desc_.is_password_ || is_revealed_};
+	const float x{is_text ? refresh_text() : refresh_dots()};
+	if(is_text)
+		for(const Handle dot : exchange(dots_, {}))
+			ctx_->destroy(dot);
+	ctx_->set_visible(selection_, is_selected_);
+	ctx_->set_visible(caret_node_, focused_ == this && !is_selected_);
+	ctx_->set_size(selection_, x, k_caret_height + 4.f);
 	ctx_->set_visible(placeholder_, text_.empty());
 	ctx_->set_pos(caret_node_, x, (k_height - k_caret_height) / 2.f);
 	// Scrolls just enough to keep the caret in view.
-	const float room{desc_.width_ - 2.f * k_inset - k_caret_width};
+	const float room{get_room(desc_) - k_caret_width};
 	const float offset{-ctx_->get_frame(line_).x_};
 	ctx_->set_pos(line_, -clamp(offset, max(0.f, x - room), x), 0.f);
 }

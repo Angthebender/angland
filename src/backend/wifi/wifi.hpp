@@ -1,9 +1,13 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
+
+#include <poll.h>
 
 namespace Wifi {
 
@@ -60,6 +64,9 @@ struct State {
 	std::string_view ssid;       // the network being joined or joined; empty otherwise
 	uint8_t          strength{}; // 0 to 100, of that network
 	bool             needs_sign_in{}; // joined, but a web page has to let us through first
+	bool             is_loading{};    // nothing is known yet; the rest only says so
+	bool             has_service{};   // NetworkManager or iwd runs
+	bool             is_blocked{};    // off by a hardware switch, which only a hand can turn back
 };
 
 /// @brief What a network is joined with. Only an Enterprise network has a user.
@@ -83,16 +90,20 @@ struct Network {
 /// Status::Unavailable while neither runs.
 void start();
 
-/// @brief Closes the bus connection and frees every resource of this module.
+/// @brief Closes the bus connection and frees every resource of this module. An attempt to join goes on until it ends, so that a
+/// profile that does not work is not left behind.
 void stop();
 
 /// @brief Returns true between start and stop.
 [[nodiscard]] bool is_active();
 
-/// @brief Returns the bus descriptor to poll with POLLIN, or -1 while stopped.
-[[nodiscard]] int get_fd();
+/// @brief Returns what to poll the bus for; its descriptor is -1 while stopped.
+[[nodiscard]] pollfd get_poll_fd();
 
-/// @brief Reads pending bus messages and notifies the listener of changes.
+/// @brief Returns when process() has to run even if nothing arrives.
+[[nodiscard]] std::optional<std::chrono::steady_clock::time_point> get_next_deadline();
+
+/// @brief Reads pending bus messages, ends calls that nobody answered, and notifies the listener of changes.
 void process();
 
 /// @brief Registers the listener invoked with what changed.
@@ -126,7 +137,7 @@ bool scan();
 /// request could not be sent; later failures arrive as Update::Error.
 bool connect(std::string_view ssid, const Login& login = {});
 
-/// @brief Disconnects the device. The daemon will not auto-connect again until the next connect().
+/// @brief Disconnects the device, or gives up joining. The daemon will not auto-connect again until the next connect().
 bool disconnect();
 
 /// @brief Deletes every saved profile for ssid; returns false if there is none.

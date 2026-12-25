@@ -1,9 +1,13 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
+
+#include <poll.h>
 
 namespace Bluetooth {
 
@@ -81,8 +85,11 @@ void stop();
 /// @brief Returns true between start() and stop().
 [[nodiscard]] bool is_active();
 
-/// @brief Returns the bus fd to poll for input, or -1 if not started.
-[[nodiscard]] int get_fd();
+/// @brief Returns what to poll the bus for; its descriptor is -1 if not started.
+[[nodiscard]] pollfd get_poll_fd();
+
+/// @brief Returns when process() has to run even if nothing arrives.
+[[nodiscard]] std::optional<std::chrono::steady_clock::time_point> get_next_deadline();
 
 /// @brief Handles pending bus traffic, then calls the listener once if anything changed.
 void process();
