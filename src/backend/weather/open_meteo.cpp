@@ -36,6 +36,8 @@ struct WireDays {
 	vector<int64_t>         time{};
 	vector<optional<float>> temperature_2m_max{};
 	vector<optional<float>> temperature_2m_min{};
+	vector<optional<int>>   weather_code{};
+	vector<optional<int>>   precipitation_probability_max{};
 };
 
 struct WireForecast {
@@ -127,7 +129,7 @@ string make_forecast_link(const Place& place) {
 		"https://api.open-meteo.com/v1/forecast?latitude={:.2f}&longitude={:.2f}"
 		"&current=temperature_2m,apparent_temperature,weather_code,is_day"
 		"&hourly=temperature_2m,weather_code,is_day,precipitation_probability"
-		"&daily=temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto&timeformat=unixtime",
+		"&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&forecast_days=8&timezone=auto&timeformat=unixtime",
 		clamp(place.latitude_, -90., 90.),
 		clamp(place.longitude_, -180., 180.));
 }
@@ -165,10 +167,16 @@ optional<Forecast> parse_forecast(string_view json) {
 	const WireDays& days{wire.daily};
 	const size_t    day_count{min({days.time.size(), days.temperature_2m_max.size(), days.temperature_2m_min.size()})};
 	for(size_t i{}; i < day_count; ++i)
-		if(days.temperature_2m_max[i] && days.temperature_2m_min[i])
-			out.days_.push_back({.start_ = sys_seconds{seconds{days.time[i]}},
-				.high_                   = *days.temperature_2m_max[i],
-				.low_                    = *days.temperature_2m_min[i]});
+		if(days.temperature_2m_max[i] && days.temperature_2m_min[i]) {
+			Day day{.start_ = sys_seconds{seconds{days.time[i]}},
+				.high_      = *days.temperature_2m_max[i],
+				.low_       = *days.temperature_2m_min[i]};
+			if(i < days.weather_code.size() && days.weather_code[i])
+				day.code_ = to_byte(*days.weather_code[i]);
+			if(i < days.precipitation_probability_max.size() && days.precipitation_probability_max[i])
+				day.rain_ = static_cast<uint8_t>(clamp(*days.precipitation_probability_max[i], 0, 100));
+			out.days_.push_back(day);
+		}
 	return out;
 }
 
@@ -188,6 +196,13 @@ Outlook get_outlook(const Forecast& forecast, sys_seconds now, size_t count) {
 			out.hours_.push_back(hour);
 	}
 	return out;
+}
+
+span<const Day> get_week(const Forecast& forecast, sys_seconds now) {
+	const span<const Day> all{forecast.days_};
+	const auto next{ranges::find_if(all, [now](const Day& day) { return day.start_ > now; })};
+	const auto from{next == all.begin() ? next : prev(next)};
+	return all.subspan(static_cast<size_t>(from - all.begin()));
 }
 
 optional<vector<City>> parse_cities(string_view json) {

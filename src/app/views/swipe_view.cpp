@@ -12,6 +12,7 @@
 #include "app/views/custom_view.hpp"
 #include "app/views/music_parts.hpp"
 #include "app/views/status_items.hpp"
+#include "app/views/tools_view.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/sysinfo/spectrum.hpp"
 #include "backend/timer.hpp"
@@ -38,18 +39,17 @@ constexpr float k_shortest_move{.001f};
 
 constexpr Timing k_settle{.duration_ = 220.f, .ease_ = Ease::OutCubic};
 constexpr auto   k_tick{milliseconds{33}};
-constexpr auto   k_notice{milliseconds{600}}; // before music that plays already takes the weather's place
 constexpr auto   k_linger{seconds{8}};        // the pause between two songs is shorter
 constexpr auto   k_fade_time{milliseconds{240}}; // what fades out is gone by then
 
 struct Nodes {
 	Handle content_{};
-	Handle clock_{}, music_{}, custom_{};
+	Handle clock_{}, tools_{}, custom_{};
 };
 
 struct Pose {
-	float clock_x_{},     music_x_{},      custom_x_{};
-	float clock_alpha_{}, music_alpha_{},  custom_alpha_{};
+	float clock_x_{},     tools_x_{},      custom_x_{};
+	float clock_alpha_{}, tools_alpha_{},  custom_alpha_{};
 	float width_{};
 };
 
@@ -58,6 +58,7 @@ SwipeView::Fonts fonts{};
 
 void (*on_page)(StateType){};
 void (*on_lift)(float dy, bool is_released){};
+void (*on_tool)(ToolsView::Tool){};
 
 struct Drag {
 	float start_progress_{};
@@ -72,33 +73,23 @@ struct Session {
 	Handle    room_{};
 	Nodes     n_{};
 	StateType page_{StateType::Clock};
-	float     progress_{}; // -1 custom, 0 clock, 1 music
+	float     progress_{}; // -1 custom, 0 clock, 1 tools
 
 	optional<Drag>  drag_{};
 	optional<float> lift_from_{}; // pointer y where an upward drag started
 
 	Timer::EventHandle ticker_{};
 	Timer::EventHandle cull_timer_{};
-	Timer::EventHandle yield_timer_{};
 	Timer::EventHandle linger_timer_{};
 };
 
 optional<Session> s{};
 
-// Glance with the weather makes room for music and comes back after it, unless the user swiped meanwhile or Glance
-// shows the music itself.
-bool is_covered{};   // the music page is there instead of Glance
-bool is_dismissed{}; // the user wants Glance, although music plays
-
 bool has_clock_music{}; // the cover and the date stand beside the time
 
 // The bars only move while they can be seen.
 bool is_music_shown() {
-	return s->drag_ || s->page_ == StateType::Music || (s->page_ == StateType::Custom && CustomView::has_music());
-}
-
-bool can_yield() {
-	return s->page_ == StateType::Custom && CustomView::has_weather() && !CustomView::has_music();
+	return (s->drag_ || s->page_ == StateType::Custom) && CustomView::has_music();
 }
 
 bool is_playing() {
@@ -109,7 +100,7 @@ bool is_playing() {
 float progress_of(StateType t, source_location l = source_location::current()) {
 	if(t == StateType::Clock)
 		return 0.f;
-	if(t == StateType::Music)
+	if(t == StateType::Tools)
 		return 1.f;
 	if(t == StateType::Custom)
 		return -1.f;
@@ -121,7 +112,7 @@ StateType page_of(float p, source_location l = source_location::current()) {
 	if(p == 0.f)
 		return StateType::Clock;
 	if(p == 1.f)
-		return StateType::Music;
+		return StateType::Tools;
 	if(p == -1.f)
 		return StateType::Custom;
 
@@ -129,22 +120,22 @@ StateType page_of(float p, source_location l = source_location::current()) {
 }
 
 float width_of(float p) {
-	const float other{p >= 0.f ? MusicParts::k_pill_width : CustomView::get_width()};
+	const float other{p >= 0.f ? ToolsView::k_width : CustomView::get_width()};
 	return ClockView::get_width() + (other - ClockView::get_width()) * abs(p);
 }
 
 float distance_of(float side) {
-	return (ClockView::get_width() + (side >= 0.f ? MusicParts::k_pill_width : CustomView::get_width())) * .5f + k_hidden_gap;
+	return (ClockView::get_width() + (side >= 0.f ? ToolsView::k_width : CustomView::get_width())) * .5f + k_hidden_gap;
 }
 
 Pose pose_of(float p) {
 	const float clock_center{p * distance_of(p)};
 	return {
 		.clock_x_      = clock_center,
-		.music_x_      = clock_center - distance_of(1.f),
+		.tools_x_      = clock_center - distance_of(1.f),
 		.custom_x_     = clock_center + distance_of(-1.f),
 		.clock_alpha_  = 1.f - abs(p),
-		.music_alpha_  = max(p, 0.f),
+		.tools_alpha_  = max(p, 0.f),
 		.custom_alpha_ = max(-p, 0.f),
 		.width_        = width_of(p),
 	};
@@ -154,10 +145,10 @@ void place_pages(float p) {
 	const Pose   pose{pose_of(p)};
 	const Nodes& n{s->n_};
 	context->set_prop(n.clock_, Prop::X, pose.clock_x_);
-	context->set_prop(n.music_, Prop::X, pose.music_x_);
+	context->set_prop(n.tools_, Prop::X, pose.tools_x_);
 	context->set_prop(n.custom_, Prop::X, pose.custom_x_);
 	context->set_opacity(n.clock_, pose.clock_alpha_);
-	context->set_opacity(n.music_, pose.music_alpha_);
+	context->set_opacity(n.tools_, pose.tools_alpha_);
 	context->set_opacity(n.custom_, pose.custom_alpha_);
 }
 
@@ -186,18 +177,11 @@ void animate_pages(float p) {
 	};
 	StatusItems::set_clock_share(margin_share(p), &k_settle);
 	to(n.clock_, Prop::X, pose.clock_x_);
-	to(n.music_, Prop::X, pose.music_x_);
+	to(n.tools_, Prop::X, pose.tools_x_);
 	to(n.custom_, Prop::X, pose.custom_x_);
 	to(n.clock_, Prop::Opacity, pose.clock_alpha_);
-	to(n.music_, Prop::Opacity, pose.music_alpha_);
+	to(n.tools_, Prop::Opacity, pose.tools_alpha_);
 	to(n.custom_, Prop::Opacity, pose.custom_alpha_);
-}
-
-// Returns true while they need another call to keep moving.
-bool update_bars() {
-	const bool is_active{is_playing()};
-	const bool is_shared_moving{MusicParts::is_alive() && MusicParts::update_bars(is_active)};
-	return CustomView::update_bars(is_active) || is_shared_moving;
 }
 
 // Only the pages that can be seen are alive, like the other views: a hidden page is stopped, not just made transparent.
@@ -235,13 +219,14 @@ void on_custom_resize() {
 void show_custom() {
 	if(!CustomView::is_alive())
 		CustomView::start(*context, s->n_.custom_, fonts.clock_, on_custom_resize);
-	update_bars();
+	CustomView::update_bars(is_playing());
 }
 
-void show_music() {
-	if(context->parent(MusicParts::get_root()) != s->n_.music_)
-		MusicParts::start(*context, s->n_.music_, 0.f, MusicParts::k_pill);
-	update_bars();
+void on_drag(const Object::Event& e);
+
+void show_tools() {
+	if(!ToolsView::is_alive())
+		ToolsView::start(*context, s->n_.tools_, on_tool, on_drag);
 }
 
 // Stops every page that is not the resting one, once a swipe has settled.
@@ -253,9 +238,11 @@ void drop_hidden() {
 	if(s->page_ == StateType::Clock && has_clock_music) {
 		if(context->parent(MusicParts::get_root()) != s->n_.clock_)
 			bring_parts_to_clock();
-	} else if(s->page_ != StateType::Music) {
+	} else {
 		MusicParts::stop();
 	}
+	if(s->page_ != StateType::Tools)
+		ToolsView::stop();
 	if(s->page_ != StateType::Custom)
 		CustomView::stop();
 }
@@ -273,20 +260,16 @@ void on_tick() {
 	if(!s)
 		return;
 	s->ticker_ = {};
-	if(!is_music_shown() || !is_playing()) {
-		MusicParts::listen(false);
+	if(!is_music_shown() || !is_playing())
 		return;
-	}
-	const bool is_moving{update_bars()};
+	const bool is_moving{CustomView::update_bars(true)};
 	Island::request_redraw(true);
 	if(is_moving)
 		schedule_tick(); // else on_sound() goes on
 }
 
 void schedule_tick() {
-	const bool should_tick{is_music_shown() && is_playing()};
-	MusicParts::listen(should_tick);
-	if(!should_tick || Timer::is_pending(s->ticker_))
+	if(!is_music_shown() || !is_playing() || Timer::is_pending(s->ticker_))
 		return;
 	s->ticker_ = Api::push_event(duration_cast<microseconds>(k_tick), on_tick, 0);
 }
@@ -349,43 +332,11 @@ void follow_playback() {
 	}
 }
 
-void go_to(StateType page);
-
-void on_yield() {
-	if(!s)
-		return;
-	s->yield_timer_ = {};
-	if(s->drag_)
-		return;
-	if(is_playing()) {
-		if(is_dismissed || !can_yield())
-			return;
-		go_to(StateType::Music);
-		is_covered = true;
-	} else {
-		is_dismissed = false;
-		if(exchange(is_covered, false) && s->page_ == StateType::Music)
-			go_to(StateType::Custom);
-	}
-}
-
-void plan_yield(milliseconds notice) {
-	const bool is_music{is_playing()};
-	if(!is_music && Timer::is_pending(s->yield_timer_))
-		return;
-	Api::cancel_event(s->yield_timer_);
-	s->yield_timer_ = {};
-	if(is_music ? !is_dismissed && can_yield() : is_covered || is_dismissed)
-		s->yield_timer_ = Api::push_event(is_music ? notice : milliseconds{k_linger}, on_yield, 0);
-}
-
 void on_media(Media::Update u) {
 	if(!s)
 		return;
-	if(Media::has_flag(u, Media::Update::State)) {
-		plan_yield({});
+	if(Media::has_flag(u, Media::Update::State))
 		follow_playback();
-	}
 	const bool has_new_cover{Media::has_flag(u, Media::Update::Artwork)};
 	CustomView::refresh_music(has_new_cover);
 	if(has_new_cover)
@@ -394,7 +345,7 @@ void on_media(Media::Update u) {
 		return;
 	if(MusicParts::is_alive() && has_new_cover)
 		MusicParts::refresh_artwork();
-	update_bars();
+	CustomView::update_bars(is_playing());
 	schedule_tick();
 	Island::request_redraw(true);
 }
@@ -402,7 +353,7 @@ void on_media(Media::Update u) {
 void begin_drag(const Object::Event& e) {
 	const Nodes& n{s->n_};
 	// A settle may still be running: continue from where the pages are, not where they head.
-	s->progress_ = context->get_prop(n.music_, Prop::Opacity).value_or(0.f) -
+	s->progress_ = context->get_prop(n.tools_, Prop::Opacity).value_or(0.f) -
 		context->get_prop(n.custom_, Prop::Opacity).value_or(0.f);
 	s->drag_ = Drag{
 		.start_progress_ = s->progress_,
@@ -415,13 +366,12 @@ void begin_drag(const Object::Event& e) {
 	Api::cancel_event(s->cull_timer_);
 	s->cull_timer_ = {};
 	show_clock();
-	ClockView::show_own_cover(has_clock_music); // the shared one goes to the music page
-	show_music();
+	show_tools();
 	show_custom();
 
 	// Blocks the OSD and hover resizes until the swipe settles.
 	Island::set_priority(Island::k_priority_expended);
-	for(const Handle h : {n.clock_, n.music_, n.custom_}) {
+	for(const Handle h : {n.clock_, n.tools_, n.custom_}) {
 		context->cancel_animation(h, Prop::X);
 		context->cancel_animation(h, Prop::Opacity);
 	}
@@ -469,15 +419,6 @@ float resolve(float from, float to) {
 
 void settle();
 
-void go_to(StateType page) {
-	if(page == StateType::Music)
-		show_music();
-	else
-		show_custom();
-	s->progress_ = progress_of(page);
-	settle();
-}
-
 void end_drag() {
 	const float start_progress{s->drag_->start_progress_};
 	// A flick lands where it was heading, not where the pointer let go, but never two pages on.
@@ -489,7 +430,6 @@ void end_drag() {
 	}
 	s->drag_.reset();
 	s->progress_ = resolve(start_progress, s->progress_);
-	SwipeView::choose(page_of(s->progress_));
 	settle();
 }
 
@@ -552,7 +492,7 @@ void build() {
 	// A zero-width anchor at the page's center. It has no layout, so page positions stick.
 	n.content_ = context->create_group(s->room_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.clock_   = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
-	n.music_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
+	n.tools_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 	n.custom_ = context->create_group(n.content_, Frame{.x_ = 0.f, .y_ = 0.f, .width_ = 0.f, .height_ = k_height});
 }
 
@@ -560,11 +500,16 @@ void build() {
 
 namespace SwipeView {
 
-void init(Object::Context& ctx, const Fonts& arg_fonts, void (*arg_on_page)(StateType), void (*arg_on_lift)(float, bool)) {
+void init(Object::Context& ctx,
+	const Fonts&           arg_fonts,
+	void (*arg_on_page)(StateType),
+	void (*arg_on_lift)(float, bool),
+	void (*arg_on_tool)(ToolsView::Tool)) {
 	context = &ctx;
 	fonts   = arg_fonts;
 	on_page = arg_on_page;
 	on_lift = arg_on_lift;
+	on_tool = arg_on_tool;
 }
 
 void start(Handle bg, StateType page) {
@@ -580,14 +525,12 @@ void start(Handle bg, StateType page) {
 		show_clock();
 		if(has_clock_music)
 			bring_parts_to_clock();
-	} else if(page == StateType::Music)
-		show_music();
+	} else if(page == StateType::Tools)
+		show_tools();
 	else if(page == StateType::Custom)
 		show_custom();
 	place_pages(s->progress_);
 	schedule_tick();
-
-	plan_yield(k_notice);
 
 	context->on(bg, Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd, on_drag);
 	Media::set_listener(on_media);
@@ -601,11 +544,11 @@ void stop() {
 	SysInfo::Spectrum::set_sound_listener(nullptr);
 	Api::cancel_event(s->ticker_);
 	Api::cancel_event(s->cull_timer_);
-	Api::cancel_event(s->yield_timer_);
 	Api::cancel_event(s->linger_timer_);
 	ClockView::stop();
 	MusicParts::stop();
 	CustomView::stop();
+	ToolsView::stop();
 
 	const Handle bg{s->bg_};
 	context->off(bg, Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd);
@@ -618,23 +561,18 @@ void stop() {
 	s.reset();
 }
 
-void choose(StateType page) {
-	is_covered   = false;
-	is_dismissed = page == StateType::Custom && is_playing();
-}
-
 bool is_weather_at(float x) {
 	return s && s->page_ == StateType::Custom && CustomView::is_weather_at(x);
 }
 
 bool takes_parts(StateType page) {
-	return page == StateType::Music || (page == StateType::Clock && is_playing());
+	return page == StateType::Clock && is_playing();
 }
 
 uint32_t get_width(StateType state) {
 	float width{ClockView::get_width()};
-	if(state == StateType::Music)
-		width = MusicParts::k_pill_width;
+	if(state == StateType::Tools)
+		width = ToolsView::k_width;
 	else if(state == StateType::Custom)
 		width = CustomView::get_width();
 	return static_cast<uint32_t>(ceil(width + signs_width(margin_share(progress_of(state)))));

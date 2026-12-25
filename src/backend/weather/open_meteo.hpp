@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -36,6 +37,8 @@ struct Day {
 	std::chrono::sys_seconds start_{};
 	float                    high_{};
 	float                    low_{};
+	std::optional<uint8_t>   code_{}; // the worst of the day
+	std::optional<uint8_t>   rain_{}; // highest chance of the day in percent
 };
 
 struct Forecast {
@@ -70,6 +73,9 @@ struct City {
 
 /// @brief Picks the day and the next `count` hours out of a forecast.
 [[nodiscard]] Outlook get_outlook(const Forecast& forecast, std::chrono::sys_seconds now, size_t count);
+
+/// @brief Returns today and the days after it.
+[[nodiscard]] std::span<const Day> get_week(const Forecast& forecast, std::chrono::sys_seconds now);
 
 /// @brief Finds cities by name and returns when that is done; none found is an empty list. Not for the frame loop.
 [[nodiscard]] std::expected<std::vector<City>, Feed::Result> search(std::string_view name, std::stop_token stop);

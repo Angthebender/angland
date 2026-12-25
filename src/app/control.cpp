@@ -173,6 +173,11 @@ constexpr array k_commands{
 	Command{"stopwatch", "open or close the stopwatch; also `stopwatch start`, `stop` and `reset`", run_stopwatch, is_stopwatch_argument},
 	Command{"calendar", "open or close the calendar", [](string_view) { toggle_page(StateType::Calendar); }},
 	Command{"weather", "open or close the weather", [](string_view) { toggle_page(StateType::Weather); }},
+	Command{"wallpaper", "open or close the wallpapers", [](string_view) { toggle_page(StateType::Wallpaper); }},
+	Command{"tools", "show the page of tools in the pill", [](string_view) {
+		StateManager::follow_focus();
+		StateManager::show(StateType::Tools);
+	}},
 	Command{"device", "pretend that a device connects, to see its icon: `device airpods-pro`, with a battery\n"
 		"             `device airpods-pro 80`, and `device airpods-pro off` for the end; or `device all`.\n"
 		"             Icons: airpods airpods-pro airpods-max earbuds headphones headset speaker xbox\n"

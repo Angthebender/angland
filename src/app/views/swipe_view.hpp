@@ -2,10 +2,11 @@
 
 #include <cstdint>
 
+#include "app/views/tools_view.hpp"
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// Collapsed island: the clock, with the music page (drag right) and the custom page, called Glance (drag left).
+// Collapsed island: the clock, with the tools (drag right) and the custom page, called Glance (drag left).
 namespace SwipeView {
 
 /// @brief Font handles used by the collapsed pages.
@@ -15,20 +16,18 @@ struct Fonts {
 
 /// @brief Registers the context, fonts and page callback.
 /// `on_page` runs when a swipe settles or the shown page changes width.
-/// `on_lift` runs while the pill is dragged up, with the distance (negative), and once more on release.
+/// `on_tool` runs when a tool is clicked, `on_lift` while the pill is dragged up, with the distance (negative), and once more on release.
 void init(Object::Context& ctx,
 	const Fonts&           fonts,
 	void (*on_page)(StateType),
-	void (*on_lift)(float dy, bool is_released));
+	void (*on_lift)(float dy, bool is_released),
+	void (*on_tool)(ToolsView::Tool));
 
-/// @brief Builds the pages on the background, showing `page` (Clock, Music or Custom).
+/// @brief Builds the pages on the background, showing `page` (Clock, Tools or Custom).
 void start(Object::Handle bg, StateType page);
 
 /// @brief Destroys the pages and unbinds the drag handlers.
 void stop();
-
-/// @brief Notes that the user went to `page`: Glance then stays there although music plays.
-void choose(StateType page);
 
 /// @brief Returns true if Glance is there and shows the weather at this x of the surface.
 [[nodiscard]] bool is_weather_at(float x);

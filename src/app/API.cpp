@@ -22,7 +22,9 @@
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_view.hpp"
+#include "app/views/tools_view.hpp"
 #include "app/views/weather_view.hpp"
+#include "app/wallpapers.hpp"
 #include "app/weather.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
@@ -130,6 +132,7 @@ void refresh_weather() {
 	WeatherView::refresh();
 	ControlCenter::refresh_weather();
 	CustomView::refresh_weather();
+	ToolsView::refresh_weather();
 }
 
 void on_pointer_leave() {
@@ -310,6 +313,7 @@ void shutdown() {
 	Shortcuts::stop();
 	Calendars::shutdown();
 	Weather::shutdown();
+	Wallpapers::shutdown();
 	DeviceView::shutdown();
 	SysInfoView::shutdown();
 	StateManager::stop();

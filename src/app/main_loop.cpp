@@ -20,6 +20,7 @@
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "app/views/device_view.hpp"
+#include "app/wallpapers.hpp"
 #include "app/weather.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
 #include "backend/calendar/accounts.hpp"
@@ -100,6 +101,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = Config::watch(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = Privacy::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = ClockTools::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = Wallpapers::get_fd(), .events = POLLIN, .revents = 0});
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -227,6 +229,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if(fds[12].revents & POLLIN)
 		ClockTools::process();
+
+	if(fds[13].revents & POLLIN)
+		Wallpapers::process();
 
 	if(fds[1].revents & POLLIN) {
 		Timer::handle_events();

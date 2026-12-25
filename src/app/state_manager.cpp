@@ -27,6 +27,7 @@
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_ball.hpp"
 #include "app/views/timer_view.hpp"
+#include "app/views/wallpaper_view.hpp"
 #include "app/views/weather_view.hpp"
 #include "app/views/widgets.hpp"
 #include "backend/effects/compositor_effects.hpp"
@@ -52,7 +53,7 @@ constexpr uint32_t to_px(float size) {
 StateSize size_of(StateType t) {
 	switch(t) {
 		case StateType::Clock:
-		case StateType::Music:
+		case StateType::Tools:
 		case StateType::Custom:
 			return {.width_ = SwipeView::get_width(t), .height_ = 38, .radius_ = 19};
 		case StateType::MusicPlayer:
@@ -69,6 +70,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
 		case StateType::Calendar:
 			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
+		case StateType::Wallpaper:
+			return {.width_ = to_px(WallpaperView::k_width), .height_ = to_px(WallpaperView::get_height()), .radius_ = WallpaperView::k_radius};
 		case StateType::Weather:
 			return {.width_ = to_px(WeatherView::k_width), .height_ = to_px(WeatherView::get_height()), .radius_ = WeatherView::k_radius};
 	}
@@ -91,6 +94,7 @@ float anchor_top{};
 
 StateType resting_state{StateType::Clock}; // collapsed page to return to
 bool      is_peeking{}; // a hidden island came back only for an alert, so it leaves the windows their space
+bool      is_from_controls{}; // Control Center opened the page, and its back button returns there
 bool      has_timer_page{}; // its page hangs under the pill
 
 void place_root() {
@@ -105,7 +109,7 @@ void place_root() {
 bool is_expended(StateType type) {
 	switch(type) {
 		case StateType::Clock:
-		case StateType::Music:
+		case StateType::Tools:
 		case StateType::Custom:
 		case StateType::Osd:
 		case StateType::Device:
@@ -117,6 +121,7 @@ bool is_expended(StateType type) {
 		case StateType::Bluetooth:
 		case StateType::Calendar:
 		case StateType::Weather:
+		case StateType::Wallpaper:
 			return true;
 	}
 
@@ -310,6 +315,8 @@ void on_settings_clicked();
 
 void on_control_center_back();
 
+void on_page_back();
+
 void on_swipe_page(const StateType page) {
 	resting_state = page;
 	Island::set_state(page);
@@ -336,6 +343,17 @@ void on_lift(const float dy, const bool is_released) {
 		move_island(0.f, Springs::k_expand);
 	}
 	Island::request_redraw(true);
+}
+
+void on_tool(const ToolsView::Tool tool) {
+	switch(tool) {
+		case ToolsView::Tool::Calendar: return StateManager::switch_state(StateType::Calendar);
+		case ToolsView::Tool::Weather: return StateManager::switch_state(StateType::Weather);
+		case ToolsView::Tool::Timer: return StateManager::is_timer_open() ? StateManager::close_timer() : StateManager::open_timer();
+		case ToolsView::Tool::Wallpaper: return StateManager::switch_state(StateType::Wallpaper);
+		case ToolsView::Tool::Controls: return StateManager::switch_state(StateType::ControlCenter);
+		case ToolsView::Tool::Settings: return Control::open_settings();
+	}
 }
 
 void start_view(StateType state, float delay);
@@ -421,7 +439,7 @@ void init(const Resources& arg_resources) {
 		StateManager::switch_state(state);
 	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
-	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift);
+	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift, on_tool);
 	TimerView::init();
 	StatusItems::init(ctx, on_status_resize);
 	Drop::init(ctx, root, bg, on_drop_click);
@@ -663,13 +681,12 @@ void set_resting_state(const StateType page) {
 }
 
 void toggle_glance() {
-	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the music.
+	// From anywhere but Glance itself it leads there: a hidden island, an open panel, the clock or the tools.
 	const uint32_t here{Wayland::get_active_output()};
 	follow_focus();
 	const bool is_open{!is_hidden() && !is_expended(Island::get_state()) && resting_state == StateType::Custom &&
 		Wayland::get_active_output() == here};
 	resting_state = is_open ? StateType::Clock : StateType::Custom;
-	SwipeView::choose(resting_state);
 	show(resting_state);
 }
 
@@ -709,6 +726,7 @@ void start_view(const StateType state, const float delay) {
 	Api::release_font_fallbacks();
 	Utils::trim_heap();
 
+	is_from_controls = Island::get_state() == StateType::ControlCenter;
 	Island::set_state(state);
 	if(is_expended(state))
 		StateManager::close_timer();
@@ -718,7 +736,7 @@ void start_view(const StateType state, const float delay) {
 
 	switch(state) {
 		case StateType::Clock:
-		case StateType::Music:
+		case StateType::Tools:
 		case StateType::Custom:
 			SwipeView::start(bg, state);
 			break;
@@ -788,14 +806,18 @@ void start_view(const StateType state, const float delay) {
 			CalendarView::start(ctx,
 				bg,
 				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_},
-				on_control_center_back);
+				on_page_back);
+			break;
+
+		case StateType::Wallpaper:
+			WallpaperView::start(ctx, bg, {.title_ = resources.title_, .body_ = resources.artist_}, on_page_back);
 			break;
 
 		case StateType::Weather:
 			WeatherView::start(ctx,
 				bg,
 				{.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_},
-				on_control_center_back);
+				on_page_back);
 			break;
 	}
 
@@ -844,7 +866,7 @@ void handle_key(const Wayland::KeyEvent& event) {
 void stop() {
 	switch(Island::get_state()) {
 		case StateType::Clock:
-		case StateType::Music:
+		case StateType::Tools:
 		case StateType::Custom:
 			SwipeView::stop();
 			break;
@@ -871,6 +893,9 @@ void stop() {
 			break;
 		case StateType::Weather:
 			WeatherView::stop();
+			break;
+		case StateType::Wallpaper:
+			WallpaperView::stop();
 			break;
 
 		default:
@@ -908,6 +933,10 @@ void on_settings_clicked() {
 
 void on_control_center_back() {
 	StateManager::switch_state(StateType::ControlCenter);
+}
+
+void on_page_back() {
+	StateManager::switch_state(is_from_controls ? StateType::ControlCenter : resting_state);
 }
 
 }

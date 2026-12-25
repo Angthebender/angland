@@ -96,6 +96,7 @@ set(SRC
         src/app/clock_tools.cpp
         src/app/calendars.cpp
         src/app/weather.cpp
+        src/app/wallpapers.cpp
         src/app/modes.cpp
         src/app/island.cpp
         src/app/idle_pills.cpp
@@ -112,6 +113,8 @@ set(SRC
         src/app/views/day_list.cpp
         src/app/views/device_view.cpp
         src/app/views/weather_view.cpp
+        src/app/views/wallpaper_view.cpp
+        src/app/views/tools_view.cpp
         src/app/views/mask.cpp
         src/app/views/music_parts.cpp
         src/app/views/widgets.cpp

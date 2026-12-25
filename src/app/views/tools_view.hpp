@@ -1,0 +1,42 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "app/views/widgets.hpp"
+#include "scene/context.hpp"
+
+// Collapsed page with a round button for each page that has no place of its own in the pill.
+namespace ToolsView {
+
+enum class Tool : uint8_t {
+	Calendar,
+	Weather,
+	Timer,
+	Wallpaper,
+	Controls,
+	Settings,
+};
+
+inline constexpr std::array k_tools{
+	Tool::Calendar, Tool::Weather, Tool::Timer, Tool::Wallpaper, Tool::Controls, Tool::Settings};
+
+inline constexpr float k_button{30.f};
+inline constexpr float k_margin{(Widgets::k_page_height - k_button) / 2.f}; // the outer buttons sit in the round ends
+inline constexpr float k_gap{8.f};
+inline constexpr float k_width{
+	2.f * k_margin + static_cast<float>(k_tools.size()) * (k_button + k_gap) - k_gap};
+
+/// @brief Builds the page inside `page`, a zero-width group whose x is the page center. `on_open` runs when a tool is
+/// clicked; `on_drag` gets the drags that begin on a button.
+void start(Object::Context& ctx, Object::Handle page, void (*on_open)(Tool), void (*on_drag)(const Object::Event&));
+
+/// @brief Destroys the page's nodes.
+void stop();
+
+[[nodiscard]] bool is_alive();
+
+/// @brief Shows the weather as it is known now.
+void refresh_weather();
+
+}

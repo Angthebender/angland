@@ -1,8 +1,12 @@
 #include "app/views/weather_view.hpp"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -22,17 +26,29 @@ using Object::Handle;
 
 namespace {
 
-constexpr float    k_now_height{56.f};
+constexpr float    k_now_height{52.f};
 constexpr float    k_now_icon{48.f};
 constexpr unsigned k_now_font{44};
-constexpr float    k_facts_height{40.f};
 constexpr float    k_hour_icon{22.f};
 constexpr float    k_hours_height{68.f};
 constexpr size_t   k_hours{6};
+constexpr size_t   k_days{7};
+constexpr float    k_day_height{28.f};
+constexpr float    k_day_icon{20.f};
+constexpr float    k_day_icon_x{88.f};   // left edges and middles, from the left end of the content
+constexpr float    k_rain_x{114.f};
+constexpr float    k_low_end{192.f};
+constexpr float    k_range_x{202.f};
+constexpr float    k_range_width{94.f};
+constexpr float    k_range_height{4.f};
+constexpr float    k_now_dot{6.f};
+constexpr uint8_t  k_rain_worth_saying{20};
+constexpr float    k_line_height{1.f};
 constexpr float    k_message_height{40.f};
 constexpr float    k_button_padding{16.f};
 constexpr float    k_max_city{150.f};
 constexpr auto     k_tick{60s};
+constexpr Color    k_rain_color{"#64D2FF"};
 
 WeatherView::Fonts fonts{};
 FontHandle         big_font{};
@@ -40,7 +56,7 @@ Object::Context*   context{};
 Handle             root{};
 Handle             content{};
 Timer::EventHandle ticker{};
-bool               has_forecast{}; // what the page is built for
+float              built_height{}; // what the page is built for
 void (*on_back)(){};
 
 Handle make_line(const Object::LayoutData& layout, float height) {
@@ -80,28 +96,10 @@ void build_now(const OpenMeteo::Forecast& forecast, const OpenMeteo::Outlook& ou
 	const Handle right{Panel::make_box(
 		*context, row, {.spacing_ = 4.f, .dir_ = Object::Direction::Column, .align_ = Object::Alignment::End})};
 	make_text(right, fonts.title_, Panel::k_primary, OpenMeteo::describe(forecast.code_, forecast.is_day_));
-	if(outlook.day_)
-		make_text(right,
-			fonts.body_,
-			Panel::k_secondary,
-			format("High {}  Low {}",
-				Weather::format_temperature(outlook.day_->high_),
-				Weather::format_temperature(outlook.day_->low_)));
-}
-
-void build_fact(Handle parent, string_view name, string_view value) {
-	const Handle box{context->create_rect(parent,
-		Object::RectDesc{
-			.frame_ = {.width_ = (Panel::k_content - Panel::k_gap_small) / 2.f, .height_ = k_facts_height},
-			.color_  = Panel::k_fill,
-			.radius_ = k_facts_height / 2.f,
-		})};
-	context->set_layout(box,
-		{.padding_ = Object::Insets::xy(k_button_padding, 0.f),
-		 .align_   = Object::Alignment::Center,
-		 .justify_ = Object::Justify::SpaceBetween});
-	make_text(box, fonts.body_, Panel::k_secondary, name);
-	make_text(box, fonts.body_, Panel::k_primary, value);
+	string facts{format("Feels like {}", Weather::format_temperature(forecast.feels_like_))};
+	if(outlook.rain_)
+		facts += format("  ·  Rain {}%", *outlook.rain_);
+	make_text(right, fonts.body_, Panel::k_secondary, facts);
 }
 
 string format_hour(const OpenMeteo::Hour& hour, seconds offset) {
@@ -129,6 +127,103 @@ void build_hours(const OpenMeteo::Forecast& forecast, const OpenMeteo::Outlook& 
 		make_icon(column, hour.code_, hour.is_day_, k_hour_icon);
 		make_text(column, fonts.body_, Panel::k_primary, Weather::format_temperature(hour.temperature_));
 	}
+}
+
+// Cold to hot, in °C; a day's line runs from the color of its low to that of its high.
+Color color_of(float celsius) {
+	struct Stop {
+		float celsius_{};
+		Color color_{};
+	};
+	static constexpr array k_stops{
+		Stop{-12.f, Color{"#5E8BFF"}},
+		Stop{4.f, Color{"#64D2FF"}},
+		Stop{16.f, Color{"#6FDC8C"}},
+		Stop{24.f, Color{"#FFD60A"}},
+		Stop{32.f, Color{"#FF9F0A"}},
+		Stop{40.f, Color{"#FF453A"}},
+	};
+	const auto* const next{ranges::upper_bound(k_stops, celsius, {}, &Stop::celsius_)};
+	if(next == k_stops.begin())
+		return next->color_;
+	if(next == k_stops.end())
+		return prev(next)->color_;
+	const Stop& from{*prev(next)};
+	const float share{(celsius - from.celsius_) / (next->celsius_ - from.celsius_)};
+	Color       out{from.color_};
+	for(size_t i{}; i < 4; ++i)
+		out[i] = lerp(from.color_[i], next->color_[i], share);
+	return out;
+}
+
+/// @brief Puts a text beside the middle line of a row, its left or its right end at `x`.
+void put_text(Handle row, FontHandle font, const Color& color, string_view text, float x, bool is_right_aligned) {
+	const Handle       h{make_text(row, font, color, text)};
+	const Widgets::Ink ink{Widgets::get_ink(font, "0")};
+	context->set_pos(h,
+		is_right_aligned ? x - context->text(h).get_texture_width() : x,
+		round((k_day_height - ink.bottom_ - ink.top_) / 2.f));
+}
+
+void build_range(Handle row, const OpenMeteo::Day& day, float lowest, float highest, optional<float> now) {
+	const float y{(k_day_height - k_range_height) / 2.f};
+	context->create_rect(row,
+		{.frame_ = {k_range_x, y, k_range_width, k_range_height}, .color_ = Panel::k_fill, .radius_ = k_range_height / 2.f});
+	const auto  x_of{[&](float celsius) {
+		return k_range_x + k_range_width * (celsius - lowest) / max(highest - lowest, 1.f);
+	}};
+	const float from{x_of(day.low_)};
+	const float width{max(x_of(day.high_) - from, k_range_height)};
+	const Handle line{context->create_image(row,
+		{.frame_ = {from, y, width, k_range_height}, .radius_ = k_range_height / 2.f})};
+	static constexpr array<uint8_t, 1> k_solid{255};
+	context->image(line)
+		.set_pixels(1, 1, Texture::Format::R8, k_solid)
+		.set_gradient({.from_ = color_of(day.low_), .to_ = color_of(day.high_)});
+	context->set_size_mode(line, Object::Axis::Horizontal, Object::SizeMode::Fixed);
+	context->set_size_mode(line, Object::Axis::Vertical, Object::SizeMode::Fixed);
+	context->set_size(line, width, k_range_height);
+	if(now)
+		context->create_rect(row,
+			{.frame_  = {clamp(x_of(*now), from, from + width) - k_now_dot / 2.f, (k_day_height - k_now_dot) / 2.f, k_now_dot, k_now_dot},
+			 .color_  = Color::k_white,
+			 .radius_ = k_now_dot / 2.f});
+}
+
+void build_week(const OpenMeteo::Forecast& forecast, span<const OpenMeteo::Day> week) {
+	if(week.empty())
+		return;
+	const float lowest{ranges::min(week, {}, &OpenMeteo::Day::low_).low_};
+	const float highest{ranges::max(week, {}, &OpenMeteo::Day::high_).high_};
+	const Handle list{make_line({}, static_cast<float>(week.size()) * k_day_height)};
+	context->clear_layout(list);
+	for(size_t i{}; i < week.size(); ++i) {
+		const OpenMeteo::Day& day{week[i]};
+		const Handle row{context->create_group(list,
+			{.y_ = static_cast<float>(i) * k_day_height, .width_ = Panel::k_content, .height_ = k_day_height})};
+		const string name{i == 0 ? "Today" : i == 1 ? "Tomorrow" : format("{:%A}", floor<days>(day.start_ + forecast.offset_ + 12h))};
+		put_text(row, fonts.body_, Panel::k_primary, name, 0.f, false);
+		if(day.code_) {
+			const Handle icon{Panel::make_image(*context, row, k_day_icon)};
+			Panel::upload(*context, icon, format("weather-icons/{}", OpenMeteo::get_icon(*day.code_, true)), k_day_icon);
+			context->set_pos(icon, k_day_icon_x, (k_day_height - k_day_icon) / 2.f);
+			if(day.rain_ && *day.rain_ >= k_rain_worth_saying)
+				put_text(row, fonts.caption_, k_rain_color, format("{}%", *day.rain_), k_rain_x, false);
+		}
+		put_text(row, fonts.body_, Panel::k_secondary, Weather::format_temperature(day.low_), k_low_end, true);
+		build_range(row, day, lowest, highest, i == 0 ? optional{forecast.temperature_} : nullopt);
+		put_text(row, fonts.body_, Panel::k_primary, Weather::format_temperature(day.high_), Panel::k_content, true);
+	}
+}
+
+void build_separator() {
+	const Handle line{make_line({}, k_line_height)};
+	context->create_rect(line, {.frame_ = {.width_ = Panel::k_content, .height_ = k_line_height}, .color_ = Panel::k_fill});
+}
+
+span<const OpenMeteo::Day> get_week(const OpenMeteo::Forecast& forecast) {
+	const auto week{OpenMeteo::get_week(forecast, floor<seconds>(system_clock::now()))};
+	return week.first(min(week.size(), k_days));
 }
 
 void build_message() {
@@ -172,14 +267,15 @@ void build() {
 
 	build_header();
 	const OpenMeteo::Forecast* const forecast{Weather::get_forecast()};
-	has_forecast = forecast != nullptr;
+	built_height = WeatherView::get_height();
 	if(forecast) {
 		const auto outlook{OpenMeteo::get_outlook(*forecast, floor<seconds>(system_clock::now()), k_hours)};
 		build_now(*forecast, outlook);
-		const Handle facts{make_line({.spacing_ = Panel::k_gap_small}, k_facts_height)};
-		build_fact(facts, "Feels like", Weather::format_temperature(forecast->feels_like_));
-		build_fact(facts, "Chance of rain", outlook.rain_ ? format("{}%", *outlook.rain_) : string{"--"});
 		build_hours(*forecast, outlook);
+		if(const auto week{get_week(*forecast)}; !week.empty()) {
+			build_separator();
+			build_week(*forecast, week);
+		}
 	} else {
 		build_message();
 	}
@@ -193,9 +289,12 @@ void build() {
 namespace WeatherView {
 
 float get_height() {
-	const float body{Weather::get_forecast()
-			? k_now_height + k_facts_height + k_hours_height + 2.f * Panel::k_gap
-			: k_message_height};
+	float body{k_message_height};
+	if(const OpenMeteo::Forecast* const forecast{Weather::get_forecast()}) {
+		body = k_now_height + Panel::k_gap + k_hours_height;
+		if(const auto week{get_week(*forecast)}; !week.empty())
+			body += 2.f * Panel::k_gap + k_line_height + static_cast<float>(week.size()) * k_day_height;
+	}
 	return 2.f * Panel::k_padding + Panel::k_button + Panel::k_gap + body;
 }
 
@@ -215,9 +314,9 @@ void start(Object::Context& ctx, Handle page, const Fonts& arg_fonts, void (*arg
 void refresh() {
 	if(!content)
 		return;
-	const bool had_forecast{has_forecast};
+	const float height{built_height};
 	build();
-	if(has_forecast != had_forecast)
+	if(built_height != height)
 		StateManager::refresh_size();
 	Island::request_redraw(true);
 }

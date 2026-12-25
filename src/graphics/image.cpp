@@ -56,6 +56,43 @@ optional<Image::Pixels> decode_square(span<const uint8_t> encoded, int side) {
 	return pixels;
 }
 
+optional<Pixels> load_cover(const char* path, int width, int height) {
+	constexpr int64_t k_max_pixels{int64_t{80} * 1000 * 1000}; // 240 MB while it is decoded
+	int               w{}, h{}, channels{};
+	if(width <= 0 || height <= 0 || !stbi_info(path, &w, &h, &channels) || int64_t{w} * h > k_max_pixels)
+		return nullopt;
+	const unique_ptr<unsigned char, decltype(&stbi_image_free)> src{stbi_load(path, &w, &h, &channels, 3), &stbi_image_free};
+	if(!src)
+		return nullopt;
+
+	const double scale{min(static_cast<double>(w) / width, static_cast<double>(h) / height)};
+	const double left{(w - width * scale) / 2.};
+	const double top{(h - height * scale) / 2.};
+	const auto   edge = [scale](double from, int i, int end) { return clamp(static_cast<int>(from + i * scale), 0, end); };
+	Pixels       pixels{width, height, Texture::Format::RGBA8, PageVector<uint8_t>(static_cast<size_t>(width) * height * 4)};
+	uint8_t*     dst{pixels.data_.data()};
+	for(int y{}; y < height; ++y) {
+		const int y0{min(edge(top, y, h), h - 1)};
+		const int y1{max(edge(top, y + 1, h), y0 + 1)};
+		for(int x{}; x < width; ++x, dst += 4) {
+			const int       x0{min(edge(left, x, w), w - 1)};
+			const int       x1{max(edge(left, x + 1, w), x0 + 1)};
+			array<uint32_t, 3> sum{};
+			for(int sy{y0}; sy < y1; ++sy) {
+				const uint8_t* from{src.get() + (static_cast<size_t>(sy) * w + x0) * 3};
+				for(int sx{x0}; sx < x1; ++sx, from += 3)
+					for(size_t c{}; c < 3; ++c)
+						sum[c] += from[c];
+			}
+			const auto n{static_cast<uint32_t>((y1 - y0) * (x1 - x0))};
+			for(size_t c{}; c < 3; ++c)
+				dst[c] = static_cast<uint8_t>((sum[c] + n / 2) / n);
+			dst[3] = 255;
+		}
+	}
+	return pixels;
+}
+
 optional<Pixels> load_strip(const char* path, int frames, int side) {
 	// Native channels: the last one is alpha, or the grey itself in a one-channel file.
 	int                                                         w{}, h{}, channels{};

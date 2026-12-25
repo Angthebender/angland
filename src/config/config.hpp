@@ -95,6 +95,8 @@ struct AnglandConfig {
 	bool     twenty_four_h{false};
 	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
 	std::string resting_page{k_resting_time};
+	// Where the wallpaper page looks for pictures. Empty means ~/Wallpaper, or a folder of a similar name.
+	std::string wallpaper_folder{};
 	// Offer to connect a calendar on the calendar page. Goes off for good once the line was closed.
 	bool calendar_hint{true};
 	// City of the weather, as shown, and where it is. Without a name there is no weather and nothing is loaded.

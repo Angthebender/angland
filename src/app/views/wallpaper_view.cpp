@@ -1,0 +1,261 @@
+#include "app/views/wallpaper_view.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "app/control.hpp"
+#include "app/island.hpp"
+#include "app/state_manager.hpp"
+#include "app/views/widgets.hpp"
+#include "app/wallpapers.hpp"
+#include "graphics/renderer.hpp"
+#include "scene/animation.hpp"
+
+using namespace std;
+using Object::EventType;
+using Object::Handle;
+
+namespace {
+
+constexpr size_t k_columns{2};
+constexpr float  k_cell_width{(Panel::k_content - Panel::k_gap) / static_cast<float>(k_columns)};
+constexpr float  k_cell_height{92.f}; // about 16:9
+constexpr float  k_pitch{k_cell_height + Panel::k_gap};
+constexpr float  k_most_rows{3.5f}; // half a row says that there is more
+constexpr float  k_cell_radius{Panel::k_inner_radius};
+constexpr float  k_ring{3.f}; // around the picture that is on the screens
+constexpr float  k_badge{22.f};
+constexpr float  k_badge_margin{8.f};
+constexpr float  k_check{12.f};
+constexpr float  k_message_height{40.f};
+constexpr float  k_top{Panel::k_padding + Panel::k_button + Panel::k_gap};
+
+struct Cell {
+	Handle box_{}; // empty while it is out of sight
+	Handle image_{};
+	bool   has_thumb_{};
+};
+
+Object::Context*     context{};
+WallpaperView::Fonts fonts{};
+Handle               root{};
+Handle               content{};
+Handle               viewport{};
+Handle               strip{};
+Handle               ring{};
+Handle               badge{};
+vector<Cell>         cells{};
+float                scroll_y{};
+void (*on_back)(){};
+
+size_t get_row_count() {
+	return (Wallpapers::get_entries().size() + k_columns - 1) / k_columns;
+}
+
+float get_grid_height() {
+	const auto rows{static_cast<float>(get_row_count())};
+	return rows <= floor(k_most_rows) ? rows * k_pitch - Panel::k_gap : k_most_rows * k_pitch - Panel::k_gap * .5f;
+}
+
+Position get_place(size_t index) {
+	return {.x_ = k_ring + static_cast<float>(index % k_columns) * (k_cell_width + Panel::k_gap),
+		.y_      = k_ring + static_cast<float>(index / k_columns) * k_pitch};
+}
+
+void spring_to(Handle h, Prop p, float to, const Spring& spring) {
+	context->animate(Object::SAnimDesc{.h_ = h, .to_ = to, .s_ = spring, .delay_ = 0.f, .p_ = p});
+}
+
+// The ring and the check travel to the chosen picture.
+void mark_current(bool should_animate) {
+	const size_t current{Wallpapers::get_current()};
+	const bool   is_known{current < Wallpapers::get_entries().size()};
+	for(const Handle h : {ring, badge})
+		context->set_visible(h, is_known);
+	if(!is_known)
+		return;
+	const auto [x, y]{get_place(current)};
+	for(const auto& [h, left, top] : {tuple{ring, x - k_ring, y - k_ring},
+			tuple{badge, x + k_cell_width - k_badge - k_badge_margin, y + k_cell_height - k_badge - k_badge_margin}}) {
+		Widgets::move_to(*context, h, Prop::X, left, should_animate);
+		Widgets::move_to(*context, h, Prop::Y, top, should_animate);
+	}
+}
+
+void on_cell(const Object::Event& e) {
+	switch(e.type_) {
+		case EventType::HoverEnter: spring_to(e.target_, Prop::Scale, 1.02f, Springs::k_press); break;
+		case EventType::HoverLeave: spring_to(e.target_, Prop::Scale, 1.f, Springs::k_press); break;
+		case EventType::Press: spring_to(e.target_, Prop::Scale, Panel::k_press_scale, Springs::k_press); break;
+		case EventType::Release: spring_to(e.target_, Prop::Scale, 1.f, Springs::k_press); break;
+		case EventType::Click:
+			Wallpapers::choose(e.tag_);
+			mark_current(true);
+			break;
+		default: break;
+	}
+	Island::request_redraw(true);
+}
+
+void show_thumb(size_t index) {
+	Cell&                    cell{cells[index]};
+	const Wallpapers::Entry& entry{Wallpapers::get_entries()[index]};
+	if(!cell.box_ || cell.has_thumb_ || entry.thumb_.data_.empty())
+		return;
+	cell.has_thumb_ = true;
+	const Image::Pixels& px{entry.thumb_};
+	context->image(cell.image_).set_pixels(px.width_, px.height_, px.format_, px.data_, Renderer::get_text_scale());
+	context->set_opacity(cell.image_, 0.f);
+	context->animate(Object::TAnimDesc{
+		.h_ = cell.image_, .to_ = 1.f, .t_ = Timings::k_content_in, .delay_ = 0.f, .p_ = Prop::Opacity});
+}
+
+void make_cell(size_t index) {
+	Cell& cell{cells[index]};
+	const auto [x, y]{get_place(index)};
+	cell      = {};
+	cell.box_ = context->create_rect(strip,
+		{.frame_ = {x, y, k_cell_width, k_cell_height}, .color_ = Panel::k_fill, .radius_ = k_cell_radius});
+	context->set_tag(cell.box_, static_cast<uint32_t>(index));
+	context->on(cell.box_,
+		EventType::HoverEnter | EventType::HoverLeave | EventType::Press | EventType::Release | EventType::Click, on_cell);
+	cell.image_ = context->create_image(cell.box_,
+		{.frame_ = {.width_ = k_cell_width, .height_ = k_cell_height}, .radius_ = k_cell_radius});
+	for(const Object::Axis axis : {Object::Axis::Horizontal, Object::Axis::Vertical})
+		context->set_size_mode(cell.image_, axis, Object::SizeMode::Fixed);
+	Wallpapers::want_thumb(index);
+	show_thumb(index);
+}
+
+/// @brief Moves the rows and keeps only those that can be seen: a folder may hold any number of pictures.
+void place_rows() {
+	const float all{static_cast<float>(get_row_count()) * k_pitch - Panel::k_gap};
+	const float visible{get_grid_height()};
+	scroll_y = clamp(scroll_y, 0.f, max(0.f, all - visible));
+	context->set_pos(strip, 0.f, -scroll_y);
+	for(size_t i{}; i < cells.size(); ++i) {
+		const float top{static_cast<float>(i / k_columns) * k_pitch - scroll_y};
+		const bool  is_visible{top + k_cell_height > 0.f && top < visible + Panel::k_padding};
+		if(is_visible && !cells[i].box_)
+			make_cell(i);
+		else if(!is_visible && cells[i].box_)
+			context->destroy(exchange(cells[i].box_, {}));
+	}
+	context->move_to_front(badge);
+}
+
+void build_header() {
+	const Handle header{context->create_group(content,
+		{.x_ = Panel::k_padding, .y_ = Panel::k_padding, .width_ = Panel::k_content, .height_ = Panel::k_button})};
+	context->set_layout(header, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween});
+	const Handle left{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center})};
+	Panel::make_back(*context, left, [](const Object::Event&) { on_back(); });
+	context->text(Widgets::make_text(*context, left, fonts.title_, Panel::k_primary)).set_text("Wallpaper");
+	context->text(Widgets::make_text(*context, header, fonts.body_, Panel::k_secondary)).set_text(
+		Widgets::elide(Wallpapers::get_folder_name(), fonts.body_, k_cell_width));
+}
+
+void build_message() {
+	const Handle row{context->create_group(content,
+		{.x_ = Panel::k_padding, .y_ = k_top, .width_ = Panel::k_content, .height_ = k_message_height})};
+	context->set_layout(row, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
+	string_view text{};
+	switch(Wallpapers::get_status()) {
+		case Wallpapers::Status::Loading: break; // over before one could read it
+		case Wallpapers::Status::Empty: text = "No pictures in this folder. Choose another in Settings."; break;
+		case Wallpapers::Status::NoTool: text = "Install awww to change the wallpaper from here."; break;
+		case Wallpapers::Status::Ready: return;
+	}
+	context->text(Widgets::make_text(*context, row, fonts.body_, Panel::k_secondary)).set_text(text);
+}
+
+void build_grid() {
+	// The ring reaches past the pictures, so the viewport does too.
+	viewport = context->create_group(content,
+		{.x_ = Panel::k_padding - k_ring, .y_ = k_top - k_ring, .width_ = Panel::k_content + 2.f * k_ring,
+			.height_ = get_grid_height() + k_ring + Panel::k_padding});
+	context->set_clip(viewport, true);
+	context->set_clickable(viewport, true); // between the pictures a click does nothing, rather than close the page
+	context->on(viewport, EventType::Scroll, [](const Object::Event& e) {
+		scroll_y += e.dy_;
+		place_rows();
+		Island::request_redraw(true);
+	});
+	strip = context->create_group(viewport, {.width_ = Panel::k_content + 2.f * k_ring, .height_ = 0.f});
+	ring  = context->create_rect(strip,
+		{.frame_  = {.width_ = k_cell_width + 2.f * k_ring, .height_ = k_cell_height + 2.f * k_ring},
+		 .color_  = Panel::k_accent,
+		 .radius_ = k_cell_radius + k_ring});
+	badge = context->create_rect(strip,
+		{.frame_ = {.width_ = k_badge, .height_ = k_badge}, .color_ = Panel::k_accent, .radius_ = k_badge / 2.f});
+	context->set_layout(badge, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::Center});
+	Panel::make_icon(*context, badge, "check", k_check, Color::k_white);
+	cells.assign(Wallpapers::get_entries().size(), {});
+	// The page opens on what is on the screens.
+	if(const size_t current{Wallpapers::get_current()}; current < cells.size())
+		scroll_y = (static_cast<float>(current / k_columns) - 1.f) * k_pitch;
+	place_rows();
+	mark_current(false);
+}
+
+void build() {
+	if(content)
+		context->destroy(content);
+	content = context->create_group(root, {.width_ = Panel::k_width, .height_ = WallpaperView::get_height()});
+	build_header();
+	if(Wallpapers::get_status() == Wallpapers::Status::Ready)
+		build_grid();
+	else
+		build_message();
+}
+
+void on_change() {
+	if(!content)
+		return;
+	if(Wallpapers::get_status() == Wallpapers::Status::Ready && !cells.empty()) {
+		for(size_t i{}; i < cells.size(); ++i)
+			show_thumb(i);
+	} else {
+		build();
+		StateManager::refresh_size();
+	}
+	Island::request_redraw(true);
+}
+
+}
+
+namespace WallpaperView {
+
+float get_height() {
+	const bool has_grid{Wallpapers::get_status() == Wallpapers::Status::Ready};
+	return k_top + (has_grid ? get_grid_height() : k_message_height) + Panel::k_padding;
+}
+
+void start(Object::Context& ctx, Handle page, const Fonts& arg_fonts, void (*arg_on_back)()) {
+	stop();
+	context = &ctx;
+	root    = page;
+	fonts   = arg_fonts;
+	on_back = arg_on_back;
+	ctx.set_layout(page, {.justify_ = Object::Justify::Center});
+	const float scale{Renderer::get_text_scale()};
+	Wallpapers::open(static_cast<int>(lround(k_cell_width * scale)), static_cast<int>(lround(k_cell_height * scale)), on_change);
+	build();
+}
+
+void stop() {
+	if(!content)
+		return;
+	Wallpapers::close();
+	context->destroy(content);
+	content = viewport = strip = ring = badge = root = {};
+	cells.clear();
+	scroll_y = 0.f;
+}
+
+}

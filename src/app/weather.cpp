@@ -29,6 +29,7 @@ constexpr seconds k_refresh{30min};
 constexpr seconds k_fresh{10min};
 constexpr seconds k_stale{90min};
 constexpr seconds k_first_retry{1min}; // doubles until it is k_refresh
+constexpr size_t  k_week{7};
 constexpr seconds k_retry_pause{15};   // opening the page over and over asks the server no more often than this
 
 struct Loaded {
@@ -123,7 +124,8 @@ void read_cache() {
 				return;
 			const seconds age{get_now() - entry->updated_};
 			loaded = Loaded{.forecast_ = std::move(entry->forecast_), .updated_ = entry->updated_};
-			if(request == 0 && age >= 0s && age < k_refresh)
+			const bool is_whole{loaded->forecast_.days_.size() >= k_week}; // an older version asked for less
+			if(request == 0 && is_whole && age >= 0s && age < k_refresh)
 				plan(k_refresh - age);
 			tell();
 		};
