@@ -26,6 +26,18 @@ void apply_config();
 /// @brief Loads again what is older than ten minutes; call it when the page opens.
 void refresh();
 
+/// @brief What a search for a city ended with; nullopt if the server could not be asked.
+using Cities = std::optional<std::vector<OpenMeteo::City>>;
+
+/// @brief Asks open-meteo.com for cities of this name; `on_done` runs once, unless another search came after it.
+void find_cities(std::string name, void (*on_done)(Cities cities));
+
+/// @brief Shows the weather of another city from now on, and saves that in the settings.
+void use_city(const OpenMeteo::City& city);
+
+/// @brief Switches between °C and °F, and saves that in the settings.
+void toggle_unit();
+
 /// @brief Returns true if a city is set.
 [[nodiscard]] bool has_place();
 

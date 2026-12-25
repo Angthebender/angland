@@ -68,7 +68,7 @@ StateSize size_of(StateType t) {
 		case StateType::Device:
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
 		case StateType::Notification:
-			return {.width_ = to_px(NotificationView::k_width), .height_ = to_px(NotificationView::get_height()), .radius_ = NotificationView::get_radius()};
+			return {.width_ = to_px(NotificationView::get_width()), .height_ = to_px(NotificationView::get_height()), .radius_ = NotificationView::get_radius()};
 		case StateType::Wifi:
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
@@ -490,7 +490,7 @@ void init(const Resources& arg_resources) {
 		StateManager::switch_state(state);
 	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
-	NotificationView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_});
+	NotificationView::init(ctx, {.title_ = resources.label_, .body_ = resources.artist_});
 	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift, on_tool);
 	TimerView::init();
 	StatusItems::init(ctx, on_status_resize);
@@ -1016,7 +1016,7 @@ void start_view(const StateType state, const float delay) {
 			break;
 
 		case StateType::Wallpaper:
-			WallpaperView::start(ctx, bg, {.title_ = resources.title_, .body_ = resources.artist_}, on_page_back);
+			WallpaperView::start(ctx, bg, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_}, on_page_back);
 			break;
 
 		case StateType::Weather:

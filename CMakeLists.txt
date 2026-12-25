@@ -139,6 +139,7 @@ set(SRC
         src/app/views/cc_wifi.hpp
         src/app/views/cc_bt.cpp
         src/app/views/levels.cpp
+        src/app/views/row_list.cpp
         src/app/views/sound_view.cpp
         src/app/views/cc_bt.hpp
 )

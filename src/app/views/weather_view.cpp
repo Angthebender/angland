@@ -9,12 +9,15 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "app/API.hpp"
-#include "app/control.hpp"
 #include "app/island.hpp"
 #include "app/settings.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/row_list.hpp"
+#include "app/views/text_field.hpp"
 #include "app/views/widgets.hpp"
 #include "app/weather.hpp"
 #include "backend/timer.hpp"
@@ -47,6 +50,9 @@ constexpr float    k_line_height{1.f};
 constexpr float    k_message_height{40.f};
 constexpr float    k_button_padding{16.f};
 constexpr float    k_max_city{150.f};
+constexpr float    k_title_height{32.f};
+constexpr float    k_title_padding{10.f};
+constexpr float    k_field_width{Panel::k_content - Panel::k_button - Panel::k_gap};
 constexpr auto     k_tick{60s};
 constexpr Color    k_rain_color{"#64D2FF"};
 
@@ -55,9 +61,27 @@ FontHandle         big_font{};
 Object::Context*   context{};
 Handle             root{};
 Handle             content{};
+Handle             message{}; // under the field, while there are no cities to show
 Timer::EventHandle ticker{};
 float              built_height{}; // what the page is built for
 void (*on_back)(){};
+
+// The other face of the page, to choose the city.
+enum class Search : uint8_t {
+	Idle,
+	Running,
+	Done,
+	Failed,
+};
+
+bool                    is_searching{};
+Search                  search{};
+TextField               field{};
+RowList                 list{};
+vector<OpenMeteo::City> cities{};
+string                  chosen{}; // until the settings are read again
+
+void open_search();
 
 Handle make_line(const Object::LayoutData& layout, float height) {
 	const Handle h{Panel::make_box(*context, content, layout)};
@@ -80,10 +104,17 @@ void make_icon(Handle parent, uint8_t code, bool is_day, float size) {
 
 void build_header() {
 	const Handle header{make_line({.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween}, Panel::k_button)};
-	const Handle left{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center})};
+	const Handle left{Panel::make_box(*context, header, {.spacing_ = Panel::k_gap - k_title_padding, .align_ = Object::Alignment::Center})};
 	Panel::make_back(*context, left, [](const Object::Event&) { on_back(); });
 	const string& city{Config::get_config().weather_city};
-	make_text(left, fonts.title_, Panel::k_primary, city.empty() ? "Weather" : Widgets::elide(city, fonts.title_, k_max_city));
+	const Handle  title{Panel::make_button(*context, left, {.height_ = k_title_height}, k_title_height / 2.f, Panel::Style::Plain,
+		 [](const Object::Event&) { open_search(); })};
+	context->set_layout(title,
+		{.padding_ = Object::Insets::xy(k_title_padding, 0.f), .spacing_ = 6.f, .align_ = Object::Alignment::Center});
+	context->set_size_mode(title, Object::Axis::Horizontal, Object::SizeMode::Fit);
+	make_text(title, fonts.title_, Panel::k_primary, city.empty() ? "Weather" : Widgets::elide(city, fonts.title_, k_max_city));
+	if(!city.empty())
+		Panel::make_icon(*context, title, "chevron_down", Panel::k_chevron, Panel::k_secondary);
 	make_text(header, fonts.caption_, Panel::k_secondary, Weather::get_note());
 }
 
@@ -226,26 +257,119 @@ span<const OpenMeteo::Day> get_week(const OpenMeteo::Forecast& forecast) {
 	return week.first(min(week.size(), k_days));
 }
 
-void build_message() {
-	const Handle row{make_line({.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween}, k_message_height)};
-	if(Weather::has_place()) {
-		const bool is_loading{Weather::get_note().empty()};
-		make_text(row, fonts.body_, Panel::k_secondary,
-			is_loading ? "Loading the weather…" : "The weather appears once you’re connected.");
-		return;
-	}
-	make_text(row, fonts.body_, Panel::k_secondary, "Choose your city in Settings.");
-	const Handle button{Panel::make_button(*context, row, {.height_ = Panel::k_button}, Panel::k_button / 2.f, Panel::Style::Filled,
-		[](const Object::Event&) {
-			Control::open_settings("weather");
-			StateManager::switch_state(StateManager::get_resting_state());
-		})};
+Handle make_text_button(Handle parent, string_view text, Object::EventCallback on_click) {
+	const Handle button{Panel::make_button(
+		*context, parent, {.height_ = Panel::k_button}, Panel::k_button / 2.f, Panel::Style::Filled, on_click)};
 	context->set_layout(button,
 		{.padding_ = Object::Insets::xy(k_button_padding, 0.f),
 		 .align_   = Object::Alignment::Center,
 		 .justify_ = Object::Justify::Center});
 	context->set_size_mode(button, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	make_text(button, fonts.body_, Panel::k_primary, "Settings");
+	make_text(button, fonts.body_, Panel::k_primary, text);
+	return button;
+}
+
+void build_message() {
+	const Handle row{make_line({.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween}, k_message_height)};
+	if(Weather::has_place() || !chosen.empty()) {
+		const bool is_loading{Weather::get_note().empty()};
+		make_text(row, fonts.body_, Panel::k_secondary,
+			is_loading ? "Loading the weather…" : "The weather appears once you’re connected.");
+		return;
+	}
+	make_text(row, fonts.body_, Panel::k_secondary, "Where are you?");
+	make_text_button(row, "Choose City", [](const Object::Event&) { open_search(); });
+}
+
+// ---- The city ---------------------------------------------------------------
+
+float get_list_top() {
+	return Panel::k_padding + Panel::k_button + Panel::k_gap;
+}
+
+void close_search() {
+	is_searching = false;
+	field.stop();
+	list.stop();
+	cities.clear();
+	WeatherView::refresh();
+}
+
+void on_city(size_t index) {
+	Weather::use_city(cities[index]);
+	chosen = cities[index].name_;
+	close_search();
+}
+
+void on_found(Weather::Cities found) {
+	if(!is_searching)
+		return;
+	search = found ? Search::Done : Search::Failed;
+	cities = found ? std::move(*found) : vector<OpenMeteo::City>{};
+	WeatherView::refresh();
+}
+
+void on_submit(string_view text) {
+	const size_t from{text.find_first_not_of(' ')};
+	if(from == string_view::npos)
+		return;
+	search = Search::Running;
+	cities.clear();
+	Weather::find_cities(string{text.substr(from)}, on_found);
+	WeatherView::refresh();
+}
+
+void open_search() {
+	is_searching = true;
+	search       = Search::Idle;
+	WeatherView::refresh();
+}
+
+// The field stays while the answers under it change, so that typing goes on.
+void build_search() {
+	if(!field.is_started()) {
+		if(content)
+			context->destroy(content);
+		content = context->create_group(root, {.width_ = Panel::k_width});
+		context->set_size_mode(content, Object::Axis::Horizontal, Object::SizeMode::Grow);
+		context->set_size_mode(content, Object::Axis::Vertical, Object::SizeMode::Grow);
+		const Handle header{context->create_group(content,
+			{.x_ = Panel::k_padding, .y_ = Panel::k_padding, .width_ = Panel::k_content, .height_ = Panel::k_button})};
+		context->set_layout(header, {.spacing_ = Panel::k_gap, .align_ = Object::Alignment::Center});
+		Panel::make_back(*context, header, [](const Object::Event&) { close_search(); });
+		field.start(*context, header,
+			{.font_ = fonts.body_, .placeholder_ = "City", .width_ = k_field_width, .on_submit_ = on_submit, .on_cancel_ = close_search});
+	}
+	if(message)
+		context->destroy(exchange(message, {}));
+	list.stop();
+	if(!cities.empty()) {
+		vector<RowList::Item> items{};
+		for(const OpenMeteo::City& city : cities)
+			items.push_back({.icon_ = {}, .text_ = city.name_, .note_ = city.region_});
+		list.start(*context, content,
+			{.font_ = fonts.body_, .note_font_ = fonts.caption_, .x_ = Panel::k_padding, .y_ = get_list_top(), .on_choose_ = on_city},
+			std::move(items));
+		return;
+	}
+	message = context->create_group(content,
+		{.x_ = Panel::k_padding, .y_ = get_list_top(), .width_ = Panel::k_content, .height_ = k_message_height});
+	context->set_layout(message, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween});
+	const auto text{[] -> string_view {
+		switch(search) {
+			case Search::Idle: return "Type a city and press Return.";
+			case Search::Running: return "Searching…";
+			case Search::Done: return "No city of that name.";
+			case Search::Failed: return "The search needs the internet. Try again.";
+		}
+		return {};
+	}()};
+	make_text(message, fonts.body_, Panel::k_secondary, text);
+	if(search == Search::Idle)
+		make_text_button(message, Config::get_config().weather_fahrenheit ? "Use °C" : "Use °F", [](const Object::Event&) {
+			Weather::toggle_unit();
+			close_search();
+		});
 }
 
 void on_tick() {
@@ -254,8 +378,14 @@ void on_tick() {
 }
 
 void build() {
+	if(is_searching) {
+		built_height = WeatherView::get_height();
+		build_search();
+		return;
+	}
 	if(content)
 		context->destroy(content);
+	message = {};
 	content = context->create_group(root);
 	context->set_layout(content,
 		{.padding_ = Object::Insets::all(Panel::k_padding),
@@ -290,6 +420,8 @@ namespace WeatherView {
 
 float get_height() {
 	float body{k_message_height};
+	if(is_searching)
+		return get_list_top() + (cities.empty() ? body : RowList::get_height(cities.size())) + Panel::k_padding;
 	if(const OpenMeteo::Forecast* const forecast{Weather::get_forecast()}) {
 		body = k_now_height + Panel::k_gap + k_hours_height;
 		if(const auto week{get_week(*forecast)}; !week.empty())
@@ -326,6 +458,11 @@ void stop() {
 		return;
 	Api::cancel_event(ticker);
 	ticker = {};
+	field.stop();
+	list.stop();
+	is_searching = false;
+	cities.clear();
+	message = {};
 	context->destroy(content);
 	context->clear_layout(root);
 	content = {};

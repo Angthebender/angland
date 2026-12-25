@@ -31,8 +31,8 @@ std::string get() {
 	return {std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
 }
 
-void set_city(Config::AnglandConfig& c, std::string_view city) {
-	c.weather_city = city;
+bool set_city(const char* city) {
+	return Config::change([city](Config::AnglandConfig& c) { c.weather_city = city; });
 }
 
 }
@@ -48,13 +48,13 @@ int main() {
 	Config::init();
 	check(get() == k_wrong, "a wrong type: init leaves the file alone");
 	check(!Config::write(Config::get_config()) && get() == k_wrong, "a wrong type: write refuses");
-	check(!Config::change(set_city, "Rome") && get() == k_wrong, "a wrong type: change refuses");
+	check(!set_city("Rome") && get() == k_wrong, "a wrong type: change refuses");
 
 	put("{\"zone\": 7,");
-	check(!Config::change(set_city, "Rome") && get() == "{\"zone\": 7,", "broken syntax: change refuses");
+	check(!set_city("Rome") && get() == "{\"zone\": 7,", "broken syntax: change refuses");
 
 	put(R"({"zone":7,"anchor_top":22,"my_own_key":[1,2],"weather_city":"Oslo"})");
-	check(Config::change(set_city, "Rome"), "change works");
+	check(set_city("Rome"), "change works");
 	const std::string text{get()};
 	check(text.contains("\"Rome\"") && text.contains("22") && text.contains("my_own_key"), "change keeps the rest");
 	Config::init();
@@ -63,10 +63,10 @@ int main() {
 	const Fs::path real{Fs::path{home} / "dotfiles.json"};
 	Fs::rename(Config::get_path(), real);
 	Fs::create_symlink(real, Config::get_path());
-	check(Config::change(set_city, "Bern") && Fs::is_symlink(Config::get_path()) && get().contains("Bern"), "a link stays a link");
+	check(set_city("Bern") && Fs::is_symlink(Config::get_path()) && get().contains("Bern"), "a link stays a link");
 
 	Fs::remove(Config::get_path());
-	check(Config::change(set_city, "Lima") && get().contains("Lima"), "a missing file is made");
+	check(set_city("Lima") && get().contains("Lima"), "a missing file is made");
 
 	Fs::remove_all(home);
 	if(failures == 0)

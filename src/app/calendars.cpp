@@ -383,7 +383,7 @@ bool is_hint_wanted() {
 void dismiss_hint() {
 	is_hint_dismissed = true;
 	worker.post([](const stop_token&) -> Utils::Worker::Finish {
-		static_cast<void>(Config::change([](Config::AnglandConfig& c, string_view) { c.calendar_hint = false; }));
+		static_cast<void>(Config::change([](Config::AnglandConfig& c) { c.calendar_hint = false; }));
 		return {};
 	});
 }
