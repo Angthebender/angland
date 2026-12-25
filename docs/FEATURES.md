@@ -36,7 +36,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Clipboard history | yes | no | no | Via `cliphist`, opt-in | 7 |
 | File shelf | yes | no | no | Build | 7 |
 | App launcher | yes | no | no | Optional module, off by default | 7 |
-| CPU, RAM, workspaces page | yes | yes | no | Keep, sample only while visible | 7 |
+| CPU, RAM, workspaces page | yes | yes | no | Glance: also date and time, volume, weather and music; sample only while visible | 7 |
 | Auto-hide, hide in fullscreen | auto-hide | no | ? | Both | 2 |
 | Choose monitor | one per screen | compositor picks | ? | Setting: active, named, all | 2 |
 | Keybinds and IPC | yes | debug stdin only | ? | `islandctl` | 1 |

@@ -8,6 +8,18 @@
 // other, so they travel between their two places instead of fading out here and in there.
 namespace MusicParts {
 
+/// @brief A cover, or a note on a tile where there is none.
+struct Cover {
+	Object::Handle group_{};
+	Object::Handle tile_{}, note_{}, art_{};
+};
+
+/// @brief Creates a cover without a size.
+[[nodiscard]] Cover make_cover(Object::Context& ctx, Object::Handle parent);
+
+/// @brief Shows the current cover, or the note without one.
+void refresh_cover(Object::Context& ctx, const Cover& cover);
+
 /// @brief Where the parts are. `x` counts from the island's middle, `y` from its top.
 struct Layout {
 	Frame             art_{};
@@ -54,7 +66,7 @@ void stop();
 /// @brief Returns how far the artwork's right edge still is from where it belongs, to the right.
 [[nodiscard]] float get_art_lag();
 
-/// @brief Shows the current cover, or a note without one.
+/// @brief Does refresh_cover() for the parts.
 void refresh_artwork();
 
 /// @brief Fades the parts in or out.

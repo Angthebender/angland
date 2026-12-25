@@ -14,13 +14,17 @@ Column {
         {itemId: 1, name: "Memory", icon: "custom-icons/ram.png", sample: "41%"},
         {itemId: 2, name: "Battery", icon: "charging-icons/static/battery.png", sample: "80%"},
         // Window counts of workspaces 1 to 5, and the active workspace.
-        {itemId: 3, name: "Workspaces", icon: "", sample: "", bars: [2, 1, 3, 0, 1], active: 3},
+        {itemId: 3, name: "Workspaces", icon: "", sample: "", glyph: "workspaces", bars: [2, 1, 3, 0, 1], active: 3},
         {itemId: 4, name: "Window", icon: "custom-icons/window.png", sample: "Ghostty"},
-        {itemId: 5, name: "Weather", icon: "weather-icons/partly-day.png", sample: "21°"}
+        {itemId: 5, name: "Weather", icon: "weather-icons/partly-day.png", sample: "21°"},
+        {itemId: 6, name: "Date and time", icon: "", glyph: "clock", sample: ConfigStore.twenty_four_h ? "Thu Dec 24  9:41" : "Thu Dec 24  9:41 am"},
+        {itemId: 7, name: "Volume", icon: "custom-icons/volume-3.png", sample: "68%"},
+        {itemId: 8, name: "Music", icon: "", glyph: "bars", sample: ""}
     ]
     readonly property int workspacesId: 3
     readonly property int windowId: 4
     readonly property int weatherId: 5
+    readonly property int musicId: 8
     // What the island can show on this compositor; an item without support is not offered.
     readonly property bool hasWorkspaces: ConfigStore.workspace_support !== 0
     readonly property bool hasWindowCounts: ConfigStore.workspace_support === 2
@@ -438,6 +442,44 @@ Column {
             visible: reading.def?.bars !== undefined
             limit: ConfigStore.custom_workspaces
         }
+
+        MusicSample {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: reading.itemId === editor.musicId
+        }
+    }
+
+    // A cover and the visualizer, in the sizes of the island.
+    component MusicSample: Row {
+        spacing: 8
+
+        Rectangle {
+            width: 26
+            height: 26
+            radius: 9
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#FF9F6B" }
+                GradientStop { position: 1; color: "#B03A78" }
+            }
+        }
+
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+
+            Repeater {
+                model: [8, 14, 18, 12, 6]
+
+                Rectangle {
+                    required property int modelData
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 4
+                    height: modelData
+                    radius: 2
+                    color: "#30D158"
+                }
+            }
+        }
     }
 
     // Sample workspaces: a column of squares per workspace, one square per window up to three, or a row of dots on
@@ -545,11 +587,11 @@ Column {
 
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: token.def?.bars !== undefined
+                visible: token.def?.glyph !== undefined
                 width: 18
                 height: 18
-                strokeWidth: 2.8
-                name: "workspaces"
+                strokeWidth: token.def?.glyph === "clock" ? 1.8 : 2.8
+                name: token.def?.glyph ?? ""
             }
 
             TextLabel {

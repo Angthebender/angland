@@ -3,7 +3,8 @@
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// Collapsed page, called Glance in what people see, with CPU, memory and battery readings, workspaces and the focused window.
+// Collapsed page, called Glance in what people see, with the date and time, CPU, memory, battery, volume,
+// weather, workspaces, the focused window and the music.
 namespace CustomView {
 
 /// @brief Builds the page inside `page`, a zero-width group whose x is the page center, and starts refreshing.
@@ -16,6 +17,15 @@ void stop();
 
 /// @brief Shows the weather as it is known now; does nothing without that item.
 void refresh_weather();
+
+/// @brief Shows the music while there is a player, with its new cover if that changed; does nothing without that item.
+void refresh_music(bool has_new_cover);
+
+/// @brief Moves the bars to the current sound, or lets them rest and stops listening.
+void update_bars(bool is_active);
+
+/// @brief Returns true if the music is one of the page's items.
+[[nodiscard]] bool has_music();
 
 /// @brief Returns true while the page shows the weather.
 [[nodiscard]] bool has_weather();

@@ -83,13 +83,18 @@ struct Session {
 
 optional<Session> s{};
 
-// Glance with the weather makes room for music and comes back after it, unless the user swiped meanwhile.
+// Glance with the weather makes room for music and comes back after it, unless the user swiped meanwhile or Glance
+// shows the music itself.
 bool is_covered{};   // the music page is there instead of Glance
 bool is_dismissed{}; // the user wants Glance, although music plays
 
-// The bars only move while the music page can be seen.
+// The bars only move while they can be seen.
 bool is_music_shown() {
-	return s->drag_ || s->page_ == StateType::Music;
+	return s->drag_ || s->page_ == StateType::Music || (s->page_ == StateType::Custom && CustomView::has_music());
+}
+
+bool can_yield() {
+	return s->page_ == StateType::Custom && CustomView::has_weather() && !CustomView::has_music();
 }
 
 bool is_playing() {
@@ -181,6 +186,7 @@ void animate_pages(float p) {
 void update_bars() {
 	if(MusicParts::is_alive())
 		MusicParts::update_bars(is_playing());
+	CustomView::update_bars(is_playing());
 }
 
 // Only the pages that can be seen are alive, like the other views: a hidden page is stopped, not just made transparent.
@@ -201,6 +207,7 @@ void on_custom_resize() {
 void show_custom() {
 	if(!CustomView::is_alive())
 		CustomView::start(*context, s->n_.custom_, fonts.clock_, on_custom_resize);
+	update_bars();
 }
 
 void show_music() {
@@ -260,7 +267,7 @@ void on_yield() {
 	if(s->drag_)
 		return;
 	if(is_playing()) {
-		if(is_dismissed || s->page_ != StateType::Custom || !CustomView::has_weather())
+		if(is_dismissed || !can_yield())
 			return;
 		go_to(StateType::Music);
 		is_covered = true;
@@ -277,7 +284,7 @@ void plan_yield(milliseconds notice) {
 		return;
 	Api::cancel_event(s->yield_timer_);
 	s->yield_timer_ = {};
-	if(is_music ? !is_dismissed && s->page_ == StateType::Custom && CustomView::has_weather() : is_covered || is_dismissed)
+	if(is_music ? !is_dismissed && can_yield() : is_covered || is_dismissed)
 		s->yield_timer_ = Api::push_event(is_music ? notice : milliseconds{k_linger}, on_yield, 0);
 }
 
@@ -286,9 +293,11 @@ void on_media(Media::Update u) {
 		return;
 	if(Media::has_flag(u, Media::Update::State))
 		plan_yield({});
-	if(!MusicParts::is_alive())
+	const bool has_new_cover{Media::has_flag(u, Media::Update::Artwork)};
+	CustomView::refresh_music(has_new_cover);
+	if(!MusicParts::is_alive() && !CustomView::has_music())
 		return;
-	if(Media::has_flag(u, Media::Update::Artwork))
+	if(MusicParts::is_alive() && has_new_cover)
 		MusicParts::refresh_artwork();
 	update_bars();
 	schedule_tick();
