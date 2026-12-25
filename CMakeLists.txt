@@ -102,7 +102,10 @@ set(SRC
         src/app/fullscreen.cpp
         src/app/modes.cpp
         src/app/island.cpp
+        src/app/card.cpp
         src/app/idle_pills.cpp
+        src/app/inbox.cpp
+        src/app/views/inbox_view.cpp
         src/app/drop.cpp
         src/app/drop_motion.cpp
         src/app/settings.cpp

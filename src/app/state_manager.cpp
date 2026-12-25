@@ -21,6 +21,7 @@
 #include "app/views/clock_view.hpp"
 #include "app/views/control_center.hpp"
 #include "app/views/device_view.hpp"
+#include "app/views/inbox_view.hpp"
 #include "app/views/music_parts.hpp"
 #include "app/views/sound_view.hpp"
 #include "app/views/music_player.hpp"
@@ -67,8 +68,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = SysInfoView::get_width(), .height_ = 38, .radius_ = 19};
 		case StateType::Device:
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
-		case StateType::Notification:
-			return {.width_ = to_px(NotificationView::get_width()), .height_ = to_px(NotificationView::get_height()), .radius_ = NotificationView::get_radius()};
+		case StateType::Inbox:
+			return {.width_ = to_px(InboxView::k_width), .height_ = to_px(InboxView::get_height()), .radius_ = InboxView::k_radius};
 		case StateType::Wifi:
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
@@ -128,7 +129,6 @@ bool is_expended(StateType type) {
 		case StateType::Custom:
 		case StateType::Osd:
 		case StateType::Device:
-		case StateType::Notification:
 			return false;
 
 		case StateType::MusicPlayer:
@@ -136,6 +136,7 @@ bool is_expended(StateType type) {
 		case StateType::Wifi:
 		case StateType::Bluetooth:
 		case StateType::Sound:
+		case StateType::Inbox:
 		case StateType::Calendar:
 		case StateType::Weather:
 		case StateType::Wallpaper:
@@ -147,7 +148,7 @@ bool is_expended(StateType type) {
 
 // They open the pill for a moment and give it back.
 bool is_passing(StateType type) {
-	return type == StateType::Osd || type == StateType::Device || type == StateType::Notification;
+	return type == StateType::Osd || type == StateType::Device;
 }
 
 TimerView::Fonts get_timer_fonts() {
@@ -245,7 +246,7 @@ void stretch_pill(const float past) {
 // Lists and sliders inside a page take their own scrolling; what reaches the pill is for the volume.
 void on_bg_scroll(const Object::Event& e) {
 	const StateType state{Island::get_state()};
-	if(is_expended(state) || state == StateType::Device || state == StateType::Notification)
+	if(is_expended(state) || state == StateType::Device)
 		return;
 	if(const float past{SysInfoView::turn_volume(e.dy_)}; past != 0.f && Island::get_state() == StateType::Osd)
 		stretch_pill(past);
@@ -366,6 +367,10 @@ void on_settings_clicked();
 void on_control_center_back();
 
 void on_page_back();
+
+void on_page_left();
+
+void on_inbox_clicked();
 
 void on_swipe_page(const StateType page) {
 	resting_state = page;
@@ -490,7 +495,7 @@ void init(const Resources& arg_resources) {
 		StateManager::switch_state(state);
 	});
 	DeviceView::init(ctx, {.title_ = resources.title_, .body_ = resources.artist_, .caption_ = resources.time_});
-	NotificationView::init(ctx, {.title_ = resources.label_, .body_ = resources.artist_});
+	NotificationView::init({.title_ = resources.label_, .body_ = resources.artist_});
 	SwipeView::init(ctx, {.clock_ = resources.main_font_}, on_swipe_page, on_lift, on_tool);
 	TimerView::init();
 	StatusItems::init(ctx, on_status_resize);
@@ -528,7 +533,7 @@ bool is_covered(const uint32_t output) {
 // Over a fullscreen window it stays only for what cannot wait, or for what the user opened there.
 bool is_needed() {
 	const StateType state{Island::get_state()};
-	return is_expended(state) || state == StateType::Notification || has_timer_page || TimerView::is_alerting();
+	return is_expended(state) || has_timer_page || TimerView::is_alerting();
 }
 
 }
@@ -784,23 +789,6 @@ void raise_alert() {
 	}
 }
 
-void show_notice(const bool is_critical) {
-	is_critical ? follow_focus() : avoid_fullscreen();
-	if(is_hidden()) {
-		is_peeking = true;
-		show(StateType::Notification);
-	} else {
-		switch_state(StateType::Notification);
-	}
-}
-
-void end_notice() {
-	if(is_peeking && !TimerView::is_alerting())
-		slide_away();
-	else
-		switch_state(resting_state);
-}
-
 void end_alert() {
 	if(is_peeking) {
 		slide_away();
@@ -955,6 +943,7 @@ void start_view(const StateType state, const float delay) {
 					.on_date_clicked = on_date_clicked,
 					.on_weather_clicked = on_weather_clicked,
 					.on_sound_clicked = on_sound_clicked,
+					.on_inbox_clicked = on_inbox_clicked,
 					.on_settings_clicked = on_settings_clicked,
 				}
 				);
@@ -968,8 +957,12 @@ void start_view(const StateType state, const float delay) {
 			DeviceView::start(bg);
 			break;
 
-		case StateType::Notification:
-			NotificationView::start(bg);
+		case StateType::Inbox:
+			InboxView::start(ctx,
+				bg,
+				{.title_ = resources.title_, .label_ = resources.label_, .body_ = resources.artist_, .caption_ = resources.time_},
+				on_page_back,
+				on_page_left);
 			break;
 
 		case StateType::Wifi:
@@ -1040,7 +1033,6 @@ void start_view(const StateType state, const float delay) {
 	StateManager::refresh_timer();
 	if(!is_expended(state) && !is_passing(state)) {
 		DeviceView::on_rest();
-		NotificationView::on_rest();
 	}
 
 	Island::request_redraw(true);
@@ -1087,8 +1079,8 @@ void stop() {
 		case StateType::Device:
 			DeviceView::stop();
 			break;
-		case StateType::Notification:
-			NotificationView::stop();
+		case StateType::Inbox:
+			InboxView::stop();
 			break;
 		case StateType::ControlCenter:
 			ControlCenter::stop();
@@ -1138,6 +1130,14 @@ void on_date_clicked() {
 
 void on_weather_clicked() {
 	StateManager::switch_state(StateType::Weather);
+}
+
+void on_inbox_clicked() {
+	StateManager::switch_state(StateType::Inbox);
+}
+
+void on_page_left() {
+	StateManager::switch_state(resting_state);
 }
 
 void on_sound_clicked() {

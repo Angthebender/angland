@@ -26,10 +26,10 @@ Sizes are logical pixels (1 px = 1 pt at scale 1).
 | Rest | 140 x 38 | 19 | Clock, or Glance (as wide as its items) |
 | Compact | 180-260 x 38 | 19 | One activity: leading icon, trailing value |
 | Minimal bubble | 38 x 38 | 19 | Second activity, detached, 8 px gap |
-| HUD | 248 x 38 | 19 | Volume, brightness, power |
+| HUD | 212 x 38 | 19 | Volume and brightness: the icon and a slim bar, no number |
 | Device | 200-340 x 56 | 28 | A device came or went |
 | Expanded | 372 x 84-160 | 36 | Player, timer alert |
-| Notification | 372 x 72-160 | half the height, at most 36 | What an app says |
+| Notification card | up to 372 x 38, open up to 160 | half the height, at most 36 | One line at the top right; pointed at, the whole text |
 | Drop panel | 372 x 84-238 | 36 | Timer page and its alert, 10 px below the pill, which keeps showing the time |
 | Panel | 372 x up to 420, calendar with events 480 | 36 | Control Center, calendar, Wi-Fi, Bluetooth, settings-like lists |
 
@@ -83,11 +83,11 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Calendar colors:** `#0A84FF` `#30D158` `#FF9F0A` `#BF5AF2` `#FF453A` `#64D2FF` `#FFD60A` `#AC8E68`.
 - One quiet 11 px line at the bottom offers to connect a calendar, or says that one is offline or does not load. Never two.
 
-**Notifications.** The pill opens to 372 px: a 40 px picture (what was sent, else the app's icon, else a bell), the title, up to three
-lines of text, up to three buttons of 32 px. They stay 5 s, 3 s if more wait, and as long as the pointer is on them; critical ones
-stay until answered. A click goes to the app, a right click or a push up puts it away. The volume may interrupt one, which then
-comes back. An open panel is never replaced: they wait. A hidden island comes down for them and leaves again. Silent in Control Center
-lets only critical ones through; the workspace is marked anyway.
+**Notifications.** A card of their own at the top right, as high as the pill (38 px) with its 13 px text: picture, title and the start of
+the message on one line. Pointed at, it opens to the whole text and the app's buttons; a critical one opens at once and stays. A click
+goes to the app, a right click drops it, a push to the right only takes it off the screen. It never disturbs the pill or an open page. It
+goes to the monitor in use, or to one without a film; a critical one comes above the film. The Notifications page keeps the last 50, in
+memory only: a click goes to the app, the cross takes one away, Clear takes all.
 
 **Monitors.** There is one island, on the monitor in use; the others show a pill with the time and the privacy dots. Pointing at one of
 those brings the island over, unless something is open: then it takes a click. Alerts and commands go to the monitor with the

@@ -86,8 +86,7 @@ void show_next() {
 		waiting.clear();
 		return;
 	}
-	if(Island::get_island().current_priority_ > Island::k_priority_sys_info || Island::get_state() == StateType::Osd ||
-		Island::get_state() == StateType::Notification)
+	if(Island::get_island().current_priority_ > Island::k_priority_sys_info || Island::get_state() == StateType::Osd)
 		return;
 	if(context->is_dragging()) {
 		plan_next(k_retry);

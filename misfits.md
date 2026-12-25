@@ -28,7 +28,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 
 ## P0: the user loses something
 
-### [ ] MF-01 · config · one wrong value in the file can wipe the settings after it · CONFIRMED
+### [x] MF-01 · config · one wrong value in the file can wipe the settings after it · CONFIRMED
 - **Where:** `src/config/config.cpp:116` (`init`), `:217` (`write`), `src/app/calendars.cpp:383` (`dismiss_hint`)
 - **What happens:** `init()` reads straight into the global `config`. If one key has the wrong type, reading stops there and every later
   key keeps its default. The island runs on. Closing the calendar hint then writes that half-read config over the file. `write()` only
@@ -140,7 +140,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
 ## P3: small, rare or edge cases
 
 **Notifications and state**
-- [ ] **MF-14** · READ · `notification_view.cpp:271` · the picture is moved out on the first show, so a notification that comes back after the volume
+- [x] **MF-14** · READ · `notification_view.cpp:271` · the picture is moved out on the first show, so a notification that comes back after the volume
   popup has lost it. Keep it until the notification is gone.
 - [ ] **MF-15** · READ · `notification_view.cpp:83` (`break_lines`) · text without spaces (Chinese, Japanese, Thai) gets one cut line. Break between
   characters when no space fits.

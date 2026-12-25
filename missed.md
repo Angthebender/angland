@@ -59,6 +59,13 @@ Evidence:
 
 ## Open
 
+### M-158 · P2 · untested · notification card, list and cameras on the real desktop
+Checked in the rig 2026-12-25: one line, open, actions, push away, cross, Clear, a film on one of two monitors, 45 s of ASan stress.
+Cameras: two fake PipeWire nodes, the choice is written as `default.configured.video.source`.
+UNVERIFIED: a real camera, which apps follow the choice (those that open `/dev/video0` themselves cannot), glass behind the card.
+
+### M-159 · P3 · untested · weather page: the click on °C / °F, and the city search without a network
+
 ### M-157 · P0 · bug · 50 findings of a full read are in `misfits.md`
 Found: 2026-12-25, audit of commit `059c5ff` asked for by the director. Nothing is fixed yet, and only MF-01 was seen running.
 Each gets its own M-number here when work on it starts. First: MF-01 (settings overwritten), MF-02 (saved Wi-Fi networks deleted).
@@ -113,6 +120,7 @@ behind a panel, interrupted by the volume. UNVERIFIED: Discord, browsers, Spotif
 mark on the workspace.
 
 ### M-141 · P2 · gap · a missed notification cannot be read again
+Fixed 2026-12-25 on `inbox`: the Notifications page (`angland inbox`), seen in screenshots with three missed ones.
 Found: 2026-12-25, lead. Only the workspace stays marked. A list would have to live in memory only, as the rules ask.
 
 ### M-142 · P3 · gap · apps whose icon is only an SVG show a bell

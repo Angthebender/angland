@@ -6,11 +6,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "app/API.hpp"
 #include "app/attention.hpp"
+#include "app/card.hpp"
+#include "app/inbox.hpp"
 #include "app/island.hpp"
 #include "app/modes.hpp"
 #include "app/state_manager.hpp"
@@ -52,34 +55,36 @@ constexpr size_t k_body_lines{3};
 constexpr float  k_text_drift{8.f};
 constexpr float  k_text_delay{Timings::k_content_in_delay + 60.f};
 constexpr float  k_button_height{28.f};
-constexpr float  k_push_away{12.f}; // how far up it has to be pushed
+constexpr float  k_push_away{40.f}; // how far to the right it has to be pushed
 
 constexpr milliseconds k_hold{5s};
 constexpr milliseconds k_hold_busy{3s}; // more are waiting
 constexpr milliseconds k_hold_max{10s};
 constexpr milliseconds k_reading{1500ms}; // once the pointer has left
-constexpr auto         k_pause{300ms};    // the pill comes to rest before it opens again
-constexpr auto         k_retry{500ms};    // while a finger holds the pill
 
-Object::Context*         context{};
+Object::Context* const    context{&Card::get_scene()};
 NotificationView::Fonts  fonts{};
 Notifications::Queue     waiting{};
 optional<Message>        current{};
-unsigned                 version{}; // of what is shown; a picture for an earlier one comes too late
 vector<string>           lines{};   // the text as it is broken
 string                   line_title{}, line_body{}; // the same on one line
 float                    line_width{};
 bool                     has_more{}; // than the line can show
 bool                     is_open{};
-Image::Pixels            picture{}; // kept while the message is shown, which may be built more than once
+shared_ptr<const Image::Pixels> picture{};
 Handle                   content{};
 Handle                   icon_box{};
-float                    grab_y{}; // where the push began
+float                    grab_x{}; // where the push began
 Timer::EventHandle       end_timer{};
-Timer::EventHandle       next_timer{};
 Utils::Worker            worker{};
 
 void show_next();
+
+void build(Handle bg);
+
+void plan_end();
+
+void load_picture(Message& message);
 
 bool is_showing() {
 	return static_cast<bool>(content);
@@ -120,8 +125,7 @@ float get_text_height() {
 void prepare(Message message) {
 	current = std::move(message);
 	lines   = break_lines(current->body_);
-	picture = {};
-	++version;
+	picture = Inbox::find_picture(current->id_);
 
 	const float left{k_line_left + k_line_icon + Panel::k_gap_small};
 	const float space{NotificationView::k_width - left - k_line_right};
@@ -137,6 +141,23 @@ void prepare(Message message) {
 	is_open    = has_more && current->urgency_ == Urgency::Critical;
 }
 
+// ---- The size ---------------------------------------------------------------
+
+float get_width() {
+	return is_open || !current ? NotificationView::k_width : line_width;
+}
+
+float get_height() {
+	if(!current || !is_open)
+		return k_line_height;
+	const float actions{current->actions_.empty() ? 0.f : Panel::k_gap + k_button_height};
+	return 2.f * k_padding + max(k_icon, get_text_height()) + actions;
+}
+
+float get_radius() {
+	return min(Panel::k_radius, get_height() / 2.f);
+}
+
 // ---- The queue --------------------------------------------------------------
 
 void close_all(const vector<uint32_t>& ids) {
@@ -145,10 +166,10 @@ void close_all(const vector<uint32_t>& ids) {
 }
 
 void leave() {
-	if(!is_showing() || Island::get_state() != StateType::Notification)
+	if(!is_showing())
 		return;
 	if(waiting.is_empty())
-		StateManager::end_notice();
+		Card::close(); // it slides out with the text in it
 	else
 		show_next();
 }
@@ -172,36 +193,24 @@ void on_end() {
 	finish(Reason::Expired);
 }
 
-void on_next_timer() {
-	next_timer = {};
-	if(!is_showing())
-		show_next();
+void show() {
+	NotificationView::stop();
+	build(Card::open(get_width(), get_height(), get_radius(), current->urgency_ == Urgency::Critical));
+	plan_end();
+	Island::request_redraw(true);
 }
 
-void plan_next(microseconds after) {
-	Api::cancel_event(next_timer);
-	next_timer = Api::push_event(after, on_next_timer, 0.f);
-}
-
-// A panel, a HUD or another alert come first. on_rest() says when they are done.
 void show_next() {
-	if(!current && waiting.is_empty())
-		return;
-	const StateType state{Island::get_state()};
-	if(!StateManager::is_hidden() && (Island::get_island().current_priority_ > Island::k_priority_sys_info ||
-			state == StateType::Osd || state == StateType::Device))
-		return;
-	if(context->is_dragging()) {
-		plan_next(k_retry);
-		return;
-	}
-	if(!current) // else a HUD took the pill away from it
+	if(!waiting.is_empty()) {
 		prepare(*waiting.pop());
-	StateManager::show_notice(current->urgency_ == Urgency::Critical);
+		show();
+	}
 }
 
 void on_message(Message message) {
 	Attention::add_app(message.app_id_, message.app_);
+	Inbox::add(message);
+	load_picture(message);
 	// A film or a game on the only monitor is as good as Silent; the workspace is marked either way.
 	if((Modes::is_silent() || StateManager::is_put_away()) && message.urgency_ != Urgency::Critical) {
 		Notifications::close(message.id_, Reason::Expired);
@@ -211,17 +220,17 @@ void on_message(Message message) {
 		if(current->id_ != message.id_)
 			Notifications::close(current->id_, Reason::Expired);
 		prepare(std::move(message));
-		if(is_showing())
-			StateManager::switch_state(StateType::Notification);
+		show();
 		return;
 	}
 	if(const auto dropped{waiting.push(std::move(message), Notifications::Clock::now())})
 		Notifications::close(*dropped, Reason::Expired);
-	if(!is_showing() && next_timer == Timer::EventHandle{})
+	if(!current)
 		show_next();
 }
 
 void on_withdrawn(uint32_t id) {
+	Inbox::remove(id);
 	if(current && current->id_ == id)
 		finish(Reason::Withdrawn);
 	else if(waiting.remove(id))
@@ -236,7 +245,7 @@ void on_content(const Object::Event& e) {
 	switch(e.type_) {
 		case Object::EventType::HoverEnter:
 			if(has_more && !exchange(is_open, true))
-				StateManager::switch_state(StateType::Notification);
+				show();
 			break;
 		case Object::EventType::Click:
 			if(e.button_ == Object::Button::Left) {
@@ -244,20 +253,16 @@ void on_content(const Object::Event& e) {
 					Notifications::invoke(current->id_, Notifications::k_default_action);
 				Attention::focus_app(current->app_id_, current->app_);
 			}
+			Inbox::remove(current->id_);
 			finish(Reason::Dismissed);
 			break;
-		case Object::EventType::DragStart: grab_y = e.y_ - e.dy_; [[fallthrough]];
-		case Object::EventType::Drag:
-			context->cancel_animation(content, Prop::Y);
-			context->set_prop(content, Prop::Y, min(e.y_ - grab_y, 0.f));
-			Island::request_redraw(true);
-			break;
+		case Object::EventType::DragStart: grab_x = e.x_ - e.dx_; [[fallthrough]];
+		case Object::EventType::Drag: Card::pull(e.x_ - grab_x); break;
 		case Object::EventType::DragEnd:
-			if(e.y_ - grab_y <= -k_push_away) {
+			if(e.x_ - grab_x >= k_push_away)
 				finish(Reason::Dismissed);
-				break;
-			}
-			context->animate(Object::SAnimDesc{.h_ = content, .to_ = 0.f, .s_ = Springs::k_expand, .delay_ = 0.f, .p_ = Prop::Y});
+			else
+				Card::release();
 			break;
 		default: break;
 	}
@@ -267,6 +272,7 @@ void on_action(const Object::Event& e) {
 	if(!current || e.tag_ >= current->actions_.size())
 		return;
 	Notifications::invoke(current->id_, current->actions_[e.tag_].key_);
+	Inbox::remove(current->id_);
 	finish(Reason::Dismissed);
 }
 
@@ -301,14 +307,10 @@ void show_picture(const Image::Pixels& pixels) {
 }
 
 // The picture of the message first, then the icon of its app. Reading and scaling them takes a while.
-void load_picture() {
-	if(!picture.data_.empty()) {
-		show_picture(picture);
-		return;
-	}
+void load_picture(Message& message) {
 	const int side{static_cast<int>(lround(k_icon * Renderer::get_text_scale()))};
-	worker.post([sent = exchange(current->picture_, {}), image = current->image_, icon = current->icon_, app_id = current->app_id_,
-					app = current->app_, side, shown = version](const stop_token&) -> Utils::Worker::Finish {
+	worker.post([sent = exchange(message.picture_, {}), id = message.id_, image = message.image_, icon = message.icon_, app_id = message.app_id_,
+					app = message.app_, side](const stop_token&) -> Utils::Worker::Finish {
 		optional<Image::Pixels> pixels{};
 		if(sent)
 			pixels = Image::shrink_square(sent->data_, sent->width_, sent->height_, sent->stride_, sent->channels_, side);
@@ -318,12 +320,13 @@ void load_picture() {
 					pixels = Image::load_square(path.c_str(), side);
 		if(!pixels)
 			return {};
-		return [pixels = std::move(*pixels), shown]() mutable {
-			if(shown != version)
+		return [id, loaded = make_shared<const Image::Pixels>(std::move(*pixels))] {
+			Inbox::set_picture(id, loaded);
+			if(!current || current->id_ != id)
 				return;
-			picture = std::move(pixels);
+			picture = loaded;
 			if(is_showing())
-				show_picture(picture);
+				show_picture(*loaded);
 		};
 	});
 }
@@ -360,15 +363,16 @@ void build_line() {
 }
 
 void build(Handle bg) {
-	const float height{NotificationView::get_height()};
-	content = context->create_group(bg, {.width_ = NotificationView::get_width(), .height_ = height});
+	const float height{get_height()};
+	content = context->create_group(bg, {.width_ = get_width(), .height_ = height});
 	context->on(content,
 		Object::EventType::Click | Object::EventType::DragStart | Object::EventType::Drag | Object::EventType::DragEnd |
 			Object::EventType::HoverEnter,
 		on_content);
 	if(!is_open) {
 		build_line();
-		load_picture();
+		if(picture)
+			show_picture(*picture);
 		return;
 	}
 
@@ -395,7 +399,8 @@ void build(Handle bg) {
 		context->text(Widgets::make_text(*context, button, fonts.body_, Panel::k_primary))
 			.set_text(Widgets::elide(current->actions_[i].label_, fonts.body_, width - Panel::k_padding));
 	}
-	load_picture();
+	if(picture)
+		show_picture(*picture);
 }
 
 void plan_end() {
@@ -409,9 +414,8 @@ void plan_end() {
 
 namespace NotificationView {
 
-void init(Object::Context& ctx, const Fonts& arg_fonts) {
-	context = &ctx;
-	fonts   = arg_fonts;
+void init(const Fonts& arg_fonts) {
+	fonts = arg_fonts;
 	apply_config();
 }
 
@@ -426,8 +430,6 @@ void apply_config() {
 }
 
 void shutdown() {
-	Api::cancel_event(next_timer);
-	next_timer = {};
 	close_all(waiting.clear());
 	if(current)
 		Notifications::close(current->id_, Reason::Expired);
@@ -437,15 +439,6 @@ void shutdown() {
 	worker.stop();
 }
 
-void start(Handle bg) {
-	stop();
-	if(!bg || !current)
-		return;
-	context->clear_layout(bg);
-	build(bg);
-	plan_end();
-}
-
 void stop() {
 	Api::cancel_event(end_timer);
 	end_timer = {};
@@ -453,27 +446,6 @@ void stop() {
 		context->destroy(content);
 	content  = {};
 	icon_box = {};
-}
-
-void on_rest() {
-	close_all(waiting.drop_old(Notifications::Clock::now()));
-	if(current || !waiting.is_empty())
-		plan_next(k_pause);
-}
-
-float get_width() {
-	return is_open || !current ? k_width : line_width;
-}
-
-float get_height() {
-	if(!current || !is_open)
-		return k_line_height;
-	const float actions{current->actions_.empty() ? 0.f : Panel::k_gap + k_button_height};
-	return 2.f * k_padding + max(k_icon, get_text_height()) + actions;
-}
-
-float get_radius() {
-	return min(Panel::k_radius, get_height() / 2.f);
 }
 
 int get_fd() {

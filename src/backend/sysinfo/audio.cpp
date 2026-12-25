@@ -46,9 +46,11 @@ bool has_any(string_view text, const auto& words) {
 
 namespace SysInfo {
 
-AudioLabel describe_audio(string_view node, string_view description, bool is_input) {
+AudioLabel describe_audio(string_view node, string_view description, DeviceRole role) {
 	AudioLabel  out{};
 	string_view name{description.empty() ? node : description};
+	if(role == DeviceRole::Camera && name.ends_with(" (V4L2)"))
+		name.remove_suffix(7);
 	// More than one screen on a card: "Digital Stereo (HDMI 2)".
 	constexpr string_view k_screen{" Digital Stereo (HDMI "};
 	if(const auto at{name.rfind(k_screen)}; at != string_view::npos && at > 0 && name.ends_with(')')) {
@@ -65,8 +67,8 @@ AudioLabel describe_audio(string_view node, string_view description, bool is_inp
 	out.name_ = name;
 
 	const string lower{to_lower(description)};
-	if(is_input) {
-		out.kind_ = AudioKind::Microphone;
+	if(role != DeviceRole::Output) {
+		out.kind_ = role == DeviceRole::Camera ? AudioKind::Camera : AudioKind::Microphone;
 	} else if(out.note_.starts_with("HDMI")) {
 		// The card's name says nothing about the screen on the other end.
 		swap(out.name_, out.note_);
