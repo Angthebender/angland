@@ -107,13 +107,13 @@ later. DESIGN section 2 puts critical first. It also looks exactly like an ordin
 Should be: it replaces the card at once, the ordinary one waits, and it has a red or orange picture.
 Where: `on_message()` in `notification_view.cpp` shows the next card only `if(!current)`. Picture: `s24.png`.
 
-### UX-06 · P1 · bug · rows move under the pointer, so you pick the wrong one
+### UX-06 · P1 · FIXED for Wi-Fi on `wifi`, Bluetooth is open · rows move under the pointer, so you pick the wrong one
 Wi-Fi: an error line ("This network needs a saved profile") pushes the list down by 17 px. The next click, where "Old Router WEP" had been, chose
 "WPA3 Only". Bluetooth: a device that gets paired jumps up the list, and another one lands under the pointer.
 Should be: the message goes into the row it is about, and the order stays until the pointer leaves the list. Related: roadmap 6 and 7.
 Pictures: `s13.png`, `s7.png`. Law: stability.
 
-### UX-07 · P1 · gap · joining a Wi-Fi network shows no sign of work
+### UX-07 · P1 · FIXED on `wifi` · joining a Wi-Fi network shows no sign of work
 After Return in the password field nothing changes until it works or fails: no spinner, no "Joining…". An open network shows nothing either.
 There is no Join button and no way to see the password, though FEATURES asks for one. "Incorrect password" is plain white text.
 Should be: a Join button that turns into a spinner, an eye button, the error in red beside the field, and the old password selected.
@@ -144,7 +144,7 @@ Where: `level_of()` in `sysinfo.cpp`, `glyph_of()` in `levels.cpp`, `wave_count(
 Control Center > Wi-Fi: back returns to Control Center, Esc closes everything. On the password and city pages Esc does go back one step.
 Should be: Esc is always one step back. Where: `handle_key()` in `state_manager.cpp`.
 
-### UX-13 · P2 · design · a saved, protected network looks like an open one
+### UX-13 · P2 · FIXED on `wifi` · a saved, protected network looks like an open one
 The lock is hidden for saved networks, so "Home Fiber 5G" and an open café network look the same. That is a safety question.
 Should be: the lock always means "protected"; saved ones get a word or a check. Where: `set_visible(r.lock, …)` in `cc_wifi.cpp`.
 
@@ -265,6 +265,11 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 - Not literally every pixel: a click every 31 px in Control Center and the player and every 38 px on Bluetooth, and the buttons by hand elsewhere.
 
 ## Open
+
+### M-172 · P2 · open · Wi-Fi: what was not watched, and what is missing
+UNVERIFIED on 2026-12-25: a real network, iwd (not installed, no stand-in; a saved network is now tried twice before it asks), and Bluetooth finding a lost
+bus again (same code as Wi-Fi). Missing: paste into a field, and `Devices` (popups for connected devices) does not look for a lost bus again.
+Watched against the stand-in: `build/rig/wifi_page.sh` with states, join, login, portal, rows, hang, bus and dead (accents).
 
 ### M-170 · P2 · closed · the wallpaper page flashed a blue block when it opened
 Seen while filming on 2026-12-25: the ring around the chosen picture is a solid shape, and it was there before the picture. It now waits for the picture.

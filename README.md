@@ -144,6 +144,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Any language.** Notifications in Chinese or Japanese wrap over the lines instead of being cut.
 - **The right pointer.** An arrow over the pill and a text bar over the fields, whatever window is below.
 - **Honest numbers.** A timer stops at 23 h 59 min, the calendar icon turns at midnight, and old weather is never called “Today”.
+- **Wi-Fi, finished.** See the password while you type, forget a network, and read what went wrong. Rows stay put under your pointer.
 - **Your settings are safe.** One wrong value in the file no longer costs you the others.
 
 **On the way:** battery and charging.

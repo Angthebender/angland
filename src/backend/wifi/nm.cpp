@@ -43,6 +43,7 @@ constexpr string_view k_connection_prefix{"/org/freedesktop/NetworkManager/Setti
 // NMDeviceState
 constexpr uint32_t k_state_unmanaged{10};
 constexpr uint32_t k_state_unavailable{20};
+constexpr uint32_t k_state_disconnected{30};
 constexpr uint32_t k_state_prepare{40};
 constexpr uint32_t k_state_activated{100};
 constexpr uint32_t k_state_failed{120};
@@ -52,6 +53,7 @@ constexpr uint32_t k_reason_no_secrets{7};
 constexpr uint32_t k_reason_supplicant_disconnect{8};
 constexpr uint32_t k_reason_supplicant_failed{10};
 constexpr uint32_t k_reason_supplicant_timeout{11};
+constexpr uint32_t k_reason_user_requested{39};
 constexpr uint32_t k_reason_ssid_not_found{53};
 
 // NMConnectivityState
@@ -73,6 +75,9 @@ constexpr int      k_raw_wpa_shift{1};
 constexpr int      k_raw_rsn_shift{7};
 constexpr uint16_t k_raw_key_mgmt_mask{0x3f};
 
+// An administrator may have to allow it first, in a window of another program.
+constexpr uint64_t k_join_timeout_us{30'000'000};
+
 constexpr auto k_early_update{2s};
 constexpr auto k_early_limit{4s};
 
@@ -87,6 +92,7 @@ uint32_t device_state{};
 int64_t  last_scan{};
 uint32_t created{}; // profile added by the connect() in flight, deleted again if it fails
 bool     is_login{}; // it has a user and a password
+bool     has_begun{}; // the device works on it; what it said before was about something else
 vector<uint32_t> replaced{}; // the profiles it takes the place of, once it works
 
 steady_clock::time_point scan_started{};
@@ -237,6 +243,7 @@ int read_props(sd_bus_message* m, string_view path, string_view iface) {
 			} else if(key == "WirelessHardwareEnabled") {
 				r = read_bool(msg, value);
 				assign(is_hardware_enabled, value, Update::State);
+				assign(is_blocked, !value, Update::State);
 			} else if(key == "Connectivity") {
 				uint32_t connectivity{};
 				r = sd_bus_message_read(msg, "v", "u", &connectivity);
@@ -362,7 +369,10 @@ int read_object(sd_bus_message* m, string_view path) {
 }
 
 int on_objects(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
-	if(!is_current(userdata) || check_objects_reply(m))
+	if(!is_current(userdata))
+		return 0;
+	assign(has_loaded, true, Update::State);
+	if(check_objects_reply(m))
 		return 0;
 	if(const int r{read_objects(m, read_object)}; r < 0)
 		Log::logger(Log::LogLevel::Warning, "Wifi: malformed NetworkManager objects: {}", strerror(-r));
@@ -414,6 +424,14 @@ int on_properties(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/
 	return 0;
 }
 
+/// @brief Deletes the profile that the connect() in flight added: it did not get to work.
+void drop_created() {
+	if(created != 0)
+		static_cast<void>(call(make_path(k_connection_prefix, created).data(), k_connection_iface, "Delete", nullptr, nullptr, ""));
+	created = 0;
+	replaced.clear();
+}
+
 Error error_of(uint32_t reason) {
 	switch(reason) {
 		// Without somebody to ask, this is how a refused password ends.
@@ -440,29 +458,29 @@ int on_device_state(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error
 		sd_bus_message_read(m, "uuu", &state, &old_state, &reason) < 0)
 		return 0;
 
-	if(state == k_state_activated) {
+	if(state >= k_state_prepare && state < k_state_activated) {
+		has_begun = is_requested;
+	} else if(!has_begun && state > k_state_unavailable) {
+		return 0;
+	} else if(state == k_state_activated) {
 		// The new profile works, so the ones before it can go.
 		if(is_requested && created != 0)
 			for(const uint32_t id : replaced)
 				static_cast<void>(call(make_path(k_connection_prefix, id).data(), k_connection_iface, "Delete", nullptr, nullptr, ""));
 		replaced.clear();
-		is_requested = false;
-		created      = 0;
+		created = 0;
+		end_request();
 	} else if(state == k_state_failed) {
 		if(is_requested) {
 			Log::logger(Log::LogLevel::Warning, "Wifi: connection failed, reason {}", reason);
 			fail(error_of(reason));
 		}
-		if(created != 0)
-			static_cast<void>(call(make_path(k_connection_prefix, created).data(),
-				k_connection_iface,
-				"Delete",
-				nullptr,
-				nullptr,
-				""));
-		replaced.clear();
-		is_requested = false;
-		created      = 0;
+		drop_created();
+		end_request();
+	} else if(state <= k_state_unavailable || (state == k_state_disconnected && reason == k_reason_user_requested)) {
+		// Switched off, unplugged or told to stop by somebody else: over, and nothing to complain about.
+		drop_created();
+		end_request();
 	}
 	return 0;
 }
@@ -484,14 +502,23 @@ int on_scan(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 int on_added_connection(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	if(!is_current(userdata))
 		return 0;
-	if(check_reply(m, "AddAndActivateConnection")) {
-		is_requested = false;
+	const bool is_wanted{is_requested && value_of(userdata) == request};
+	if(sd_bus_message_is_method_error(m, nullptr)) {
+		if(is_wanted) {
+			check_reply(m, "AddAndActivateConnection");
+			end_request();
+		}
 		return 0;
 	}
 	const char* path{};
 	const char* active_connection{};
-	if(sd_bus_message_read(m, "oo", &path, &active_connection) >= 0)
-		created = parse_id(path, k_connection_prefix);
+	if(sd_bus_message_read(m, "oo", &path, &active_connection) < 0)
+		return 0;
+	const uint32_t id{parse_id(path, k_connection_prefix)};
+	if(is_wanted)
+		created = id;
+	else if(id != 0) // given up, or asked for something else, before this answer came
+		static_cast<void>(call(make_path(k_connection_prefix, id).data(), k_connection_iface, "Delete", nullptr, nullptr, ""));
 	return 0;
 }
 
@@ -534,7 +561,9 @@ void reset() {
 	scan_started        = {};
 	created             = 0;
 	is_login            = false;
+	has_begun           = false;
 	needs_sign_in       = false;
+	is_blocked          = false;
 	replaced.clear();
 }
 
@@ -577,7 +606,7 @@ bool forget(const Saved& s) {
 /// @brief Appends the 802-1x part of a profile: the login goes through a tunnel to the network's own server.
 int append_login(sd_bus_message* m, const Login& login) {
 	const string user{login.user};
-	const string password{login.password};
+	const Secret password{login.password};
 	const string domain{get_login_domain(login.user)};
 	int          r{sd_bus_message_open_container(m, SD_BUS_TYPE_DICT_ENTRY, "sa{sv}")};
 	if(r >= 0)
@@ -591,7 +620,7 @@ int append_login(sd_bus_message* m, const Login& login) {
 	if(r >= 0)
 		r = sd_bus_message_append(m, "{sv}", "identity", "s", user.c_str());
 	if(r >= 0)
-		r = sd_bus_message_append(m, "{sv}", "password", "s", password.c_str());
+		r = sd_bus_message_append(m, "{sv}", "password", "s", password.text_.c_str());
 	if(r >= 0 && login.should_verify)
 		r = sd_bus_message_append(m, "{sv}", "system-ca-certs", "b", 1);
 	if(r >= 0 && login.should_verify && !domain.empty())
@@ -604,7 +633,7 @@ int append_login(sd_bus_message* m, const Login& login) {
 bool add_and_activate(const Ap& ap, const Login& login) {
 	const bool        has_login{ap.security == Security::Enterprise};
 	const char* const key_mgmt{has_login ? "wpa-eap" : key_mgmt_of(ap.raw_security)};
-	const string      psk{has_login ? string_view{} : login.password};
+	const Secret      psk{has_login ? string_view{} : login.password};
 	sd_bus_message*   m{new_call(k_manager_path, k_manager_iface, "AddAndActivateConnection")};
 
 	if(m)
@@ -635,8 +664,8 @@ bool add_and_activate(const Ap& ap, const Login& login) {
 			r = sd_bus_message_open_container(m, SD_BUS_TYPE_ARRAY, "{sv}");
 		if(r >= 0)
 			r = sd_bus_message_append(m, "{sv}", "key-mgmt", "s", key_mgmt);
-		if(r >= 0 && !psk.empty())
-			r = sd_bus_message_append(m, "{sv}", "psk", "s", psk.c_str());
+		if(r >= 0 && !psk.text_.empty())
+			r = sd_bus_message_append(m, "{sv}", "psk", "s", psk.text_.c_str());
 		for(int i{}; i < 2 && r >= 0; ++i)
 			r = sd_bus_message_close_container(m);
 	}
@@ -651,24 +680,22 @@ bool add_and_activate(const Ap& ap, const Login& login) {
 			make_path(k_ap_prefix, ap.id).data());
 	if(r < 0)
 		m = sd_bus_message_unref(m);
-	return send(m, on_added_connection, tag(), "AddAndActivateConnection");
+	return send(m, on_added_connection, tag(request), "AddAndActivateConnection", k_join_timeout_us);
 }
 
 bool connect(const Ap* ap, const Saved* s, const Login& login) {
 	if(device == 0)
 		return false;
-	replaced.clear();
 	// Asked for something else before the last one was through: that one did not get to work.
-	if(created != 0)
-		static_cast<void>(call(make_path(k_connection_prefix, created).data(), k_connection_iface, "Delete", nullptr, nullptr, ""));
-	created  = 0;
-	is_login = ap && ap->security == Security::Enterprise;
+	drop_created();
+	has_begun = false;
+	is_login  = ap && ap->security == Security::Enterprise;
 	if(s)
 		return call(k_manager_path,
 			k_manager_iface,
 			"ActivateConnection",
-			on_action,
-			tag(),
+			on_join,
+			tag(request),
 			"ooo",
 			make_path(k_connection_prefix, s->id).data(),
 			make_path(k_device_prefix, device).data(),
@@ -681,6 +708,7 @@ bool connect(const Ap* ap, const Saved* s, const Login& login) {
 }
 
 bool disconnect() {
+	drop_created();
 	return device != 0 &&
 		call(make_path(k_device_prefix, device).data(), k_device_iface, "Disconnect", on_action, tag(), "");
 }

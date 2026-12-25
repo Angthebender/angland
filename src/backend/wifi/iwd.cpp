@@ -73,7 +73,8 @@ bool                              is_agent_registered{};
 array<char, k_passphrase_max + 1> passphrase{};
 Path                              target{}; // network the passphrase is for
 Security                          target_security{};
-uint32_t                          connect_serial{};
+Path                              joining{};    // the network of the connect() in flight
+bool                              can_repeat{}; // it is a saved one, tried once so far
 
 string_view view(const Path& p) {
 	return p.data();
@@ -323,7 +324,10 @@ int read_object(sd_bus_message* m, string_view path) {
 }
 
 int on_objects(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
-	if(!is_current(userdata) || check_objects_reply(m))
+	if(!is_current(userdata))
+		return 0;
+	assign(has_loaded, true, Update::State);
+	if(check_objects_reply(m))
 		return 0;
 	if(const int r{read_objects(m, read_object)}; r < 0)
 		Log::logger(Log::LogLevel::Warning, "Wifi: malformed iwd objects: {}", strerror(-r));
@@ -433,14 +437,23 @@ int on_scan(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	return 0;
 }
 
+bool send_connect();
+
 int on_connected(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
-	if(!is_current(userdata) || value_of(userdata) != connect_serial)
+	if(!is_current(userdata) || value_of(userdata) != request)
 		return 0;
-	drop_agent(true);
-	is_requested = false;
 	const sd_bus_error* e{sd_bus_message_get_error(m)};
+	// It says no more than Failed for a weak signal too, so a saved passphrase gets a second chance before the user is asked for it.
+	if(is_requested && can_repeat && sd_bus_error_has_name(e, "net.connman.iwd.Failed")) {
+		can_repeat = false;
+		if(send_connect())
+			return 0;
+	}
+	drop_agent(true);
+	const bool is_given_up{!is_requested};
+	end_request();
 	// Aborted means another connect() or a disconnect() took over.
-	if(!e || sd_bus_error_has_name(e, "net.connman.iwd.Aborted"))
+	if(!e || is_given_up || sd_bus_error_has_name(e, "net.connman.iwd.Aborted"))
 		return 0;
 	Log::logger(Log::LogLevel::Warning, "Wifi: connecting failed: {}", e->message ? e->message : e->name);
 	// iwd reports a rejected passphrase, like any other failed attempt, as Failed.
@@ -535,6 +548,10 @@ bool forget(const Saved& s) {
 	return path[0] != '\0' && call(path.data(), k_known_iface, "Forget", on_action, tag(), "");
 }
 
+bool send_connect() {
+	return send(new_call(joining.data(), k_network_iface, "Connect"), on_connected, tag(request), "Connect", k_connect_timeout_us);
+}
+
 bool connect(const Ap* ap, const Saved* s, const Login& login) {
 	const string_view password{login.password};
 	if(!has_station)
@@ -559,11 +576,9 @@ bool connect(const Ap* ap, const Saved* s, const Login& login) {
 			return false;
 	}
 	target_security = ap->security;
-	return send(new_call(path.data(), k_network_iface, "Connect"),
-		on_connected,
-		tag(++connect_serial),
-		"Connect",
-		k_connect_timeout_us);
+	joining         = path;
+	can_repeat      = s != nullptr;
+	return send_connect();
 }
 
 bool disconnect() {

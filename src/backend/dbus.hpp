@@ -1,11 +1,14 @@
 #pragma once
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include <poll.h>
 #include <systemd/sd-bus.h>
 
 // Readers for the message shapes the freedesktop interfaces use, shared by the sd-bus backends.
@@ -13,6 +16,20 @@
 namespace DBus {
 
 inline constexpr const char* k_props_iface{"org.freedesktop.DBus.Properties"};
+
+/// @brief What to poll a bus for; ignored by poll without one. A full send buffer is waited for as well.
+[[nodiscard]] inline pollfd get_poll_fd(sd_bus* bus) {
+	const int events{bus ? sd_bus_get_events(bus) : 0};
+	return {.fd = bus ? sd_bus_get_fd(bus) : -1, .events = static_cast<short>(events > 0 ? events : POLLIN), .revents = 0};
+}
+
+/// @brief When the bus wants to be processed even if nothing arrives: a call that nobody answered has run out of time then.
+[[nodiscard]] inline std::optional<std::chrono::steady_clock::time_point> get_deadline(sd_bus* bus) {
+	uint64_t at{UINT64_MAX};
+	if(!bus || sd_bus_get_timeout(bus, &at) < 0 || at == UINT64_MAX)
+		return std::nullopt;
+	return std::chrono::steady_clock::time_point{std::chrono::microseconds{at}}; // both count from CLOCK_MONOTONIC
+}
 
 /// @brief Match rule for the bus's NameOwnerChanged about one well-known name.
 [[nodiscard]] inline std::string owner_rule(std::string_view name) {

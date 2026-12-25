@@ -66,6 +66,9 @@ Object::Handle make_button(Object::Context& ctx,
 	Object::EventCallback                   on_click,
 	uint32_t                                tag = 0);
 
+/// @brief What a Plain button does by itself when the pointer comes and goes; for one that also listens to that.
+void show_plain(Object::Context& ctx, const Object::Event& e);
+
 /// @brief Creates the round button of a panel with one icon in it.
 Object::Handle make_round_button(Object::Context& ctx,
 	Object::Handle                                parent,
