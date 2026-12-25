@@ -22,6 +22,7 @@
 #include "app/views/control_center.hpp"
 #include "app/views/device_view.hpp"
 #include "app/views/music_parts.hpp"
+#include "app/views/sound_view.hpp"
 #include "app/views/music_player.hpp"
 #include "app/views/notification_view.hpp"
 #include "app/views/status_items.hpp"
@@ -72,6 +73,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
 			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
+		case StateType::Sound:
+			return {.width_ = to_px(SoundView::k_width), .height_ = to_px(SoundView::get_height()), .radius_ = SoundView::k_radius};
 		case StateType::Calendar:
 			return {.width_ = to_px(CalendarView::k_width), .height_ = to_px(CalendarView::get_height()), .radius_ = CalendarView::k_radius};
 		case StateType::Wallpaper:
@@ -132,6 +135,7 @@ bool is_expended(StateType type) {
 		case StateType::ControlCenter:
 		case StateType::Wifi:
 		case StateType::Bluetooth:
+		case StateType::Sound:
 		case StateType::Calendar:
 		case StateType::Weather:
 		case StateType::Wallpaper:
@@ -354,6 +358,8 @@ void on_bt_clicked();
 void on_date_clicked();
 
 void on_weather_clicked();
+
+void on_sound_clicked();
 
 void on_settings_clicked();
 
@@ -948,6 +954,7 @@ void start_view(const StateType state, const float delay) {
 					.on_bt_clicked   = on_bt_clicked,
 					.on_date_clicked = on_date_clicked,
 					.on_weather_clicked = on_weather_clicked,
+					.on_sound_clicked = on_sound_clicked,
 					.on_settings_clicked = on_settings_clicked,
 				}
 				);
@@ -987,6 +994,18 @@ void start_view(const StateType state, const float delay) {
 					.caption_font = resources.time_,
 				},
 				on_control_center_back);
+			break;
+
+		case StateType::Sound:
+			SoundView::start(ctx,
+				bg,
+				{
+					.major_font   = resources.main_font_,
+					.minor_font   = resources.artist_,
+					.label_font   = resources.label_,
+					.caption_font = resources.time_,
+				},
+				on_page_back);
 			break;
 
 		case StateType::Calendar:
@@ -1080,6 +1099,9 @@ void stop() {
 		case StateType::Bluetooth:
 			CcBT::stop();
 			break;
+		case StateType::Sound:
+			SoundView::stop();
+			break;
 		case StateType::Calendar:
 			CalendarView::stop();
 			break;
@@ -1116,6 +1138,10 @@ void on_date_clicked() {
 
 void on_weather_clicked() {
 	StateManager::switch_state(StateType::Weather);
+}
+
+void on_sound_clicked() {
+	StateManager::switch_state(StateType::Sound);
 }
 
 void on_settings_clicked() {

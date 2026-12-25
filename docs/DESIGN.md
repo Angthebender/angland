@@ -54,6 +54,9 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Control Center**, top to bottom: time and date in one capsule (opens the calendar), battery ring, Silent, Night Mode and
   settings; Wi-Fi and Bluetooth capsules, whose circle switches the radio and whose rest opens its page; one bar per slider.
 - **Sliders** are 40 px capsules that fill from the left, with the glyph inside. No knob, title or number.
+- **Sound:** a round button at the end of the volume bar shows where the sound goes and opens the page: the volume, then outputs and
+  microphones in rows of 44 px. The one in use has an accent circle around its icon. "Mute" sits beside each heading. The card's technical
+  name is cut off ("HDA NVidia Digital Stereo (HDMI)" is "HDMI"), and the rest stands small at the right.
 - **Weather:** picture 48 px and temperature 44 px on the left; condition, feels like and rain on the right; six hours; then today
   and six days in rows of 28 px: name, picture, chance of rain from 20 % on, low, a line, high. The line of a day covers its part of
   the week's range, colored by temperature; a white dot on today's is now. The header says how old it is. Control Center has its

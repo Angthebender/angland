@@ -15,6 +15,7 @@ SettingsPage {
         tools: {title: "Tools", description: "Show the page of tools in the pill"},
         wifi: {title: "Wi-Fi", description: "Open or close the list of networks"},
         bluetooth: {title: "Bluetooth", description: "Open or close the list of devices"},
+        sound: {title: "Sound", description: "Open or close the volume, outputs and microphones"},
         glance: {title: "Glance", description: "Switch the pill between the time and Glance"},
         toggle: {title: "Hide or Show", description: "Slide the pill away, or bring it back"},
         mic: {title: "Mute Microphone", description: "Mute it, or turn it back on"},

@@ -19,7 +19,7 @@ namespace {
 
 int epoll_fd{-1};
 
-array<SysInfo::Listener, 2> listeners{};
+array<SysInfo::Listener, 3> listeners{};
 
 uint64_t pack(int fd, SysInfo::Detail::Tag tag) {
 	return static_cast<uint64_t>(to_underlying(tag)) << 32 | static_cast<uint32_t>(fd);
@@ -84,6 +84,8 @@ void process() {
 			case Detail::Tag::Pipewire:
 				if(Pipewire::dispatch())
 					changed = changed | Update::Volume;
+				if(Pipewire::take_device_change())
+					changed = changed | Update::Devices;
 				break;
 			case Detail::Tag::Backlight:
 				if(Backlight::dispatch())
@@ -126,6 +128,14 @@ optional<float> get_brightness() {
 
 void set_volume(float level) {
 	Pipewire::set_volume(level);
+}
+
+vector<AudioDevice> get_audio_devices() {
+	return Pipewire::get_audio_devices();
+}
+
+void set_default_audio_device(uint32_t id) {
+	Pipewire::set_default_audio_device(id);
 }
 
 void set_muted(bool is_muted) {

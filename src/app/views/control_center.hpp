@@ -24,6 +24,7 @@ struct Callbacks {
 	void (*on_bt_clicked)();
 	void (*on_date_clicked)();
 	void (*on_weather_clicked)();
+	void (*on_sound_clicked)();
 	void (*on_settings_clicked)();
 };
 

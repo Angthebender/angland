@@ -25,6 +25,7 @@
 #include "app/views/status_items.hpp"
 #include "app/views/sysinfo.hpp"
 #include "app/views/timer_view.hpp"
+#include "app/views/sound_view.hpp"
 #include "app/views/tools_view.hpp"
 #include "app/views/weather_view.hpp"
 #include "app/wallpapers.hpp"
@@ -121,6 +122,7 @@ void start_privacy() {
 		};
 		StatusItems::set_privacy(privacy);
 		IdlePills::set_privacy(privacy);
+		SoundView::refresh_mic();
 	});
 	Privacy::Paths paths{};
 #ifndef NDEBUG
