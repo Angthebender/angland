@@ -57,4 +57,5 @@ enum class StateType : uint8_t {
 	Wallpaper,
 	Device,
 	Inbox,
+	Activity,
 };

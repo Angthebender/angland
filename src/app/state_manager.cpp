@@ -21,6 +21,7 @@
 #include "app/views/clock_view.hpp"
 #include "app/views/control_center.hpp"
 #include "app/views/device_view.hpp"
+#include "app/views/activity_view.hpp"
 #include "app/views/inbox_view.hpp"
 #include "app/views/music_parts.hpp"
 #include "app/views/sound_view.hpp"
@@ -68,6 +69,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = SysInfoView::get_width(), .height_ = 38, .radius_ = 19};
 		case StateType::Device:
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
+		case StateType::Activity:
+			return {.width_ = to_px(ActivityView::k_width), .height_ = to_px(ActivityView::k_height), .radius_ = ActivityView::k_radius};
 		case StateType::Inbox:
 			return {.width_ = to_px(InboxView::k_width), .height_ = to_px(InboxView::get_height()), .radius_ = InboxView::k_radius};
 		case StateType::Wifi:
@@ -137,6 +140,7 @@ bool is_expended(StateType type) {
 		case StateType::Bluetooth:
 		case StateType::Sound:
 		case StateType::Inbox:
+		case StateType::Activity:
 		case StateType::Calendar:
 		case StateType::Weather:
 		case StateType::Wallpaper:
@@ -180,8 +184,8 @@ void on_bg_click(const Object::Event& e) {
 			StateManager::switch_state(DeviceView::is_bluetooth() ? StateType::Bluetooth : resting_state);
 			return;
 		}
-		// The pill opens what it shows: the weather where that is, else the player.
-		const StateType page{SwipeView::is_weather_at(e.x_) ? StateType::Weather : StateType::MusicPlayer};
+		// The pill opens what it shows there, else the player.
+		const StateType page{SwipeView::get_page_at(e.x_).value_or(StateType::MusicPlayer)};
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : page);
 	} else if(e.button_ == Object::Button::Right) {
 		StateManager::switch_state(is_expended(Island::get_state()) ? resting_state : StateType::ControlCenter);
@@ -406,6 +410,7 @@ void on_tool(const ToolsView::Tool tool) {
 		case ToolsView::Tool::Weather: return StateManager::switch_state(StateType::Weather);
 		case ToolsView::Tool::Timer: return StateManager::is_timer_open() ? StateManager::close_timer() : StateManager::open_timer();
 		case ToolsView::Tool::Wallpaper: return StateManager::switch_state(StateType::Wallpaper);
+		case ToolsView::Tool::Activity: return StateManager::switch_state(StateType::Activity);
 		case ToolsView::Tool::Controls: return StateManager::switch_state(StateType::ControlCenter);
 		case ToolsView::Tool::Settings: return Control::open_settings();
 	}
@@ -957,6 +962,12 @@ void start_view(const StateType state, const float delay) {
 			DeviceView::start(bg);
 			break;
 
+		case StateType::Activity:
+			ActivityView::start(ctx,
+				bg,
+				{.title_ = resources.title_, .label_ = resources.label_, .body_ = resources.artist_, .caption_ = resources.time_},
+				on_page_back);
+			break;
 		case StateType::Inbox:
 			InboxView::start(ctx,
 				bg,
@@ -1078,6 +1089,9 @@ void stop() {
 			break;
 		case StateType::Device:
 			DeviceView::stop();
+			break;
+		case StateType::Activity:
+			ActivityView::stop();
 			break;
 		case StateType::Inbox:
 			InboxView::stop();

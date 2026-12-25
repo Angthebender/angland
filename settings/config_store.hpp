@@ -41,6 +41,7 @@ class ConfigStore : public QObject {
 	// What the user adds to hyprland.lua so that Hyprland loads the glass.
 	Q_PROPERTY(QString glass_line READ get_glass_line CONSTANT)
 	Q_PROPERTY(bool twenty_four_h READ get_twenty_four_h WRITE set_twenty_four_h NOTIFY changed)
+	Q_PROPERTY(bool memory_in_bytes READ get_memory_in_bytes WRITE set_memory_in_bytes NOTIFY changed)
 	Q_PROPERTY(QList<int> custom_items READ get_custom_items WRITE set_custom_items NOTIFY changed)
 	Q_PROPERTY(int custom_interval READ get_custom_interval WRITE set_custom_interval NOTIFY changed)
 	Q_PROPERTY(int custom_interval_min READ get_custom_interval_min CONSTANT)
@@ -112,6 +113,7 @@ public:
 	GlassState get_glass_state() const { return glass_state_; }
 	QString    get_glass_line() const;
 	bool       get_twenty_four_h() const { return config_.twenty_four_h; }
+	bool       get_memory_in_bytes() const { return config_.memory_in_bytes; }
 	QList<int> get_custom_items() const;
 	int        get_custom_interval() const { return config_.custom_interval; }
 	int        get_custom_interval_min() const { return Config::k_custom_interval_min; }
@@ -158,6 +160,7 @@ public:
 	void set_liquid(int value);
 	void set_frost(int value);
 	void set_twenty_four_h(bool value);
+	void set_memory_in_bytes(bool value);
 	void set_custom_items(const QList<int>& value);
 	void set_custom_interval(int value);
 	void set_custom_workspaces(int value);

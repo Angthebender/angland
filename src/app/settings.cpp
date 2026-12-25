@@ -38,12 +38,17 @@ Glass::Look get_glass() {
 	};
 }
 
+void set_memory_in_bytes(bool is_in_bytes) {
+	settings.is_memory_in_bytes_ = is_in_bytes;
+}
+
 void init() {
 	const Config::AnglandConfig& config{Config::get_config()};
 	settings.fps_     = config.fps;
 	settings.anchor_top_ = static_cast<float>(clamp(config.anchor_top, Config::k_anchor_top_min, Config::k_anchor_top_max));
 	settings.is_blur_ = config.blur;
 	settings.is_24h_  = config.twenty_four_h;
+	settings.is_memory_in_bytes_ = config.memory_in_bytes;
 	settings.resting_page_ = config.resting_page == Config::k_resting_glance ? StateType::Custom : StateType::Clock;
 
 	settings.custom_interval_ =

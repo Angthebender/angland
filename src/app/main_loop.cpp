@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "app/API.hpp"
+#include "app/activity.hpp"
 #include "app/attention.hpp"
 #include "app/fullscreen.hpp"
 #include "app/calendars.hpp"
@@ -110,6 +111,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = Attention::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back(Notifications::get_poll_fd());
 	fds.push_back({.fd = Fullscreen::get_fd(), .events = POLLIN, .revents = 0});
+	fds.push_back({.fd = ActivityMonitor::get_fd(), .events = POLLIN, .revents = 0});
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -252,6 +254,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if(fds[17].revents & POLLIN)
 		Fullscreen::process();
+
+	if(fds[18].revents & POLLIN)
+		ActivityMonitor::process();
 
 	if(fds[1].revents & POLLIN) {
 		Timer::handle_events();

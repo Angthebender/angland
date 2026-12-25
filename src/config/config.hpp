@@ -94,6 +94,8 @@ struct AnglandConfig {
 	uint8_t  liquid{50};
 	uint8_t  frost{50};
 	bool     twenty_four_h{false};
+	// Show memory as "14.5 GB" rather than as a share of all there is.
+	bool     memory_in_bytes{false};
 	// What the pill shows at rest: "time", or "glance" for the page with the custom items.
 	std::string resting_page{k_resting_time};
 	// Where the wallpaper page looks for pictures. Empty means ~/Wallpaper, or a folder of a similar name.

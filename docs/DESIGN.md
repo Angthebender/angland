@@ -89,6 +89,11 @@ goes to the app, a right click drops it, a push to the right only takes it off t
 goes to the monitor in use, or to one without a film; a critical one comes above the film. The Notifications page keeps the last 50, in
 memory only: a click goes to the app, the cross takes one away, Clear takes all.
 
+**Activity.** CPU and memory as two tiles, then the programs, with all processes of one counted together. A click on a tile sorts by it,
+the button at the top changes memory from percent to GB, here and in Glance. The order stands still while the pointer is on the list.
+A click on a program offers "Quit" for 4 s; what the desktop needs, or belongs to the system, has no such offer. It reads every 2 s while
+it is open and never otherwise. In Glance a click on CPU or memory opens it, on the volume the Sound page.
+
 **Monitors.** There is one island, on the monitor in use; the others show a pill with the time and the privacy dots. Pointing at one of
 those brings the island over, unless something is open: then it takes a click. Alerts and commands go to the monitor with the
 focus. "Same on every monitor" in Settings mirrors it instead.

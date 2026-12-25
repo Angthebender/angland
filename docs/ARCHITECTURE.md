@@ -172,7 +172,7 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
 a layer surface of its own at the top right that exists only while one is shown, and `Inbox` keeps them in memory for `InboxView`.
 - **The name** is asked for with `QUEUE` and `ALLOW_REPLACEMENT`, never `REPLACE_EXISTING`: another service keeps it, and Angland gets it
   when that one ends. The switch in Settings gives the name back at once.
-- **Contents** are in memory while they wait or show, and nowhere else: no log, no file, no history, no command returns them.
+- **Contents** are in memory only, the last 50 for the Notifications page: no log, no file, no command returns them.
 - Everything from outside is cut down first (`message.*`): no markup, one paragraph, 160 and 600 bytes, three buttons, pictures up to
   1024 px whose numbers fit together, 20 waiting at most. Pictures and app icons are read on a worker thread. No SVG.
 - `src/app/attention.cpp` knows which workspaces are wanted, from `urgent` events and the app's name matched with window classes

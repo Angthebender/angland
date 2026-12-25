@@ -542,7 +542,10 @@ void on_focus_changed() {
 
 void show_all() {
 	show(cpu, SysInfo::Usage::get_cpu_text(), busy_level(SysInfo::Usage::get_cpu()));
-	show(memory, SysInfo::Usage::get_memory_text(), busy_level(SysInfo::Usage::get_memory()));
+	const bool is_in_bytes{Settings::get_settings().is_memory_in_bytes_ && SysInfo::Usage::get_used_memory() > 0};
+	show(memory,
+		is_in_bytes ? SysInfo::Usage::format_bytes(SysInfo::Usage::get_used_memory()) : string{SysInfo::Usage::get_memory_text()},
+		busy_level(SysInfo::Usage::get_memory()));
 	show_battery();
 	show_weather();
 	show_volume();
@@ -723,12 +726,21 @@ bool has_weather() {
 	return weather.group_ && Weather::has_place();
 }
 
-bool is_weather_at(float x) {
-	if(!has_weather())
-		return false;
-	const Frame area{context->get_absolute_frame(weather.group_)};
+optional<StateType> get_page_at(float x) {
 	const float margin{Settings::get_settings().custom_gap_ * .5f};
-	return x >= area.x_ - margin && x < area.x_ + area.width_ + margin;
+	const auto  is_on = [&](const Item& item) {
+		if(!row || !item.group_)
+			return false;
+		const Frame area{context->get_absolute_frame(item.group_)};
+		return x >= area.x_ - margin && x < area.x_ + area.width_ + margin;
+	};
+	if(has_weather() && is_on(weather))
+		return StateType::Weather;
+	if(is_on(cpu) || is_on(memory))
+		return StateType::Activity;
+	if(is_on(volume))
+		return StateType::Sound;
+	return nullopt;
 }
 
 bool is_alive() {

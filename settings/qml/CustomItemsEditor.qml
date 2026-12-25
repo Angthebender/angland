@@ -11,7 +11,7 @@ Column {
     // itemId matches Config::CustomItem.
     readonly property var allDefinitions: [
         {itemId: 0, name: "CPU", icon: "custom-icons/cpu.png", sample: "24%"},
-        {itemId: 1, name: "Memory", icon: "custom-icons/ram.png", sample: "41%"},
+        {itemId: 1, name: "Memory", icon: "custom-icons/ram.png", sample: ConfigStore.memory_in_bytes ? "14.5 GB" : "41%"},
         {itemId: 2, name: "Battery", icon: "charging-icons/static/battery.png", sample: "80%"},
         // Window counts of workspaces 1 to 5, and the active workspace.
         {itemId: 3, name: "Workspaces", icon: "", sample: "", glyph: "workspaces", bars: [2, 1, 3, 0, 1], active: 3},

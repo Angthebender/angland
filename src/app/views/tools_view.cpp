@@ -35,6 +35,7 @@ string_view get_glyph(ToolsView::Tool tool) {
 		case ToolsView::Tool::Weather: return "weather-icons/partly-day";
 		case ToolsView::Tool::Timer: return "glyph-icons/stopwatch";
 		case ToolsView::Tool::Wallpaper: return "glyph-icons/picture";
+		case ToolsView::Tool::Activity: return "glyph-icons/pulse";
 		case ToolsView::Tool::Controls: return "glyph-icons/sliders";
 		case ToolsView::Tool::Settings: return "glyph-icons/gear";
 	}

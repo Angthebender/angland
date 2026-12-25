@@ -561,8 +561,8 @@ void stop() {
 	s.reset();
 }
 
-bool is_weather_at(float x) {
-	return s && s->page_ == StateType::Custom && CustomView::is_weather_at(x);
+optional<StateType> get_page_at(float x) {
+	return s && s->page_ == StateType::Custom ? CustomView::get_page_at(x) : nullopt;
 }
 
 bool takes_parts(StateType page) {
