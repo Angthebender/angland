@@ -353,14 +353,17 @@ void type(const int digit) {
 		return;
 	}
 	typed = typed == 1 ? 2 : 1;
+	int rest{value % 60};
 	// 90 minutes are an hour and a half, 90 seconds a minute and a half.
 	if(value >= 60) {
 		const size_t  higher{column - 1};
 		const int     sum{get_value(higher) + 1};
 		if(sum < wheels[higher].count_)
 			set_value(higher, sum);
+		else
+			rest = 59; // as far as it goes, not half an hour less than what was typed
 	}
-	set_value(column, value % 60);
+	set_value(column, rest);
 	if(typed == 2 && column < k_seconds)
 		select_column(column + 1);
 	else if(typed == 2)

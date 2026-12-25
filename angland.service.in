@@ -7,6 +7,8 @@ After=graphical-session.target
 ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/angland run
 Restart=on-failure
 RestartSec=2
+# "already running": trying again would never end
+RestartPreventExitStatus=3
 
 [Install]
 WantedBy=graphical-session.target

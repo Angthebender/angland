@@ -554,6 +554,18 @@ void show_all() {
 	show_clock();
 }
 
+// The volume keys and the charger show at once, however seldom the readings are updated.
+void on_sysinfo(SysInfo::Update u) {
+	if(!row || !(SysInfo::has_flag(u, SysInfo::Update::Volume) || SysInfo::has_flag(u, SysInfo::Update::Power)))
+		return;
+	if(!volume.group_ && !battery.group_)
+		return;
+	show_volume();
+	show_battery();
+	relayout();
+	Island::request_redraw(true);
+}
+
 void on_tick();
 
 void schedule_tick(microseconds after) {
@@ -664,6 +676,7 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 	// The caller reads the first width itself, so the callback is only set afterwards.
 	relayout();
 	on_resize = arg_on_resize;
+	SysInfo::add_listener(on_sysinfo);
 	schedule_tick(duration_cast<microseconds>(k_first_refresh));
 }
 
@@ -671,6 +684,7 @@ void stop() {
 	if(!row)
 		return;
 	Api::cancel_event(ticker);
+	SysInfo::remove_listener(on_sysinfo);
 	ticker    = {};
 	on_resize = {};
 	SysInfo::Usage::stop();

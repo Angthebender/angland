@@ -202,6 +202,9 @@ span<const Day> get_week(const Forecast& forecast, sys_seconds now) {
 	const span<const Day> all{forecast.days_};
 	const auto next{ranges::find_if(all, [now](const Day& day) { return day.start_ > now; })};
 	const auto from{next == all.begin() ? next : prev(next)};
+	// The last day has no next one to end it. A day has 25 hours at most.
+	if(next == all.end() && from != next && now >= from->start_ + 25h)
+		return {};
 	return all.subspan(static_cast<size_t>(from - all.begin()));
 }
 

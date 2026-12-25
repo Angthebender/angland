@@ -63,19 +63,24 @@ optional<Pixels> shrink_square(span<const uint8_t> data, int w, int h, int strid
 	return pixels;
 }
 
+constexpr int64_t k_max_square_pixels{int64_t{4096} * 4096};
+
 optional<Pixels> decode_square(span<const uint8_t> encoded, int side) {
 	if(encoded.empty() || side <= 0 || encoded.size() > static_cast<size_t>(numeric_limits<int>::max()))
 		return nullopt;
-	int           w{}, h{}, channels{};
+	// A file of a few kB can claim gigabytes of pixels, and covers come from the internet.
+	int        w{}, h{}, channels{};
+	const auto size{static_cast<int>(encoded.size())};
+	if(!stbi_info_from_memory(encoded.data(), size, &w, &h, &channels) || int64_t{w} * h > k_max_square_pixels)
+		return nullopt;
 	const Decoded src{
-		stbi_load_from_memory(encoded.data(), static_cast<int>(encoded.size()), &w, &h, &channels, k_rgba), &stbi_image_free};
+		stbi_load_from_memory(encoded.data(), size, &w, &h, &channels, k_rgba), &stbi_image_free};
 	return shrink_decoded(src, w, h, side);
 }
 
 optional<Pixels> load_square(const char* path, int side) {
-	constexpr int64_t k_max_pixels{int64_t{4096} * 4096};
-	int               w{}, h{}, channels{};
-	if(side <= 0 || !stbi_info(path, &w, &h, &channels) || int64_t{w} * h > k_max_pixels)
+	int w{}, h{}, channels{};
+	if(side <= 0 || !stbi_info(path, &w, &h, &channels) || int64_t{w} * h > k_max_square_pixels)
 		return nullopt;
 	const Decoded src{stbi_load(path, &w, &h, &channels, k_rgba), &stbi_image_free};
 	return shrink_decoded(src, w, h, side);

@@ -266,11 +266,17 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
-### M-167 · P3 · open · the settings window logs a TypeError at the start
-`CustomItemsEditor.qml:70: Cannot call method 'find' of undefined`, at every start on 2026-12-25. The Glance page looks right, so the list is only not there yet.
+### M-169 · P3 · open · parts of the polish pass that were not watched
+UNVERIFIED on 2026-12-25: the Sound page going back when PipeWire refuses a device (MF-25), a device renamed while the page is open (MF-24), the cover
+check after a drag (MF-16), the bolt in Control Center with a real battery (MF-10), and systemd reading exit code 3 (MF-45; the code itself was seen).
 
-### M-168 · P3 · open · a closed settings window stays behind as a zombie process
+### M-167 · P3 · closed · the settings window logs a TypeError at the start
+`CustomItemsEditor.qml:70: Cannot call method 'find' of undefined`, at every start on 2026-12-25. The Glance page looks right, so the list is only not there yet.
+Closed 2026-12-25: `definition()` waits for the list; `polish.sh` counts 0 TypeErrors in the log.
+
+### M-168 · P3 · closed · a closed settings window stays behind as a zombie process
 Two `[angland-settings] <defunct>` below the running v1 island on 2026-12-25. Check whether `spawn()` in `src/app/control.cpp` still leaves them in v2.
+Closed 2026-12-25, by reading: `spawn()` collects the ended ones each time it starts another, so only the last few wait. They hold no memory.
 
 ### M-165 · P2 · closed · the ring on the wallpaper page slid behind the pictures as a blue block
 Seen while filming on 2026-12-25: between two pictures it filled the gaps. It now appears at the chosen one. Evidence: `film.sh wallpaper` and `stills.sh`.

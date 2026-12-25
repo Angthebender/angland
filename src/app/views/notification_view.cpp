@@ -98,22 +98,35 @@ float get_text_width(string_view text) {
 	return Text::draw(text, fonts.body_).advance_x_;
 }
 
+/// @brief Returns where the text may be cut at the latest to fit a line: at a space, else between two characters.
+size_t find_break(string_view text) {
+	vector<size_t> ends{}; // of every character
+	for(size_t i{1}; i <= text.size(); ++i)
+		if(i == text.size() || (static_cast<unsigned char>(text[i]) & 0xC0) != 0x80)
+			ends.push_back(i);
+	const auto fits = [text](size_t end) { return get_text_width(text.substr(0, end)) <= k_text_width; };
+	const auto over{ranges::partition_point(ends, fits)};
+	if(over == ends.begin())
+		return ends.empty() ? 0 : ends.front();
+	const size_t last{*prev(over)};
+	// Chinese and Japanese break anywhere: their characters start at E3 in UTF-8. Others only where no space is left.
+	const bool is_dense{last < text.size() && static_cast<unsigned char>(text[last]) >= 0xE3};
+	if(const size_t space{text.rfind(' ', last)}; !is_dense && space != string_view::npos && space > 0)
+		return space;
+	return last;
+}
+
 /// @brief Breaks a paragraph between words; the last line takes the rest and ends in an ellipsis.
 vector<string> break_lines(string_view text) {
 	vector<string> out{};
 	while(!text.empty() && out.size() + 1 < k_body_lines) {
 		if(get_text_width(text) <= k_text_width)
 			break;
-		size_t end{};
-		for(size_t next{text.find(' ')}; next != string_view::npos; next = text.find(' ', next + 1)) {
-			if(get_text_width(text.substr(0, next)) > k_text_width)
-				break;
-			end = next;
-		}
-		if(end == 0)
-			break; // one long word, or a language without spaces
+		const size_t end{find_break(text)};
 		out.emplace_back(text.substr(0, end));
-		text.remove_prefix(end + 1);
+		text.remove_prefix(end);
+		if(text.starts_with(' '))
+			text.remove_prefix(1);
 	}
 	if(!text.empty())
 		out.push_back(Widgets::elide(text, fonts.body_, k_text_width));

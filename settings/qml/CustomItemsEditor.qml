@@ -67,7 +67,7 @@ Column {
     }
 
     function definition(itemId) {
-        return definitions.find(d => d.itemId === itemId) ?? null
+        return (definitions ?? []).find(d => d.itemId === itemId) ?? null
     }
 
     function isSelected(itemId) {

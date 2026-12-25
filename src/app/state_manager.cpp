@@ -278,10 +278,12 @@ void move_island(const float y, const Spring& spring, AnimCallback on_done = {})
 		.h_ = root, .to_ = y, .s_ = spring, .delay_ = 0.f, .p_ = Prop::Y, .on_done_ = std::move(on_done)});
 }
 
+constexpr int k_most_zone{400}; // a typo must not push every window off the screen
+
 // The gap above the pill is ours; the one below is ours plus the compositor's window gap. Reserve what makes them equal.
 void apply_zone() {
 	const auto& config{Config::get_config()};
-	int         zone{config.zone};
+	int         zone{min<int>(config.zone, k_most_zone)};
 	if(has_made_way) // the windows below would move for nothing
 		return;
 	if(Island::get_island().is_hidden_ || is_peeking)
@@ -892,6 +894,9 @@ void refresh_zone() {
 }
 
 void switch_state(const StateType state) {
+	// Whoever opens a page on a pill that only came for an alert wants it to stay.
+	if(is_expended(state) && !is_hidden() && exchange(is_peeking, false))
+		apply_zone();
 	start_view(state, 0.f);
 	refresh_cover();
 }

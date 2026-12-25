@@ -7,10 +7,12 @@
 
 #include "levels.hpp"
 #include "widgets.hpp"
+#include "app/API.hpp"
 #include "app/island.hpp"
 #include "app/state_manager.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
+#include "backend/timer.hpp"
 
 using namespace std;
 using Object::Handle;
@@ -19,6 +21,7 @@ using SysInfo::DeviceRole;
 
 namespace {
 
+constexpr auto  k_answer{2s}; // how long PipeWire may take to change the device
 constexpr float k_row{44.f};
 constexpr float k_row_radius{14.f};
 constexpr float k_row_padding{6.f};
@@ -50,6 +53,7 @@ vector<AudioDevice>  devices{}; // what the list was built from
 vector<Row>          rows{};
 Section              outputs{}, inputs{};
 float                scroll_y{};
+Timer::EventHandle   answer_timer{};
 
 void (*on_back)(){};
 
@@ -88,6 +92,21 @@ void refresh_output(bool should_animate) {
 	show_muted(outputs, v && v->is_muted_, should_animate);
 }
 
+// The circles as PipeWire has them.
+void show_chosen() {
+	for(Row& r : rows) {
+		const bool is_on{ranges::find(devices, r.id_, &AudioDevice::id_)->is_default_};
+		if(exchange(r.is_on_, is_on) != is_on)
+			Panel::set_on(*context, r.circle_, is_on, true);
+	}
+}
+
+void on_answer_due() {
+	answer_timer = {};
+	show_chosen();
+	Island::request_redraw(true);
+}
+
 void on_row(const Object::Event& e) {
 	if(e.tag_ >= rows.size())
 		return;
@@ -100,6 +119,8 @@ void on_row(const Object::Event& e) {
 			Panel::set_on(*context, r.circle_, r.is_on_, true);
 		}
 	SysInfo::set_default_audio_device(chosen.id_);
+	Api::cancel_event(answer_timer);
+	answer_timer = Api::push_event(k_answer, on_answer_due, 0.f); // nothing changed: it goes back
 	Island::request_redraw(true);
 }
 
@@ -198,18 +219,19 @@ void refresh_devices() {
 	vector<AudioDevice> now{SysInfo::get_audio_devices()};
 	if(now == devices)
 		return;
-	const bool is_same_list{ranges::equal(now, devices, {}, &AudioDevice::id_, &AudioDevice::id_)};
+	// All but which one is in use.
+	const auto is_same = [](AudioDevice a, const AudioDevice& b) {
+		a.is_default_ = b.is_default_;
+		return a == b;
+	};
+	const bool is_same_list{ranges::equal(now, devices, is_same)};
 	devices = std::move(now);
 	if(!is_same_list) {
 		build_list();
 		StateManager::refresh_size();
 		return;
 	}
-	for(Row& r : rows) {
-		const bool is_on{ranges::find(devices, r.id_, &AudioDevice::id_)->is_default_};
-		if(exchange(r.is_on_, is_on) != is_on)
-			Panel::set_on(*context, r.circle_, is_on, true);
-	}
+	show_chosen();
 }
 
 void on_sysinfo(SysInfo::Update u) {
@@ -288,6 +310,8 @@ void stop() {
 	if(!content)
 		return;
 	SysInfo::remove_listener(on_sysinfo);
+	Api::cancel_event(answer_timer);
+	answer_timer = {};
 	SysInfo::release_controls();
 	Levels::stop();
 	context->destroy(content);

@@ -4,6 +4,7 @@
 #include <chrono>
 
 #include "app/API.hpp"
+#include "backend/sysinfo/chime.hpp"
 #include "backend/timer.hpp"
 #include "backend/wayland.hpp"
 
@@ -39,6 +40,8 @@ bool is_silent() {
 
 void set_silent(bool is_on) {
 	is_silent_on = is_on;
+	if(is_on)
+		SysInfo::Chime::stop(); // a timer that rings right now keeps its alert, without the sound
 }
 
 bool has_night() {

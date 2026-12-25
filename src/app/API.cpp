@@ -107,7 +107,10 @@ void on_pointer_button(Wayland::PointerButton button, bool is_pressed) {
 			return;
 	}
 	Object::Context& ctx{StateManager::get_context()};
+	const bool was_dragging{ctx.is_dragging()};
 	ctx.pointer_button(b, is_pressed);
+	if(was_dragging && !ctx.is_dragging())
+		StateManager::refresh_cover(); // a window may have gone fullscreen meanwhile
 	if(is_pressed && ctx.is_pressed())
 		Wayland::grab_input();
 	Island::request_redraw(true); // sets the input area for what is pressed now

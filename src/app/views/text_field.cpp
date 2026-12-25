@@ -7,6 +7,7 @@
 
 #include "app/views/panel.hpp"
 #include "widgets.hpp"
+#include "backend/wayland.hpp"
 #include "graphics/text.hpp"
 #include "utils/memory.hpp"
 
@@ -69,6 +70,8 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 			.radius_ = k_radius,
 		});
 	ctx.on_click(box_, Object::EventCallback::bind<&TextField::on_click>(*this));
+	ctx.on(box_, Object::EventType::HoverEnter, Object::EventCallback{[](const Object::Event&) { Wayland::set_text_pointer(true); }});
+	ctx.on(box_, Object::EventType::HoverLeave, Object::EventCallback{[](const Object::Event&) { Wayland::set_text_pointer(false); }});
 	ctx.on_key(box_, Object::KeyCallback::bind<&TextField::on_key>(*this));
 
 	view_ = ctx.create_group(box_,
@@ -105,6 +108,8 @@ void TextField::stop() {
 		return;
 	if(focused_ == this)
 		focused_ = nullptr;
+	if(ctx_->get_hovered() == box_)
+		Wayland::set_text_pointer(false);
 	ctx_->destroy(box_);
 	wipe();
 	Utils::release(text_);
