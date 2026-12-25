@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "levels.hpp"
+#include "app/inbox.hpp"
 #include "sound_view.hpp"
 #include "widgets.hpp"
 #include "app/API.hpp"
@@ -36,6 +37,7 @@ constexpr float k_date_padding{16.f};
 
 constexpr float k_link_padding{Panel::k_gap_small};
 constexpr float k_link_end{16.f};
+constexpr float k_inbox_start{12.f};
 constexpr float k_link_height{Panel::k_button + 2.f * k_link_padding};
 constexpr float k_link_width{(Panel::k_content - Panel::k_gap) / 2.f};
 constexpr float k_link_text{
@@ -75,6 +77,7 @@ struct Nodes {
 	Handle battery_ring_{}, battery_bolt_{}, battery_num_{};
 	Handle weather_{},      weather_icon_{};
 	Handle output_{};
+	Handle inbox_{};
 
 	array<Switch, k_switch_count> switches_{};
 };
@@ -312,7 +315,7 @@ void make_link(Handle parent, Id id, string_view glyph) {
 void update_output() {
 	auto kind{SysInfo::AudioKind::Speaker};
 	for(const SysInfo::AudioDevice& d : SysInfo::get_audio_devices())
-		if(d.is_default_ && !d.is_input_)
+		if(d.is_default_ && d.role_ == SysInfo::DeviceRole::Output)
 			kind = d.label_.kind_;
 	Panel::upload(*context, n.output_, SoundView::get_icon(kind), k_output);
 }
@@ -432,11 +435,34 @@ void build_sliders() {
 	update_output();
 }
 
+void build_inbox() {
+	const Handle button{Panel::make_button(*context, n.content_, {.width_ = Panel::k_content, .height_ = Panel::k_button}, Panel::k_button / 2.f,
+		Panel::Style::Filled, [](const Object::Event&) { callbacks.on_inbox_clicked(); })};
+	context->set_layout(button,
+		{.padding_ = {.left_ = k_inbox_start, .right_ = k_link_end}, .spacing_ = Panel::k_gap_small, .align_ = Object::Alignment::Center});
+	Panel::make_icon(*context, button, "bell_on", k_gear, Panel::k_primary);
+	const Handle text{Panel::make_box(*context, button, {})};
+	context->set_size_mode(text, Object::Axis::Horizontal, Object::SizeMode::Grow);
+	n.inbox_ = Widgets::make_text(*context, text, fonts.label_font, Panel::k_secondary);
+	Panel::make_icon(*context, button, "chevron", Panel::k_chevron, Panel::k_tertiary);
+	ControlCenter::refresh_inbox();
+}
+
+}
+
+void ControlCenter::refresh_inbox() {
+	if(!n.inbox_)
+		return;
+	const size_t count{Inbox::get_entries().size()};
+	context->text(n.inbox_)
+		.set_text(count == 0 ? "No notifications" : count == 1 ? "1 notification" : format("{} notifications", count))
+		.set_color(count == 0 ? Panel::k_secondary : Panel::k_primary);
+	Island::request_redraw(true);
 }
 
 float ControlCenter::get_height() {
 	const float sliders{SysInfo::get_brightness() ? 2.f : 1.f};
-	return 2.f * Panel::k_padding + Panel::k_button + Panel::k_gap + k_link_height +
+	return 2.f * Panel::k_padding + Panel::k_button + Panel::k_gap + k_link_height + Panel::k_gap + Panel::k_button +
 		sliders * (Panel::k_gap + Levels::k_height);
 }
 
@@ -465,6 +491,7 @@ void ControlCenter::start(Object::Context& ctx, Handle page, Fonts arg_fonts, Ca
 	build_header();
 	build_links();
 	build_sliders();
+	build_inbox();
 
 	on_tick();
 }

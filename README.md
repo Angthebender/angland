@@ -33,7 +33,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
 - **Sound.** Choose the headphones, the speakers or the microphone with one click, and mute either.
 - **Weather.** Now, the next hours and the whole week. Choose your city in Settings > Weather, then click the cloud.
-- **Notifications.** The pill opens for them. A click goes to the app, and Glance marks the workspace where something waits. If you run
+- **Notifications.** A small card at the top right, and a page with the ones you missed. A click goes to the app, and Glance marks the workspace where something waits. If you run
   mako, dunst or swaync, they keep the job until you stop them.
 - **Tools.** One swipe from the clock: calendar, weather, timer, wallpaper, Control Center and settings.
 - **Wallpaper.** Pick a picture and it spreads out from the pill. It shows `~/Wallpaper`, or the folder you choose in Settings >
@@ -53,7 +53,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Every monitor.** The island is where you work; the others show the time. Settings > Position can make them all the same.
 - **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 30 MB of memory.
 
-**On the way:** battery and charging, a list of missed notifications.
+**On the way:** battery and charging.
 
 > [!NOTE]
 > Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.

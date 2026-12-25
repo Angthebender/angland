@@ -162,8 +162,12 @@ Output* find_output(const wl_surface* surface) {
 	return it == outputs.end() ? nullptr : it->get();
 }
 
+bool is_card(const Output& o) {
+	return o.global == Wayland::k_card;
+}
+
 bool shows_live(const Output& o) {
-	return is_mirrored || active == &o;
+	return !is_card(o) && (is_mirrored || active == &o);
 }
 
 const Area& area_of(const Output& o) {
@@ -173,6 +177,12 @@ const Area& area_of(const Output& o) {
 int wayland_fd{-1};
 
 Wayland::PointerCallbacks pointer_callbacks{};
+Wayland::PointerCallbacks card_callbacks{};
+
+/// @brief Returns who gets the pointer over a surface; nullptr where only a small pill is.
+const Wayland::PointerCallbacks* get_pointer_target(const Output& o) {
+	return is_card(o) ? &card_callbacks : shows_live(o) ? &pointer_callbacks : nullptr;
+}
 
 Wayland::KeyboardCallbacks keyboard_callbacks{};
 bool                       is_keyboard_focused{};
@@ -282,22 +292,24 @@ void flush_input(Output& o) {
 }
 
 void flush_zone(Output& o) {
-	if(exchange(o.zone_sent, exclusive_zone) != exclusive_zone)
+	if(!is_card(o) && exchange(o.zone_sent, exclusive_zone) != exclusive_zone)
 		zwlr_layer_surface_v1_set_exclusive_zone(o.layer.get(), exclusive_zone);
 }
 
 void flush_pointer_motion() {
-	if(pointer_on && !shows_live(*pointer_on))
+	const auto* const target{pointer_on ? get_pointer_target(*pointer_on) : &pointer_callbacks};
+	if(!target)
 		return; // kept for when the island comes there
-	if(exchange(is_pointer_motion_pending, false) && pointer_callbacks.motion_) {
-		pointer_callbacks.motion_(pointer_x, pointer_y, static_cast<float>(surface_width) * .5f);
+	if(exchange(is_pointer_motion_pending, false) && target->motion_) {
+		target->motion_(pointer_x, pointer_y, static_cast<float>(surface_width) * .5f);
 	}
 }
 
 void flush_pointer_scroll() {
 	if(const float dy{exchange(pending_scroll, 0.f)};
-		dy != 0.f && pointer_callbacks.scroll_ && pointer_on && shows_live(*pointer_on))
-		pointer_callbacks.scroll_(dy);
+		dy != 0.f && pointer_on)
+		if(const auto* const target{get_pointer_target(*pointer_on)}; target && target->scroll_)
+			target->scroll_(dy);
 }
 
 void queue_pointer_motion(wl_fixed_t surface_x, wl_fixed_t surface_y) {
@@ -311,14 +323,13 @@ void queue_pointer_motion(wl_fixed_t surface_x, wl_fixed_t surface_y) {
 }
 
 void release_pointer_focus() {
-	if(!exchange(pointer_on, nullptr)) {
+	const Output* const left{exchange(pointer_on, nullptr)};
+	if(!left)
 		return;
-	}
 	is_pointer_motion_pending = false;
 	pending_scroll            = 0.f;
-	if(pointer_callbacks.leave_) {
-		pointer_callbacks.leave_();
-	}
+	if(const auto& callbacks{is_card(*left) ? card_callbacks : pointer_callbacks}; callbacks.leave_)
+		callbacks.leave_();
 }
 
 Wayland::PointerButton to_pointer_button(uint32_t button) {
@@ -343,7 +354,7 @@ void pointer_enter(void*,
 	pointer_on = find_output(entered_surface);
 	if(!pointer_on)
 		return;
-	if(pointer_callbacks.enter_)
+	if(!is_card(*pointer_on) && pointer_callbacks.enter_)
 		pointer_callbacks.enter_(pointer_on->global, false);
 	queue_pointer_motion(surface_x, surface_y);
 }
@@ -365,15 +376,14 @@ void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t button, uin
 	}
 
 	const bool is_pressed{state == WL_POINTER_BUTTON_STATE_PRESSED};
-	if(is_pressed && !shows_live(*pointer_on) && pointer_callbacks.enter_)
+	if(is_pressed && !get_pointer_target(*pointer_on) && pointer_callbacks.enter_)
 		pointer_callbacks.enter_(pointer_on->global, true);
 
 	// The press must be hit-tested at the position it happened at.
 	flush_pointer_motion();
 
-	if(pointer_callbacks.button_ && shows_live(*pointer_on)) {
-		pointer_callbacks.button_(to_pointer_button(button), is_pressed);
-	}
+	if(const auto* const target{get_pointer_target(*pointer_on)}; target && target->button_)
+		target->button_(to_pointer_button(button), is_pressed);
 }
 
 void pointer_axis(void*, wl_pointer*, uint32_t, uint32_t axis, wl_fixed_t value) {
@@ -779,7 +789,7 @@ constexpr zwlr_layer_surface_v1_listener k_layer_surface_listener{
 	.closed    = layer_surface_closed,
 };
 
-void add_output(uint32_t global, wl_output* monitor) {
+void add_output(uint32_t global, wl_output* monitor, uint32_t layer = ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
 	auto  owned{make_unique<Output>()};
 	auto& o{*owned};
 	o.global = global;
@@ -808,15 +818,21 @@ void add_output(uint32_t global, wl_output* monitor) {
 	o.layer.reset(zwlr_layer_shell_v1_get_layer_surface(layer_shell.get(),
 		o.surface.get(),
 		monitor,
-		ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+		layer,
 		Wayland::k_layer_namespace.data()));
 	if(!o.layer || zwlr_layer_surface_v1_add_listener(o.layer.get(), &k_layer_surface_listener, &o) == -1)
 		Log::fatal("Failed to create layer surface");
 
+	o.layer_sent = layer;
 	outputs.push_back(std::move(owned));
 	if(surface_width == 0)
 		update_scale();
-	zwlr_layer_surface_v1_set_anchor(o.layer.get(), ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP);
+	uint32_t anchor{ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP};
+	if(is_card(o)) {
+		anchor |= ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT;
+		zwlr_layer_surface_v1_set_exclusive_zone(o.layer.get(), -1); // as high as the pill, not below its space
+	}
+	zwlr_layer_surface_v1_set_anchor(o.layer.get(), anchor);
 	zwlr_layer_surface_v1_set_size(o.layer.get(), surface_width, surface_height);
 	flush_zone(o);
 	flush_input(o);
@@ -849,6 +865,8 @@ void sync_outputs() {
 	has_monitor_change = false;
 	if(warmth_now > 0.f)
 		apply_warmth(); // a new monitor starts neutral
+	for(const auto& o : outputs)
+		o->is_closed |= is_card(*o); // it is opened again where the island is then
 	drop_closed_outputs();
 	if(should_cover_all) {
 		for(const auto& o : outputs)
@@ -1019,7 +1037,8 @@ void set_mirrored(bool arg_is_mirrored) {
 vector<uint32_t> get_outputs() {
 	vector<uint32_t> out{};
 	for(const auto& o : outputs)
-		out.push_back(o->global);
+		if(!is_card(*o))
+			out.push_back(o->global);
 	return out;
 }
 
@@ -1029,6 +1048,8 @@ bool is_mirroring() {
 
 void set_above_fullscreen(bool is_above) {
 	for(const auto& o : outputs) {
+		if(is_card(*o))
+			continue;
 		const uint32_t layer{is_above && shows_live(*o) ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY : ZWLR_LAYER_SHELL_V1_LAYER_TOP};
 		if(o->layer_sent == layer ||
 			zwlr_layer_surface_v1_get_version(o->layer.get()) < ZWLR_LAYER_SURFACE_V1_SET_LAYER_SINCE_VERSION)
@@ -1051,7 +1072,7 @@ uint32_t find_output(string_view name) {
 vector<uint32_t> get_idle_outputs() {
 	vector<uint32_t> out{};
 	for(const auto& o : outputs)
-		if(!shows_live(*o))
+		if(!shows_live(*o) && !is_card(*o))
 			out.push_back(o->global);
 	return out;
 }
@@ -1194,6 +1215,34 @@ void set_blur_shaped(bool is_shaped) {
 
 void set_blur_shape(const Liquid::Pair& shape) {
 	live.blur = shape;
+}
+
+void open_card(uint32_t output, bool is_above_fullscreen) {
+	const uint32_t layer{is_above_fullscreen ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY : ZWLR_LAYER_SHELL_V1_LAYER_TOP};
+	Output*        card{find_by_global(k_card)};
+	if(!card) {
+		const auto it{ranges::find(monitors, output, &Monitor::global)};
+		add_output(k_card, it == monitors.end() ? nullptr : it->output.get(), layer);
+		card = outputs.back().get();
+	}
+	if(card->layer_sent != layer &&
+		zwlr_layer_surface_v1_get_version(card->layer.get()) >= ZWLR_LAYER_SURFACE_V1_SET_LAYER_SINCE_VERSION) {
+		card->layer_sent = layer;
+		zwlr_layer_surface_v1_set_layer(card->layer.get(), layer);
+		wl_surface_commit(card->surface.get());
+	}
+}
+
+void close_card() {
+	Output* const card{find_by_global(k_card)};
+	if(!card)
+		return;
+	card->is_closed = true;
+	drop_closed_outputs();
+}
+
+void set_card_callbacks(const PointerCallbacks& callbacks) {
+	card_callbacks = callbacks;
 }
 
 void set_pointer_callbacks(const PointerCallbacks& callbacks) {

@@ -40,6 +40,8 @@ public:
 	/// @brief Destroys the nodes, then wipes and frees the text. Does nothing if not started.
 	void stop();
 
+	[[nodiscard]] bool is_started() const { return ctx_ != nullptr; }
+
 	/// @brief Returns the current text; valid until the next key or stop().
 	[[nodiscard]] std::string_view get_text() const { return text_; }
 

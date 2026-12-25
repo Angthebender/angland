@@ -168,6 +168,7 @@ constexpr array k_commands{
 	Command{"controls", "open or close Control Center", [](string_view) { toggle_page(StateType::ControlCenter); }},
 	Command{"wifi", "open or close the Wi-Fi page", [](string_view) { toggle_page(StateType::Wifi); }},
 	Command{"bluetooth", "open or close the Bluetooth page", [](string_view) { toggle_page(StateType::Bluetooth); }},
+	Command{"inbox", "open or close the list of notifications", [](string_view) { toggle_page(StateType::Inbox); }},
 	Command{"sound", "open or close the Sound page: volume, output and microphone", [](string_view) { toggle_page(StateType::Sound); }},
 	Command{"timer", "open or close the timer; `timer 5m`, `1h30m`, `90s` or `10` (minutes) starts one,\n"
 		"             `timer pause` pauses or goes on, `timer stop` ends it", run_timer, is_timer_argument},

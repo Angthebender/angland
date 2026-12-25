@@ -15,6 +15,7 @@
 using namespace std;
 using Object::Handle;
 using SysInfo::AudioDevice;
+using SysInfo::DeviceRole;
 
 namespace {
 
@@ -52,13 +53,15 @@ float                scroll_y{};
 
 void (*on_back)(){};
 
-size_t count(bool is_input) {
-	return static_cast<size_t>(ranges::count(devices, is_input, &AudioDevice::is_input_));
+size_t count(DeviceRole role) {
+	return static_cast<size_t>(ranges::count(devices, role, &AudioDevice::role_));
 }
 
 float get_list_height() {
 	const auto section = [](size_t n) { return k_label + static_cast<float>(max<size_t>(n, 1)) * k_row; };
-	return section(count(false)) + Panel::k_gap_small + section(count(true));
+	const size_t cameras{count(DeviceRole::Camera)};
+	return section(count(DeviceRole::Output)) + Panel::k_gap_small + section(count(DeviceRole::Microphone)) +
+		(cameras > 0 ? Panel::k_gap_small + section(cameras) : 0.f);
 }
 
 void apply_scroll() {
@@ -89,10 +92,10 @@ void on_row(const Object::Event& e) {
 	if(e.tag_ >= rows.size())
 		return;
 	// The circle answers at once; PipeWire's own answer follows and wins.
-	const auto is_input = [](const Row& r) { return ranges::find(devices, r.id_, &AudioDevice::id_)->is_input_; };
+	const auto role_of = [](const Row& r) { return ranges::find(devices, r.id_, &AudioDevice::id_)->role_; };
 	const Row& chosen{rows[e.tag_]};
 	for(Row& r : rows)
-		if(is_input(r) == is_input(chosen) && r.is_on_ != (&r == &chosen)) {
+		if(role_of(r) == role_of(chosen) && r.is_on_ != (&r == &chosen)) {
 			r.is_on_ = &r == &chosen;
 			Panel::set_on(*context, r.circle_, r.is_on_, true);
 		}
@@ -100,13 +103,15 @@ void on_row(const Object::Event& e) {
 	Island::request_redraw(true);
 }
 
-void build_label(Section& section, string_view text, bool has_device, Object::EventCallback on_mute) {
+Handle build_label(string_view text) {
 	const Handle box{context->create_group(list, {.height_ = k_label})};
 	context->set_size_mode(box, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	context->set_layout(box, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween});
 	context->text(Widgets::make_text(*context, box, fonts.caption_font, Panel::k_secondary)).set_text(text);
-	if(!has_device)
-		return;
+	return box;
+}
+
+void build_mute(Section& section, Handle box, Object::EventCallback on_mute) {
 	section.mute_ = Panel::make_button(
 		*context, box, {.width_ = k_mute_width, .height_ = k_label}, k_label / 2.f, Panel::Style::Filled, on_mute);
 	section.mute_text_ = Widgets::make_text(*context, section.mute_, fonts.caption_font, Panel::k_primary);
@@ -142,26 +147,19 @@ void build_row(const AudioDevice& d) {
 		context->text(Widgets::make_text(*context, r.box_, fonts.caption_font, Panel::k_secondary)).set_text(note);
 }
 
-void build_section(Section& section, bool is_input) {
-	const size_t n{count(is_input)};
-	section = {};
-	build_label(section, is_input ? "Microphone" : "Output", n > 0, [is_input]() -> Object::EventCallback {
-		if(is_input)
-			return [](const Object::Event&) { Privacy::toggle_mic_mute(); };
-		return [](const Object::Event&) {
-			if(const auto v{SysInfo::get_volume()})
-				SysInfo::set_muted(!v->is_muted_);
-		};
-	}());
+void build_rows(DeviceRole role, string_view empty_text) {
 	for(const AudioDevice& d : devices)
-		if(d.is_input_ == is_input)
+		if(d.role_ == role)
 			build_row(d);
-	if(n > 0)
+	if(count(role) > 0)
 		return;
 	const Handle empty{context->create_group(list, {.height_ = k_row})};
 	context->set_layout(empty, {.align_ = Object::Alignment::Center});
-	context->text(Widgets::make_text(*context, empty, fonts.label_font, Panel::k_secondary))
-		.set_text(is_input ? "No microphone connected" : "No sound output connected");
+	context->text(Widgets::make_text(*context, empty, fonts.label_font, Panel::k_secondary)).set_text(empty_text);
+}
+
+void build_gap() {
+	context->create_group(list, {.width_ = Panel::k_content, .height_ = Panel::k_gap_small});
 }
 
 void build_list() {
@@ -172,9 +170,25 @@ void build_list() {
 	list = context->create_group(viewport, {.width_ = Panel::k_content});
 	context->set_layout(list, {.dir_ = Object::Direction::Column});
 	context->set_size_mode(list, Object::Axis::Vertical, Object::SizeMode::Fit);
-	build_section(outputs, false);
-	context->create_group(list, {.width_ = Panel::k_content, .height_ = Panel::k_gap_small});
-	build_section(inputs, true);
+	outputs = inputs = {};
+	const Handle output{build_label("Output")};
+	if(count(DeviceRole::Output) > 0)
+		build_mute(outputs, output, [](const Object::Event&) {
+			if(const auto v{SysInfo::get_volume()})
+				SysInfo::set_muted(!v->is_muted_);
+		});
+	build_rows(DeviceRole::Output, "No sound output connected");
+	build_gap();
+	const Handle input{build_label("Microphone")};
+	if(count(DeviceRole::Microphone) > 0)
+		build_mute(inputs, input, [](const Object::Event&) { Privacy::toggle_mic_mute(); });
+	build_rows(DeviceRole::Microphone, "No microphone connected");
+	if(count(DeviceRole::Camera) > 0) {
+		build_gap();
+		context->text(Widgets::make_text(*context, build_label("Camera"), fonts.caption_font, Panel::k_tertiary))
+			.set_text("if the app supports it");
+		build_rows(DeviceRole::Camera, {});
+	}
 	refresh_output(false);
 	show_muted(inputs, Privacy::get_state().is_mic_muted_, false);
 	apply_scroll();
@@ -224,6 +238,7 @@ string_view get_icon(SysInfo::AudioKind kind) {
 		case SysInfo::AudioKind::Headphones: return "glyph-icons/headphones";
 		case SysInfo::AudioKind::Display: return "glyph-icons/computer";
 		case SysInfo::AudioKind::Microphone: return "glyph-icons/mic";
+		case SysInfo::AudioKind::Camera: return "glyph-icons/camera";
 	}
 	return "glyph-icons/speaker";
 }

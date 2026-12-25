@@ -168,7 +168,8 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
 `audio.cpp` makes the readable names (`tests/audio_test.cpp`).
 
 ## Notifications
-`src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them.
+`src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them on `Card`,
+a layer surface of its own at the top right that exists only while one is shown, and `Inbox` keeps them in memory for `InboxView`.
 - **The name** is asked for with `QUEUE` and `ALLOW_REPLACEMENT`, never `REPLACE_EXISTING`: another service keeps it, and Angland gets it
   when that one ends. The switch in Settings gives the name back at once.
 - **Contents** are in memory while they wait or show, and nowhere else: no log, no file, no history, no command returns them.

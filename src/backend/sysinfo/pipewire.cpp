@@ -25,6 +25,7 @@
 #include "utils/log.hpp"
 
 using namespace std;
+using SysInfo::DeviceRole;
 
 using namespace std::chrono_literals;
 
@@ -65,14 +66,37 @@ uint32_t metadata_id{SPA_ID_INVALID};
 uint32_t node_id{SPA_ID_INVALID};
 
 vector<SysInfo::AudioDevice> devices{};
-string                    default_sink{};
-string                    default_source{};
+array<string, 3>          defaults{}; // node names, by role
 bool                      has_device_change{};
 optional<SysInfo::Volume> current{};
 bool                      has_pending_change{};
 bool                      is_lost{};
 
 vector<SysInfo::Pipewire::CoreListener> core_listeners{};
+
+string& default_of(DeviceRole role) {
+	return defaults[to_underlying(role)];
+}
+
+/// @brief Returns how the metadata names the default of a role.
+string_view get_key(DeviceRole role) {
+	switch(role) {
+		case DeviceRole::Output: return "audio.sink";
+		case DeviceRole::Microphone: return "audio.source";
+		case DeviceRole::Camera: return "video.source";
+	}
+	return {};
+}
+
+optional<DeviceRole> get_role(string_view media_class) {
+	if(media_class == "Audio/Sink")
+		return DeviceRole::Output;
+	if(media_class.starts_with("Audio/Source")) // also "Audio/Source/Virtual"
+		return DeviceRole::Microphone;
+	if(media_class == "Video/Source")
+		return DeviceRole::Camera;
+	return nullopt;
+}
 
 Card                         card{};
 uint32_t                     card_id{SPA_ID_INVALID};
@@ -233,7 +257,7 @@ void unbind_node() {
 }
 
 void rebind_node() {
-	const auto it{ranges::find_if(devices, [](const auto& d) { return !d.is_input_ && d.node_ == default_sink; })};
+	const auto it{ranges::find_if(devices, [](const auto& d) { return d.role_ == DeviceRole::Output && d.node_ == default_of(DeviceRole::Output); })};
 	const auto id{it == devices.end() ? SPA_ID_INVALID : it->id_};
 	if(id == node_id)
 		return;
@@ -252,21 +276,20 @@ void rebind_node() {
 }
 
 int on_metadata_property(void*, uint32_t subject, const char* key, const char*, const char* value) {
-	const bool is_sink{!key || strcmp(key, "default.audio.sink") == 0}; // no key means all of them are gone
-	const bool is_source{!key || strcmp(key, "default.audio.source") == 0};
-	if(subject != PW_ID_CORE || (!is_sink && !is_source))
+	if(subject != PW_ID_CORE)
 		return 0;
 	// value is JSON: { "name": "alsa_output..." }
 	array<char, 256> name{};
 	if(!value || spa_json_str_object_find(value, strlen(value), "name", name.data(), name.size()) <= 0)
 		name[0] = '\0';
-	if(is_source)
-		default_source = name.data();
-	if(is_sink) {
-		default_sink = name.data();
-		rebind_node();
+	for(const DeviceRole role : {DeviceRole::Output, DeviceRole::Microphone, DeviceRole::Camera}) {
+		if(key && string_view{key} != format("default.{}", get_key(role))) // no key means all of them are gone
+			continue;
+		default_of(role)  = name.data();
+		has_device_change = true;
+		if(role == DeviceRole::Output)
+			rebind_node();
 	}
-	has_device_change = true;
 	return 0;
 }
 
@@ -283,13 +306,13 @@ void on_global(void*, uint32_t id, uint32_t, const char* type, uint32_t, const s
 		const char* name{spa_dict_lookup(props, PW_KEY_NODE_NAME)};
 		if(!cls || !name)
 			return;
-		const bool is_input{string_view{cls}.starts_with("Audio/Source")}; // also "Audio/Source/Virtual"
-		if(!is_input && strcmp(cls, "Audio/Sink") != 0)
+		const optional role{get_role(cls)};
+		if(!role)
 			return;
 		const char* text{spa_dict_lookup(props, PW_KEY_NODE_DESCRIPTION)};
-		devices.push_back({.id_ = id, .node_ = name, .label_ = SysInfo::describe_audio(name, text ? text : "", is_input), .is_input_ = is_input});
+		devices.push_back({.id_ = id, .node_ = name, .label_ = SysInfo::describe_audio(name, text ? text : "", *role), .role_ = *role});
 		has_device_change = true;
-		if(!is_input && default_sink == name)
+		if(role == DeviceRole::Output && default_of(*role) == name)
 			rebind_node();
 	} else if(strcmp(type, PW_TYPE_INTERFACE_Metadata) == 0 && !metadata) {
 		const char* name{spa_dict_lookup(props, PW_KEY_METADATA_NAME)};
@@ -371,8 +394,7 @@ void disconnect() {
 	}
 	metadata_id = SPA_ID_INVALID;
 	devices.clear();
-	default_sink.clear();
-	default_source.clear();
+	defaults = {};
 	has_device_change = true;
 	set_volume(nullopt);
 }
@@ -522,7 +544,7 @@ vector<AudioDevice> get_audio_devices() {
 	vector<AudioDevice> out{devices};
 	erase_if(out, [](const AudioDevice& d) { return d.node_ == "auto_null"; }); // stands in while there is no output
 	for(AudioDevice& d : out)
-		d.is_default_ = d.node_ == (d.is_input_ ? default_source : default_sink);
+		d.is_default_ = d.node_ == default_of(d.role_);
 	return out;
 }
 
@@ -536,7 +558,7 @@ void set_default_audio_device(uint32_t id) {
 		return;
 	pw_metadata_set_property(metadata,
 		PW_ID_CORE,
-		it->is_input_ ? "default.configured.audio.source" : "default.configured.audio.sink",
+		format("default.configured.{}", get_key(it->role_)).c_str(),
 		"Spa:String:JSON",
 		format("{{ \"name\": {} }}", name.data()).c_str());
 }

@@ -35,3 +35,4 @@ release build, warm shader cache, default settings, no hyprglass, load average a
 | 2026-12-25 | `audio` | 0.00 % / 41.0 MB | Sound page: not measured apart | Same as v1 at rest |
 | 2026-12-25 | `visuals` | 0.00 % / 42.8 MB | | After muting; within v1's 43.0 to 47.0 MB |
 | 2026-12-25 | `player` | not measured again | Player, loud tone: v1 1.90, 1.90 %; v2 1.80, 2.00 % | In turns. No code change; the 4.50 % above came from the machine's state (M-147). Compare builds only in turns |
+| 2026-12-25 | `config`, `notifications`, `pages`, `osd`, `inbox`, `camera` | 0.05 % / 42.5 MB | Measured after six notifications and their card | Same as v1 at rest |

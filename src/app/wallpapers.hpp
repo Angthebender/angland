@@ -38,6 +38,30 @@ void close();
 /// @brief Returns the folder as people write it: "~/Wallpaper".
 [[nodiscard]] std::string get_folder_name();
 
+/// @brief A folder on the way to the one with the pictures.
+struct Folder {
+	std::string name_{};
+	std::size_t pictures_{};
+};
+
+struct Place {
+	std::string         path_{};
+	std::vector<Folder> folders_{};
+	std::size_t         pictures_{}; // in the place itself
+};
+
+/// @brief Returns the folder the pictures come from.
+[[nodiscard]] std::string get_folder();
+
+/// @brief Writes a path as people do, "~/Wallpaper".
+[[nodiscard]] std::string shorten(const std::string& path);
+
+/// @brief Looks into a folder, or into the nearest one above it that exists; `on_done` gets what is there.
+void browse(const std::string& path, void (*on_done)(Place place));
+
+/// @brief Takes the pictures from another folder from now on, and saves that in the settings.
+void use_folder(const std::string& path);
+
 [[nodiscard]] std::span<Entry> get_entries();
 
 /// @brief Returns the index of the picture on the screens; get_entries().size() if it is none of them.
