@@ -59,6 +59,20 @@ Evidence:
 
 ## Open
 
+### M-147 · P1 · perf · the open player costs 4.5 % with a loud, busy tone, budget 2 %
+Found: 2026-12-25, lead, v1.0.0 baseline in the rig, twice 4.50 % and 134 wakeups/s (`PERF.md`). Related: M-008, M-037, M-138. Roadmap item 4.
+
+### M-148 · P3 · perf · a short sample after a pause reads 1.0 to 1.2 % CPU
+Found: 2026-12-25, lead. Probable cause, not traced: the pill drops the cover 8 s after a pause and springs to its new width at 240 Hz.
+The settled pill read 0.05 % in 20 s. Wait 10 s before measuring.
+
+### M-149 · P3 · gap · a closed settings window stays as a dead process under the island
+Found: 2026-12-25, lead: `angland-setting <defunct>` under the director's running v1, two at one time and one later. Harmless:
+`control.cpp:211` collects them, but only when the island starts the next program.
+
+### M-150 · P3 · gap · docs still describe judges, phases and merging into main
+Found: 2026-12-25, lead. `docs/JUDGES.md`, `docs/PLAN.md` and the flow in `docs/GIT.md` are older than the v2 rules in CLAUDE.md, which win.
+
 ### M-140 · P1 · untested · notifications of real apps
 Found: 2026-12-25, lead. Tried with `notify-send` in the nested session only: text, buttons, critical, replaced, withdrawn, hidden,
 behind a panel, interrupted by the volume. UNVERIFIED: Discord, browsers, Spotify, and whether their names match their windows for the

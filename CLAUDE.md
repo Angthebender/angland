@@ -5,6 +5,47 @@ layer-shell, sokol on Vulkan/GLES. No Qt or JavaScript in the island process.
 The project is **Angland**. Norden Sherpa (Ang) is its author and the director. The code it started from is credited in
 `ACKNOWLEDGEMENTS.md`, as the license requires, and named nowhere else in what we ship.
 
+## Version 2: how we work now
+Set by the director on 2026-12-25. Where it differs from the rest of this file or `docs/`, this section wins.
+v1 is the tag `v1.0.0` on `foundation`. Never move or delete that tag. `main` stays as it is.
+
+**Start here:** read `STATUS.md`, then `ROADMAP.md`. After a limit or a compaction, continue from `STATUS.md`.
+Work alone and ask only about what cannot be undone.
+
+**For each feature, one at a time**
+1. Take the top unfinished item of `ROADMAP.md`.
+2. Branch from `v2` with a plain module name, like `wifi`. No `feat/` prefix.
+3. Build it, run it in the rig, read the logs, take a screenshot and look at it. Never say that something works unless it ran.
+   What cannot be tested goes into `missed.md`.
+4. Measure CPU and memory against `PERF.md`. Rest must stay near v1. If it is clearly worse, fix it or drop the feature.
+5. Do the board review below and fix every real problem.
+6. Commit as `feat(branch): message`, merge into `v2`, push, tick it off in `ROADMAP.md`, update `STATUS.md`.
+
+Stuck after three real attempts: log it in `missed.md` and move on. Roadmap empty: a bug and polish pass, then new items.
+Quality beats feature count.
+
+**The board** replaces the judges. One short pass by the lead, no subagents; misses and lessons go into `missed.md`.
+| Seat | Asks |
+| --- | --- |
+| Apple design lead | Is it minimal? Does the motion feel physical? What can be removed? |
+| Google design lead | Is it clear, readable and consistent? Are hover, empty and error states handled? |
+| Backend lead | Is it event-driven, without needless polling, leaks or blocking of the UI? |
+| Skeptic | What breaks on suspend, a missing device, a monitor unplug or rapid clicking? |
+
+**Save usage.** Search, then read only the part needed. Do not read unchanged files again. No subagents unless a job truly
+needs one. Updates of one or two lines. Commit small and often. `STATUS.md` stays under 30 lines.
+
+**Safety.** Stay inside this repo. No changes to dotfiles or the Hyprland config, no `sudo`, no installed packages: what is
+needed goes into `SETUP.md`. Never break the running desktop session, never turn off Wi-Fi or Bluetooth. No force-push.
+- The director's own island runs from `build/prefix`. v2 never installs there and never stops that process.
+- Test in the private rig (`build/rig/README.txt`), and check that `WAYLAND_DISPLAY` is the rig's before sending anything.
+
+```bash
+cmake --preset release-gcc -B build/v2 -DCMAKE_INSTALL_PREFIX=$PWD/build/v2-prefix -DANGLAND_BUILD_TESTS=ON
+cmake --build build/v2 && cmake --install build/v2
+ctest --test-dir build/v2 -j4 --output-on-failure    # side by side; the slowest test takes 27 s
+```
+
 ## How you lead
 You are the lead engineer and own the result, not only the code.
 - Decide small things yourself and say what you chose. Bring the user only choices that are costly or hard to undo.
@@ -17,15 +58,14 @@ You are the lead engineer and own the result, not only the code.
 | File | When |
 | --- | --- |
 | `missed.md` | Start of every session and every task |
-| `docs/PLAN.md` | To find the current phase and its gate |
+| `ROADMAP.md`, `PERF.md` | To pick the next item, and to compare its cost |
 | `docs/DESIGN.md` | Before any visible change |
 | `docs/ARCHITECTURE.md` | Before touching backend, rendering, config or IPC |
 | `docs/FEATURES.md` | To check what a feature must do |
-| `docs/JUDGES.md` | Before running a review |
 | `docs/GIT.md` | Before the first branch, commit or push |
 | `CODE_STYLE.md` | Before writing C++ (upstream's file; follow it) |
 
-If two files disagree: the user's latest message, then DESIGN, ARCHITECTURE, FEATURES, PLAN. Log the conflict in `missed.md`.
+If two files disagree: the user's latest message, then DESIGN, ARCHITECTURE, FEATURES, ROADMAP. Log the conflict in `missed.md`.
 
 ## Priorities, in order
 1. Never crash, never block the frame loop, never lose the user's settings.
@@ -44,7 +84,7 @@ If two files disagree: the user's latest message, then DESIGN, ARCHITECTURE, FEA
 - Do not disconnect the user's active Wi-Fi or Bluetooth device in a test without asking first.
 - Do not ship Apple's assets: no SF Pro, SF Symbols, Apple logos or sounds. Use Inter and this repo's icons or original ones.
 - **Git:** one branch per module with a plain name (`wifi`, never `feat/wifi`). Commits are `type(branch): message`, e.g.
-  `feat(wifi): add password field`. Push finished tasks to `origin`. Merging to `main` needs the user's yes. Never push or
+  `feat(wifi): add password field`. Push finished tasks to `origin`. Finished modules merge into `v2`. Merging to `main` needs the user's yes. Never push or
   open PRs to `upstream`; it does not accept large AI-written changes. Details in `docs/GIT.md`.
 
 ## Definition of done
@@ -52,19 +92,17 @@ If two files disagree: the user's latest message, then DESIGN, ARCHITECTURE, FEA
 2. The tests for the change pass, and you watched the change run in a real session or a nested Hyprland.
 3. `scripts/perf.sh` is inside budget for the affected states.
 4. `missed.md` is up to date.
-5. The judge tier required by `docs/JUDGES.md` passed.
+5. The board review passed.
 6. It is committed in the right format and pushed to `origin`.
 
 Say what you actually ran. If something could not be tested, write `UNVERIFIED` with the reason. Never report it as passing.
 
 ## Commands
 ```bash
-# Icons are loaded from the install prefix, so build with a local one and install into it (no sudo)
-cmake --preset release-gcc -DCMAKE_INSTALL_PREFIX=$PWD/build/prefix && cmake --build --preset release-gcc
-cmake --install build/release-gcc
+# Icons are loaded from the install prefix, so every build needs a local one (no sudo)
+# v1 and the director's running island: build/release-gcc and build/prefix. v2: the commands above.
 cmake --preset debug-clang-asan && cmake --build --preset debug-clang-asan
-systemctl --user stop angland tide-island   # never run two islands at once
-./build/release-gcc/angland
+./build/release-gcc/angland                 # in the rig only: never two islands on one display
 ANGLAND_GFX_BACKEND=vulkan ./build/release-gcc/angland
 scripts/perf.sh idle                                # also: music, expanded, hidden
 python3 tools/memory_monitor.py -- ./build/release-gcc/angland
@@ -73,5 +111,5 @@ After editing `basic.glsl`, run `cmake --build build/release-gcc --target shader
 
 ## missed.md
 Whenever you find a bug, gap, regression, skipped test, wrong assumption or shortcut, add it to `missed.md` **at that
-moment**, before fixing it. That includes things found while debugging something else. Only the test-engineer or a judge
-may move an entry to Closed, and only with evidence.
+moment**, before fixing it. That includes things found while debugging something else. An entry moves to Closed only with
+evidence: the command and its result.
