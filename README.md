@@ -31,9 +31,9 @@ I also wanted to find out what Claude can do. This is what it got me.
 
 | | |
 | --- | --- |
-| <img src="docs/images/pill.webp" width="420" alt="The pill with the cover, the time and the date"> | **At rest.** The time and the date, with the cover while music plays. |
-| <img src="docs/images/glance.webp" width="420" alt="Glance with processor and memory"> | **Glance.** Swipe left for a page you put together: processor, memory, workspaces, weather, volume, the bars of the music. |
-| <img src="docs/images/tools.webp" width="420" alt="The tools: calendar, weather, timer, wallpaper, activity, controls and settings"> | **Tools.** Swipe right for everything else, one click away. |
+| <img src="docs/images/pill.webp" width="320" alt="The pill with the cover, the time and the date"> | **At rest.** The time and the date, with the cover while music plays. |
+| <img src="docs/images/glance.webp" width="320" alt="Glance with processor and memory"> | **Glance.** Swipe left for a page you put together: processor, memory, workspaces, weather, volume, the bars of the music. |
+| <img src="docs/images/tools.webp" width="320" alt="The tools: calendar, weather, timer, wallpaper, activity, controls and settings"> | **Tools.** Swipe right for everything else, one click away. |
 
 ### The pages
 
@@ -56,7 +56,7 @@ I also wanted to find out what Claude can do. This is what it got me.
 <td width="50%" valign="top">
 <img src="docs/images/calendar.webp" width="100%" alt="The calendar with the events of a day">
 
-**Calendar**<br>Your Google, iCloud and Outlook calendars, and events of your own. Click a day to see it.
+**Calendar**<br>Your Google, iCloud and Outlook calendars, and events of your own.
 
 </td>
 <td width="50%" valign="top">
@@ -155,7 +155,7 @@ sudo pacman -S --needed git base-devel cmake ninja wayland libglvnd vulkan-heade
 Then build it. This takes a few minutes, installs into `~/.local`, and never asks for your password:
 
 ```bash
-git clone https://github.com/Angthebender/angland.git
+git clone -b v2 https://github.com/Angthebender/angland.git
 cd angland
 ./install.sh
 ```

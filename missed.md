@@ -266,6 +266,13 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-165 · P2 · closed · the ring on the wallpaper page slid behind the pictures as a blue block
+Seen while filming on 2026-12-25: between two pictures it filled the gaps. It now appears at the chosen one. Evidence: `film.sh wallpaper` and `stills.sh`.
+
+### M-166 · P2 · lesson · the director's college was named in pushed files
+The stand-in for NetworkManager and a test used its name and domain (branches `enterprise` and `events`, 2026-12-25). Replaced by "Campus" and "college.edu";
+older commits still have it, as nothing may be force-pushed. Test data has made-up names from now on.
+
 ### M-164 · P2 · gap · own events: what they cannot do yet
 One time of a repeating event cannot be taken out, they have no place and no reminder, and an event of several days needs a repeat. Days such as
 "Mon and Wed" are two events. Their blue is fixed.
