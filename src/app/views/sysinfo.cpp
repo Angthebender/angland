@@ -42,9 +42,11 @@ constexpr uint32_t k_progress_w{212}; // about as wide as the clock, so the pill
 constexpr uint32_t k_icon_w{140}; // icon-only split, as in the QML island
 constexpr float    k_height{38.f};
 constexpr float    k_icon{36.f};
-constexpr float    k_ring{30.f};
+constexpr float    k_bar_height{6.f};
+constexpr float    k_pad{18.f};
+constexpr float    k_bar_gap{10.f};
 
-// Where the drawing sits in its 64px cell. `right` includes the +/- sign when there is one.
+// Where the drawing sits in its 64px cell.
 struct Art {
 	float left_{};
 	float right_{};
@@ -67,10 +69,6 @@ constexpr int   k_mute_end{21};
 constexpr array k_mute_starts{10, 7, 4, 0}; // where only the waves of this level are left
 constexpr int   k_plug_end{18};
 constexpr int   k_unplug_end{15};
-constexpr float k_sign_shift{5.f}; // pulls the sign toward the icon
-
-// The sign strip is a seamless loop with no in/out frames, so those are opacity fades.
-
 constexpr auto k_frame_time{16667us};
 constexpr auto k_hide_after{1250ms};
 
@@ -78,7 +76,7 @@ constexpr float k_scroll_range{300.f}; // scroll distance from silent to full, a
 constexpr auto  k_scroll_memory{400ms};
 
 const Color k_track{1.f, 1.f, 1.f, .16f};
-const Color k_ring_muted{1.f, 1.f, 1.f, .4f}; // as the sliders
+const Color k_bar_muted{1.f, 1.f, 1.f, .4f}; // as the sliders
 
 struct Clip {
 	Object::Handle node_{};
@@ -92,17 +90,14 @@ struct Clip {
 // One opening of the OSD; stop() resets it as a whole. Timer callbacks carry no context,
 // so this has to live at file scope.
 struct Osd {
-	Object::Handle     content_{}, value_{}, ring_{};
-	Clip               icon_{},    sign_{};
+	Object::Handle     content_{}, bar_{};
+	Clip               icon_{};
 	Level              shown_{};
 	bool               is_shown_plugged_{};
-	int                sign_dir_{};
-	bool               is_sign_again_{}; // another change arrived during this cycle: loop once more
 	Timer::EventHandle hide_timer_{}, frame_timer_{};
 };
 
 Osd                osd{};
-SysInfoView::Fonts fonts{};
 Kind               kind{};
 StateType          previous{StateType::Clock};
 
@@ -124,10 +119,6 @@ bool is_open() {
 
 const Sprites& get_sprites() {
 	return kind == Kind::Brightness ? k_brightness : k_volume;
-}
-
-int percent(float v) {
-	return static_cast<int>(lround(v * 100.f));
 }
 
 Level quarter(float v) {
@@ -280,37 +271,6 @@ void step_icon() {
 		step_level();
 }
 
-void fade_sign(float to) {
-	const Object::Handle h{osd.sign_.node_};
-	context->animate(Object::TAnimDesc{
-		.h_       = h,
-		.to_      = to,
-		.t_       = Timings::k_quick,
-		.delay_   = 0.f,
-		.p_       = Prop::Opacity,
-		.on_done_ =
-		[h, to] {
-			if(to == 0.f && !osd.sign_.is_active_ && context->is_alive(h))
-				context->set_visible(h, false);
-		},
-	});
-}
-
-void play_sign(int dir) {
-	if(osd.sign_.is_active_ && osd.sign_dir_ == dir) {
-		osd.is_sign_again_ = true;
-		return;
-	}
-	const bool is_visible{osd.sign_.is_active_ || context->is_animating(osd.sign_.node_, Prop::Opacity)};
-	osd.sign_dir_      = dir;
-	osd.is_sign_again_ = false;
-	play(osd.sign_, format("sign-icons/sign-{}.png", dir > 0 ? "plus" : "minus"), 0, k_frames - 1);
-	context->set_visible(osd.sign_.node_, true);
-	if(!is_visible)
-		context->set_opacity(osd.sign_.node_, 0.f);
-	fade_sign(1.f);
-}
-
 void on_frame() {
 	osd.frame_timer_ = {};
 	if(!is_open())
@@ -323,20 +283,7 @@ void on_frame() {
 			show_frame(osd.icon_);
 		}
 	}
-	if(osd.sign_.is_active_) {
-		if(++osd.sign_.frame_ < k_frames) {
-			show_frame(osd.sign_);
-		} else if(osd.is_sign_again_) {
-			osd.sign_.frame_   = 0;
-			osd.is_sign_again_ = false;
-			show_frame(osd.sign_);
-		} else {
-			osd.sign_.is_active_ = false;
-			osd.sign_.frame_     = k_frames - 1;
-			fade_sign(0.f);
-		}
-	}
-	if(osd.icon_.is_active_ || osd.sign_.is_active_)
+	if(osd.icon_.is_active_)
 		schedule_frame();
 	Island::request_redraw(true);
 }
@@ -356,6 +303,11 @@ Object::Handle make_icon(Object::Handle box, const Art& art, float dx = 0.f) {
 // Sized to the drawing rather than the cell, so layout spacing is measured from the art.
 Object::Handle make_icon_box(Object::Handle parent, const Art& art, float shrink = 0.f) {
 	return context->create_group(parent, Frame{0.f, 0.f, (art.right_ - art.left_) * k_icon - shrink, k_icon});
+}
+
+float get_bar_width() {
+	const Art& art{get_sprites().art_};
+	return static_cast<float>(k_progress_w) - 2.f * k_pad - k_bar_gap - (art.right_ - art.left_) * k_icon;
 }
 
 void build(Object::Handle bg) {
@@ -378,33 +330,21 @@ void build(Object::Handle bg) {
 		return;
 	}
 
-	Object::LayoutData bar{};
-	bar.align_   = Object::Alignment::Center;
-	bar.justify_ = Object::Justify::SpaceBetween;
-	bar.padding_ = {.left_ = 18.f, .top_ = 0.f, .right_ = 16.f, .bottom_ = 0.f};
-	context->set_layout(osd.content_, bar);
+	row.spacing_ = k_bar_gap;
+	row.padding_ = Object::Insets::xy(k_pad, 0.f);
+	context->set_layout(osd.content_, row);
+	const Art& art{get_sprites().art_};
+	osd.icon_ = Clip{.node_ = make_icon(make_icon_box(osd.content_, art), art)};
 
-	const Object::Handle left{context->create_group(osd.content_, Frame{0.f, 0.f, 0.f, 0.f})};
-	context->set_size_mode(left, Object::Axis::Horizontal, Object::SizeMode::Fit);
-	context->set_size_mode(left, Object::Axis::Vertical, Object::SizeMode::Fit);
-	row.spacing_ = 4.f;
-	context->set_layout(left, row);
-
-	const Art&           art{get_sprites().art_};
-	const Object::Handle box{make_icon_box(left, art, k_sign_shift)};
-	osd.icon_ = Clip{.node_ = make_icon(box, art)};
-	osd.sign_ = Clip{.node_ = make_icon(box, art, -k_sign_shift)};
-	context->set_visible(osd.sign_.node_, false);
-	osd.value_ = Widgets::make_text(*context, left, fonts.value_, Panel::k_primary);
-
-	osd.ring_ = context->create_ring(osd.content_,
-		Object::RingDesc{
-			.frame_     = {0.f, 0.f, k_ring, k_ring},
-			.color_     = Panel::k_primary,
-			.track_     = k_track,
-			.progress_  = 0.f,
-			.thickness_ = 3.5f,
-		});
+	const Object::Handle track{context->create_rect(osd.content_,
+		Object::RectDesc{
+			.frame_  = {.width_ = get_bar_width(), .height_ = k_bar_height},
+			.color_  = k_track,
+			.radius_ = k_bar_height / 2.f,
+		})};
+	context->set_clip(track, true); // the level starts inside the round end
+	osd.bar_ = context->create_rect(track,
+		Object::RectDesc{.frame_ = {.height_ = k_bar_height}, .color_ = Panel::k_primary, .radius_ = k_bar_height / 2.f});
 }
 
 void refresh(bool should_animate) {
@@ -414,10 +354,7 @@ void refresh(bool should_animate) {
 			const auto v{SysInfo::get_volume()};
 			if(!v)
 				return;
-			context->text(osd.value_)
-				.set_text(v->is_muted_ ? string{"Muted"} : format("{}%", percent(v->level_)))
-				.set_color(v->is_muted_ ? Panel::k_secondary : Panel::k_primary);
-			context->ring(osd.ring_).set_color(v->is_muted_ ? k_ring_muted : Panel::k_primary);
+			context->rect(osd.bar_).set_color(v->is_muted_ ? k_bar_muted : Panel::k_primary);
 			progress = v->level_;
 			break;
 		}
@@ -425,7 +362,6 @@ void refresh(bool should_animate) {
 			const auto b{SysInfo::get_brightness()};
 			if(!b)
 				return;
-			context->text(osd.value_).set_text(format("{}%", percent(*b)));
 			progress = *b;
 			break;
 		}
@@ -438,15 +374,7 @@ void refresh(bool should_animate) {
 	if(!osd.icon_.is_active_)
 		step_icon();
 
-	progress = clamp(progress, 0.f, 1.f);
-	if(should_animate)
-		context->animate(Object::TAnimDesc{.h_     = osd.ring_,
-		                                   .to_    = progress,
-		                                   .t_     = Timings::k_quick,
-		                                   .delay_ = 0.f,
-		                                   .p_     = Prop::Progress});
-	else
-		context->ring(osd.ring_).set_progress(progress);
+	Widgets::move_to(*context, osd.bar_, Prop::W, clamp(progress, 0.f, 1.f) * get_bar_width(), should_animate);
 }
 
 void on_hide() {
@@ -481,19 +409,13 @@ bool show(Kind k) {
 
 // Shared by volume and brightness: animate from the old level when freshly opened, and
 // show +/- for the direction of the change.
-void level_changed(Kind k, Level from, Level to, int was, int now, bool has_sign) {
+void level_changed(Kind k, Level from, Level to) {
 	const bool is_opened{show(k)};
 	if(!is_open() || kind != k)
 		return;
 	if(is_opened && from != to) {
 		osd.shown_ = from;
 		step_icon();
-	}
-	if(has_sign && now != was)
-		play_sign(now > was ? 1 : -1);
-	else if(!has_sign && exchange(osd.sign_.is_active_, false)) {
-		osd.is_sign_again_ = false; // muting ends the + or - of the change before
-		fade_sign(0.f);
 	}
 }
 
@@ -521,19 +443,14 @@ void on_sysinfo(SysInfo::Update u) {
 		const auto prev{exchange(last_volume, v)};
 		// nullopt -> value is (re)connecting, not the user changing anything.
 		if(prev && v && *prev != *v)
-			level_changed(Kind::Volume,
-				level_of(*prev),
-				level_of(*v),
-				percent(prev->level_),
-				percent(v->level_),
-				v->is_muted_ == prev->is_muted_);
+			level_changed(Kind::Volume, level_of(*prev), level_of(*v));
 	}
 
 	if(SysInfo::has_flag(u, SysInfo::Update::Brightness)) {
 		const auto b{SysInfo::get_brightness()};
 		const auto prev{exchange(last_brightness, b)};
 		if(prev && b && *prev != *b)
-			level_changed(Kind::Brightness, quarter(*prev), quarter(*b), percent(*prev), percent(*b), true);
+			level_changed(Kind::Brightness, quarter(*prev), quarter(*b));
 	}
 }
 
@@ -541,10 +458,9 @@ void on_sysinfo(SysInfo::Update u) {
 
 namespace SysInfoView {
 
-void init(Object::Context& arg_ctx, const Fonts& f, void (*arg_switch_state)(StateType)) {
+void init(Object::Context& arg_ctx, void (*arg_switch_state)(StateType)) {
 	context         = &arg_ctx;
 	switch_state    = arg_switch_state;
-	fonts           = f;
 	last_volume     = SysInfo::get_volume();
 	last_brightness = SysInfo::get_brightness();
 	last_power      = SysInfo::get_power();
