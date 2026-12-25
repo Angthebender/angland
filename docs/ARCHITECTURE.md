@@ -163,6 +163,11 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
   counts, not the case. Anything unexpected means no number. Facts from the LibrePods project's notes; the code is ours.
 - `angland device airpods-pro 80`, `... off` and `angland device all` pretend, through the same tracker, queue and view.
 
+## Sound devices
+`src/backend/sysinfo/pipewire.cpp` lists the outputs and microphones PipeWire announces. Choosing one writes `default.configured.audio.sink` or
+`.source`, as `wpctl set-default` does; the session manager moves the sound, remembers it, and picks another when it is unplugged.
+`audio.cpp` makes the readable names (`tests/audio_test.cpp`).
+
 ## Notifications
 `src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them.
 - **The name** is asked for with `QUEUE` and `ALLOW_REPLACEMENT`, never `REPLACE_EXISTING`: another service keeps it, and Angland gets it

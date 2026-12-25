@@ -54,6 +54,15 @@ std::optional<Volume> get_volume();
 /// @brief Sets the default sink's volume, binding its device on first use.
 void set_volume(float level);
 
+/// @brief Returns true once after the devices or the defaults changed.
+bool take_device_change();
+
+/// @brief Returns the outputs and microphones.
+std::vector<AudioDevice> get_audio_devices();
+
+/// @brief Makes a device the default one of its kind.
+void set_default_audio_device(uint32_t id);
+
 /// @brief Mutes or unmutes the default sink.
 void set_muted(bool is_muted);
 

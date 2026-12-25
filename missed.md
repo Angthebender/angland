@@ -59,6 +59,10 @@ Evidence:
 
 ## Open
 
+### M-155 · P2 · untested · choosing real sound devices
+Found: 2026-12-25, lead. Seen in the rig with invented outputs and microphones: choosing, both mutes, unplugging the one in use, none at all, rapid
+clicks under ASan. UNVERIFIED on the director's HyperX, HDMI and digital output, with a real stream moving over, and with Bluetooth.
+
 ### M-153 · P3 · untested · fullscreen with real games and films
 Found: 2026-12-25, lead. Seen in the rig with a terminal made fullscreen: two monitors, one, workspace changes, a monitor removed, 8 quick
 switches under ASan. UNVERIFIED: a game that owns the display directly, tearing, hyprglass, mirrored monitors, niri and Sway (nothing happens there).

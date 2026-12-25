@@ -10,7 +10,8 @@
 #include <string_view>
 #include <utility>
 
-#include "slider.hpp"
+#include "levels.hpp"
+#include "sound_view.hpp"
 #include "widgets.hpp"
 #include "app/API.hpp"
 #include "app/island.hpp"
@@ -40,8 +41,8 @@ constexpr float k_link_width{(Panel::k_content - Panel::k_gap) / 2.f};
 constexpr float k_link_text{
 	k_link_width - k_link_padding - Panel::k_button - 2.f * Panel::k_gap_small - Panel::k_chevron - k_link_end};
 
-constexpr float k_slider_height{Panel::k_button};
-constexpr float k_min_brightness{.01f};
+constexpr float k_sound_width{Panel::k_content - Panel::k_gap_small - Panel::k_button};
+constexpr float k_output{20.f};
 
 constexpr float k_battery_ring{3.f};
 constexpr float k_bolt{10.f};
@@ -49,7 +50,6 @@ constexpr int   k_battery_low{20};
 
 constexpr int  k_frames{30};
 constexpr auto k_frame_time{16667us};
-constexpr auto k_settle_time{300ms};
 
 enum class Id : uint8_t {
 	Wifi,
@@ -68,27 +68,13 @@ struct Switch {
 	int         frame{-1};     // -1 at rest
 };
 
-enum class SliderId : uint8_t {
-	Display,
-	Sound,
-};
-
-constexpr size_t k_slider_count{2};
-
-enum class Glyph : uint8_t {
-	L25,
-	L50,
-	L75,
-	L100,
-	Muted,
-};
-
 struct Nodes {
 	Handle content_{};
 	Handle header_{};
 	Handle time_{},         date_{};
 	Handle battery_ring_{}, battery_bolt_{}, battery_num_{};
 	Handle weather_{},      weather_icon_{};
+	Handle output_{};
 
 	array<Switch, k_switch_count> switches_{};
 };
@@ -98,19 +84,13 @@ ControlCenter::Callbacks               callbacks{};
 Object::Context*                       context{};
 Handle                                 root{};
 Nodes                                  n{};
-array<Slider, k_slider_count>          sliders{};
-array<optional<Glyph>, k_slider_count> shown_glyphs{};
 string                                 last_time{}, last_date{}, last_battery{}, last_ssid{}, last_bt{};
 optional<Wifi::Status>                 shown_wifi{};
 optional<Bluetooth::Status>            shown_bt{};
-Timer::EventHandle                     next_tick{}, frame_timer{}, settle_timer{};
+Timer::EventHandle                     next_tick{}, frame_timer{};
 
 Switch& get(Id id) {
 	return n.switches_[to_underlying(id)];
-}
-
-Slider& get(SliderId id) {
-	return sliders[to_underlying(id)];
 }
 
 string format_date() {
@@ -328,77 +308,24 @@ void make_link(Handle parent, Id id, string_view glyph) {
 	Panel::make_icon(*context, link, "chevron", Panel::k_chevron, Panel::k_tertiary);
 }
 
-Glyph glyph_of(SliderId id, float level, bool is_muted) {
-	if(id == SliderId::Sound && (is_muted || lround(level * 100.f) == 0))
-		return Glyph::Muted;
-	return static_cast<Glyph>(clamp(static_cast<int>(ceil(level * 4.f - 1e-3f)), 1, 4) - 1);
-}
-
-void show_glyph(SliderId id, Glyph glyph) {
-	// The drawings sit below the middle of their 64px cells.
-	constexpr float k_volume_center{35.5f / 64.f};
-	constexpr float k_brightness_center{38.f / 64.f};
-	if(auto& shown{shown_glyphs[to_underlying(id)]}; exchange(shown, glyph) == glyph)
-		return;
-	const int step{(to_underlying(glyph) + 1) * 25};
-	if(glyph == Glyph::Muted)
-		get(id).set_glyph("volume-icons/mute/volume-mute", k_frames, k_volume_center);
-	else if(id == SliderId::Sound)
-		get(id).set_glyph(format("volume-icons/static/volume-{}", step), 1, k_volume_center);
-	else
-		get(id).set_glyph(format("brightness-icons/static/brightness-{}", step), 1, k_brightness_center);
-}
-
-void sync_slider(SliderId id, bool should_animate) {
-	Slider& s{get(id)};
-	if(!s.is_started() || s.is_held() || Timer::is_pending(settle_timer))
-		return;
-	if(id == SliderId::Sound) {
-		const auto v{SysInfo::get_volume()};
-		s.set_enabled(v.has_value());
-		s.set_level(v ? v->level_ : 0.f, should_animate);
-		s.set_dimmed(v && v->is_muted_);
-		show_glyph(id, glyph_of(id, v ? v->level_ : 0.f, v && v->is_muted_));
-	} else if(const auto b{SysInfo::get_brightness()}) {
-		s.set_level(*b, should_animate);
-		show_glyph(id, glyph_of(id, *b, false));
-	}
-}
-
-void on_settled() {
-	settle_timer = {};
-	sync_slider(SliderId::Display, true);
-	sync_slider(SliderId::Sound, true);
-	Island::request_redraw(true);
-}
-
-// The system answers a moment later, with values the user has already moved on from.
-void restart_settle() {
-	Api::cancel_event(settle_timer);
-	settle_timer = Api::push_event(k_settle_time, on_settled, 0.f);
-}
-
-void on_volume(float level) {
-	SysInfo::set_volume(level); // above zero it also unmutes
-	if(level > 0.f)
-		get(SliderId::Sound).set_dimmed(false);
-	show_glyph(SliderId::Sound, glyph_of(SliderId::Sound, level, false));
-	restart_settle();
-}
-
-void on_brightness(float level) {
-	SysInfo::set_brightness(level);
-	show_glyph(SliderId::Display, glyph_of(SliderId::Display, level, false));
-	restart_settle();
+// The button beside the volume shows where the sound goes.
+void update_output() {
+	auto kind{SysInfo::AudioKind::Speaker};
+	for(const SysInfo::AudioDevice& d : SysInfo::get_audio_devices())
+		if(d.is_default_ && !d.is_input_)
+			kind = d.label_.kind_;
+	Panel::upload(*context, n.output_, SoundView::get_icon(kind), k_output);
 }
 
 void on_sysinfo(SysInfo::Update u) {
 	if(!n.content_)
 		return;
 	if(SysInfo::has_flag(u, SysInfo::Update::Brightness))
-		sync_slider(SliderId::Display, true);
+		Levels::sync(Levels::Id::Display, true);
 	if(SysInfo::has_flag(u, SysInfo::Update::Volume))
-		sync_slider(SliderId::Sound, true);
+		Levels::sync(Levels::Id::Sound, true);
+	if(SysInfo::has_flag(u, SysInfo::Update::Devices))
+		update_output();
 	Island::request_redraw(true);
 }
 
@@ -489,18 +416,20 @@ void build_sliders() {
 		Panel::make_box(*context, n.content_, {.spacing_ = Panel::k_gap, .dir_ = Object::Direction::Column})};
 	// Clickable so that a near miss between the bars does not reach the island and close the page.
 	context->set_clickable(column, true);
-	const Slider::Desc desc{.width_ = Panel::k_content, .height_ = k_slider_height, .on_release_ = restart_settle};
-	if(SysInfo::get_brightness()) {
-		Slider::Desc display{desc};
-		display.min_       = k_min_brightness;
-		display.on_change_ = on_brightness;
-		get(SliderId::Display).start(*context, column, display);
-		sync_slider(SliderId::Display, false);
-	}
-	Slider::Desc sound{desc};
-	sound.on_change_ = on_volume;
-	get(SliderId::Sound).start(*context, column, sound);
-	sync_slider(SliderId::Sound, false);
+	if(SysInfo::get_brightness())
+		Levels::start(*context, column, Levels::Id::Display, Panel::k_content);
+	const Handle row{Panel::make_box(*context, column, {.spacing_ = Panel::k_gap_small})};
+	Levels::start(*context, row, Levels::Id::Sound, k_sound_width);
+	n.output_ = Panel::make_image(*context,
+		Panel::make_button(*context,
+			row,
+			{.width_ = Panel::k_button, .height_ = Panel::k_button},
+			Panel::k_button / 2.f,
+			Panel::Style::Filled,
+			[](const Object::Event&) { callbacks.on_sound_clicked(); }),
+		k_output);
+	context->image(n.output_).set_tint(Panel::k_primary);
+	update_output();
 }
 
 }
@@ -508,7 +437,7 @@ void build_sliders() {
 float ControlCenter::get_height() {
 	const float sliders{SysInfo::get_brightness() ? 2.f : 1.f};
 	return 2.f * Panel::k_padding + Panel::k_button + Panel::k_gap + k_link_height +
-		sliders * (Panel::k_gap + k_slider_height);
+		sliders * (Panel::k_gap + Levels::k_height);
 }
 
 void ControlCenter::start(Object::Context& ctx, Handle page, Fonts arg_fonts, Callbacks arg_callbacks) {
@@ -565,15 +494,11 @@ void ControlCenter::stop() {
 	SysInfo::release_controls();
 	Api::cancel_event(next_tick);
 	Api::cancel_event(frame_timer);
-	Api::cancel_event(settle_timer);
 	next_tick    = {};
 	frame_timer  = {};
-	settle_timer = {};
 	context->destroy(n.content_);
 	context->clear_layout(root);
-	for(Slider& s : sliders)
-		s.stop();
-	shown_glyphs = {};
+	Levels::stop();
 	n            = {};
 	release(last_time);
 	release(last_date);

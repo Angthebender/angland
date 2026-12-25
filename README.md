@@ -31,6 +31,7 @@ I also wanted to find out what Claude can do. This is what it got me.
   red when it gets loud.
 - **Volume and brightness.** The pill shows the change, then goes back to the time.
 - **Control Center.** Wi-Fi, Bluetooth, Night Mode and sound, with sliders that stretch when you pull past the end.
+- **Sound.** Choose the headphones, the speakers or the microphone with one click, and mute either.
 - **Weather.** Now, the next hours and the whole week. Choose your city in Settings > Weather, then click the cloud.
 - **Notifications.** The pill opens for them. A click goes to the app, and Glance marks the workspace where something waits. If you run
   mako, dunst or swaync, they keep the job until you stop them.
