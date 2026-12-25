@@ -5,6 +5,8 @@ v1 already has springs that reverse in motion, Liquid Glass with sliders, the pl
 by loudness, volume popups, device cards, notifications, timer, calendar, weather, wallpapers, one island per monitor and a
 settings window. Those are not rebuilt.
 
+The pill is a tool as much as a sign: whatever it shows, you should be able to change right there, without another window.
+
 ## Now
 | # | Item | Branch | Work | Done when |
 | --- | --- | --- | --- | --- |
@@ -12,7 +14,13 @@ settings window. Those are not rebuilt.
 | [x] 2 | **Fullscreen**: the island leaves for films and games, and a ringing timer or critical notification still shows | `fullscreen` | M | A fullscreen window hides it on that monitor only, 0 % CPU, and an alert appears above the window |
 | [x] 3 | **Choose the sound output and microphone** in Control Center, with mute | `audio` | M | Click the speaker, pick a device, sound moves there; unplugging it falls back without an empty list |
 | [x] 4 | **Lighter player**: 4.5 % CPU with loud music today | `player` | M | The same tone reads at most 2 % and the bars look the same in screenshots |
-| [ ] 5 | **Missed notifications** list, in memory only, with clear all | `inbox` | M | Three missed ones are listed by app, one click opens the app, and a restart leaves nothing on disk |
+| [x] 5 | **Missed notifications** list, in memory only, with clear all | `inbox` | M | Three missed ones are listed by app, one click opens the app, and a restart leaves nothing on disk |
+| [x] 5a | **Cameras** beside outputs and microphones | `camera` | M | With two cameras one click picks the default, and the page says which apps follow it |
+| [ ] 5b | **Your own events** in the calendar: add, change, delete | `events` | M | An event made in the pill is there after a restart and in the file, and calendars from the web stay read-only |
+| [ ] 5c | **System monitor**: CPU and memory, in percent or in MB and GB, with the processes that use them | `monitor` | M | The numbers match `ps` and `free` in the same second, and nothing is read while no one looks |
+| [ ] 5d | **Plugins**: anyone can add an item to Glance, the resting pill and the tools | `plugins` | L | Two sample plugins show in all three places, and one that hangs, crashes or floods never disturbs the island |
+| [ ] 5e | **Every button again**: what is missing, what cannot be changed from here, what looks off | `polish` | M | Every page is opened, every button pressed, and each finding is fixed or in `missed.md` |
+| [ ] 5f | **README** with every feature, screenshots, installing, and what inspired it | `readme` | S | The steps are run from a clean checkout |
 | [ ] 6 | **Wi-Fi finished**: joined network first, forget, clear states for off, empty, wrong password, no adapter | `wifi` | M | Every state is reached against a mock and seen in a screenshot; rows never move under the pointer |
 | [ ] 7 | **Bluetooth finished**: real pairing prompts, forget, clear states | `bluetooth` | M | A mock device asks for a number and nothing pairs before you confirm it (fixes M-016) |
 | [ ] 8 | **File shelf**: drop files on the pill, drag them out later | `shelf` | L | Files dropped from a file manager wait in the pill, survive a restart and can be dragged into another app |

@@ -138,6 +138,19 @@ struct PointerCallbacks {
 /// @brief Registers pointer input callbacks.
 void set_pointer_callbacks(const PointerCallbacks& callbacks);
 
+/// @brief Stands for the card's surface where a monitor is named, as in set_idle_pill().
+inline constexpr uint32_t k_card{0xFFFF'FFFF};
+
+/// @brief Puts a second surface at the top right of a monitor, or keeps the one that is there. It is
+/// drawn like the pill of an idle monitor.
+void open_card(uint32_t output, bool is_above_fullscreen);
+
+/// @brief Takes that surface away; not while it is drawn.
+void close_card();
+
+/// @brief Sets who gets the pointer over the card; the enter callback is not used.
+void set_card_callbacks(const PointerCallbacks& callbacks);
+
 /// @brief Modifier flags held during a key event.
 enum class KeyModifier : uint8_t {
 	None  = 0,

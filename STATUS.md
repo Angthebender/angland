@@ -10,8 +10,10 @@
 - 3 `audio`: Sound page with outputs, microphones and mute
 - `visuals`: UI review from `missed.md` (M-156): mute icon, popup, page alignment
 - 4 `player`: traced; half the cost is the driver waiting in the rig (M-147), no code change
+- `config`, `notifications`, `pages`, `osd`: settings never lost, wallpaper folder, weather city, slim volume bar
+- 5, 5a `inbox`: notifications at the top right, a page to read and clear them, cameras on the Sound page
 
-**Next:** roadmap item 5, branch `inbox`
+**Next:** 5b `events`, 5c `monitor`, 5d `plugins`, 5e `polish`, 5f `readme`, then push; then misfits.md and item 6
 
 **Good to know**
 - The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.

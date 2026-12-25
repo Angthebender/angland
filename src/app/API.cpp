@@ -9,10 +9,13 @@
 #include "app/attention.hpp"
 #include "app/fullscreen.hpp"
 #include "app/calendars.hpp"
+#include "app/card.hpp"
 #include "app/control.hpp"
 #include "app/drop.hpp"
 #include "app/idle_pills.hpp"
+#include "app/inbox.hpp"
 #include "app/island.hpp"
+#include "app/views/inbox_view.hpp"
 #include "app/main_loop.hpp"
 #include "app/settings.hpp"
 #include "app/state_manager.hpp"
@@ -199,6 +202,11 @@ void init() {
 		.enter_  = on_pointer_enter,
 	});
 
+	Card::init();
+	Inbox::set_listener([] {
+		InboxView::refresh();
+		ControlCenter::refresh_inbox();
+	});
 	Wayland::set_keyboard_callbacks({.key = StateManager::handle_key});
 
 	Log::logger(Log::LogLevel::Debug, "Initialization completed successfully");
@@ -262,6 +270,7 @@ void run() {
 				ctx.layout();
 			StateManager::sync_surface(dt_ms * island->animation_scale_);
 			IdlePills::update(dt_ms * island->animation_scale_);
+			Card::update(dt_ms * island->animation_scale_);
 			Wayland::set_moving(ctx.is_animating());
 
 			Wayland::invalidate();
@@ -272,6 +281,8 @@ void run() {
 			Renderer::begin_frame();
 			if(Wayland::is_current_live())
 				Object::draw(ctx, renderer);
+			else if(Card::is_card(Wayland::get_current_output()))
+				Object::draw(Card::get_scene(), renderer);
 			else if(Object::Context* const scene{IdlePills::get_scene(Wayland::get_current_output())})
 				Object::draw(*scene, renderer);
 			Renderer::end_frame();
@@ -288,10 +299,11 @@ void run() {
 		}
 
 		const bool should_redraw{
-			MainLoop::wait(ctx.is_animating() || IdlePills::is_animating() || island->should_redraw_, frame_interval - (steady_clock::now() - last)),
+			MainLoop::wait(ctx.is_animating() || IdlePills::is_animating() || Card::is_animating() || island->should_redraw_, frame_interval - (steady_clock::now() - last)),
 		};
 		// Pointer input gathered during the wait; callbacks usually change something visible.
-		const bool is_handled{ctx.dispatch_events()};
+		const bool is_card_handled{Card::dispatch_events()};
+		const bool is_handled{ctx.dispatch_events() || is_card_handled};
 		Island::request_redraw(should_redraw || is_handled || island->should_redraw_);
 	}
 }
@@ -330,6 +342,7 @@ void shutdown() {
 	StateManager::stop();
 	TimerView::shutdown();
 	IdlePills::shutdown();
+	Card::shutdown();
 	Drop::shutdown();
 	SpotifyBridge::shutdown();
 	Media::shutdown();

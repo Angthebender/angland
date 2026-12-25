@@ -25,6 +25,7 @@ struct Callbacks {
 	void (*on_date_clicked)();
 	void (*on_weather_clicked)();
 	void (*on_sound_clicked)();
+	void (*on_inbox_clicked)();
 	void (*on_settings_clicked)();
 };
 
@@ -32,6 +33,9 @@ void start(Object::Context& ctx, Object::Handle page, Fonts fonts, Callbacks cal
 
 /// @brief Shows the weather as it is known now on its button; does nothing while the page is closed.
 void refresh_weather();
+
+/// @brief Shows how many notifications wait; does nothing while the page is closed.
+void refresh_inbox();
 
 void stop();
 
