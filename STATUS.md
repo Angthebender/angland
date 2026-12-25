@@ -16,13 +16,13 @@
 - 5d `plugins`: `docs/PLUGINS.md`, samples in `plugins/`, a page in Settings
 - 5g `enterprise`: login networks and sign-in pages; test with `build/rig/wifi.sh` and `tools/mock_network_manager.py`
 - 5b `events`: `events.json`, `src/backend/calendar/own.*`, `event_editor.*`; test with `build/rig/events.sh`
-- 5f `readme`: pictures and video in `docs/images`, made with `build/rig/studio` (studio.sh, film.sh, stills.sh, cut.py)
+- 5f `readme`: pictures and video in `docs/images`, stills made with `build/rig/studio`, the film with `build/rig/film2` (setup.sh, shoot.sh, edit.py)
 - 5e `polish`: 17 entries of `misfits.md`; test with `build/rig/polish.sh`
 
 **Next:** 6 `wifi`, with MF-04, 05, 20 to 23 (its bus) and the button that shows the password
 
 **Good to know**
-- The director's island runs from `build/prefix`: never install there. v2 uses `build/v2` and `build/v2-prefix`.
+- The director's island runs v2 from `build/prefix` (source `build/live-src`, build `build/live`): update it only with their yes. Work uses `build/v2`, `build/v2-prefix`.
 - Test rig: `build/rig/up.sh NAME`, `. build/rig/enter.sh NAME`, `build/rig/isl.sh BINARY`, `build/rig/down.sh NAME`.
 - Sanitizer build: `build/v2-asan`. Its log always shows five leaked blocks from system libraries (M-128).
 - `up.sh` empties the rig folder. `studio.sh up` must leave one monitor on, else the virtual mouse lands on the other one.
