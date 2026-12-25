@@ -174,6 +174,13 @@ sd-device, the headphone jack through PipeWire on SysInfo's connection.
   and keeps one line of 1 KiB. Switching it off or quitting kills the whole session of the plugin.
 - It is not a sandbox: a plugin can do what the user can. So nothing runs before it is switched on in Settings.
 
+## Login networks and sign-in pages
+- An 802.1X network gets PEAP or TTLS with MSCHAPv2 and the user's login. "Check that the network is genuine" asks for a certificate that the
+  computer trusts and, if the login has a domain, from a server of it. NetworkManager keeps the profile; we neither store nor log it.
+- A new profile replaces the saved ones only once it is connected.
+- `Wifi::Portal` waits for NetworkManager to say "portal", also while the page is closed, and shows a card. A click opens a plain http page in the
+  browser, which the network then replaces by its own.
+
 ## Notifications
 `src/backend/notifications` is `org.freedesktop.Notifications` on the session bus; `NotificationView` shows them on `Card`,
 a layer surface of its own at the top right that exists only while one is shown, and `Inbox` keeps them in memory for `InboxView`.

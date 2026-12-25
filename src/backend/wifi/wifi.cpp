@@ -300,6 +300,7 @@ State get_state() {
 		.is_scanning = is_scanning,
 		.ssid        = {},
 		.strength    = 0,
+		.needs_sign_in = needs_sign_in,
 	};
 	if(s.status == Status::Connecting || s.status == Status::Connected)
 		if(const Ap* const ap{find_ap(active)}) {
@@ -335,12 +336,29 @@ bool scan() {
 	return true;
 }
 
-bool connect(string_view ssid, string_view password) {
+string_view get_login_domain(string_view user) {
+	const size_t at{user.rfind('@')};
+	if(at == string_view::npos)
+		return {};
+	const string_view domain{user.substr(at + 1)};
+	if(domain.empty() || !domain.contains('.') || ranges::any_of(domain, [](char c) {
+		   return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.');
+	   }))
+		return {};
+	// The servers are often beside the one for mail, "radius.cuny.edu". But never as wide as "ac.uk".
+	const string_view parent{domain.substr(domain.find('.') + 1)};
+	const size_t      dot{parent.find('.')};
+	if(dot == string_view::npos || (parent.find('.', dot + 1) == string_view::npos && dot <= 3 && parent.size() - dot - 1 == 2))
+		return domain;
+	return parent;
+}
+
+bool connect(string_view ssid, const Login& login) {
 	if(!begin())
 		return false;
 
 	const Ap* const ap{find_strongest(ssid)};
-	if(password.empty())
+	if(login.password.empty())
 		if(const auto it{ranges::find(saved, ssid, [](const Saved& s) { return s.ssid.get(); })}; it != saved.end()) {
 			is_requested = finish(backend->connect(ap, &*it, {}));
 			return is_requested;
@@ -350,15 +368,19 @@ bool connect(string_view ssid, string_view password) {
 		error = Error::NotFound;
 		return false;
 	}
-	if(ap->security == Security::Wep || ap->security == Security::Enterprise) {
+	if(ap->security == Security::Wep || (ap->security == Security::Enterprise && !backend->can_login)) {
 		error = Error::Unsupported;
 		return false;
 	}
-	if(ap->security == Security::Personal && password.empty()) {
+	if(ap->security == Security::Personal && login.password.empty()) {
 		error = Error::WrongPassword;
 		return false;
 	}
-	is_requested = finish(backend->connect(ap, nullptr, password));
+	if(ap->security == Security::Enterprise && (login.user.empty() || login.password.empty())) {
+		error = Error::WrongLogin;
+		return false;
+	}
+	is_requested = finish(backend->connect(ap, nullptr, login));
 	return is_requested;
 }
 

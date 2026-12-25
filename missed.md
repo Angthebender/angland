@@ -266,6 +266,12 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-162 · P1 · UNVERIFIED · login networks were only tried on a stand-in for NetworkManager
+`tools/mock_network_manager.py` takes the same calls, but it is no radio and no login server. Not tried: a real CUNY or eduroam network, which reason
+the real daemon gives for a refused login, and whether their certificate passes "Check that the network is genuine". Try it on campus.
+Without an "@" in the user name only the certificate is checked, not whose it is. WPA3 Enterprise with 192 bit is joined as plain `wpa-eap`, which such a network refuses.
+A page that is closed while it connects still leaves the new profile behind (MF-05). With iwd these networks need a profile made by the administrator.
+
 ### M-161 · P2 · question · the director says scrolling on the pill does not change the volume
 Their island runs from `build/prefix`, which is v1; scrolling came with v2 and worked in the rig (2026-12-25). Ask again once v2 is installed.
 The README leaves it out until then.

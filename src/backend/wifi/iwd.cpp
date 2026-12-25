@@ -535,7 +535,8 @@ bool forget(const Saved& s) {
 	return path[0] != '\0' && call(path.data(), k_known_iface, "Forget", on_action, tag(), "");
 }
 
-bool connect(const Ap* ap, const Saved* s, string_view password) {
+bool connect(const Ap* ap, const Saved* s, const Login& login) {
+	const string_view password{login.password};
 	if(!has_station)
 		return false;
 	if(!ap) {
@@ -585,6 +586,7 @@ const Detail::Backend k_backend{
 	.connect     = connect,
 	.disconnect  = disconnect,
 	.forget      = forget,
+	.can_login   = false, // it reads such profiles from a folder of the administrator
 };
 
 }

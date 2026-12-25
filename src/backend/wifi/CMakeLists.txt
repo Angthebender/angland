@@ -3,6 +3,7 @@ option(ANGLAND_WITH_IWD "Also drive Wi-Fi through iwd when NetworkManager is not
 add_library(angland_wifi STATIC
         detail.cpp
         nm.cpp
+        portal.cpp
         wifi.cpp
 )
 

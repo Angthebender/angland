@@ -94,13 +94,15 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 			.radius_ = k_caret_width / 2.f,
 		});
 
-	ctx.set_focus(box_);
+	focus();
 	refresh();
 }
 
 void TextField::stop() {
 	if(!ctx_)
 		return;
+	if(focused_ == this)
+		focused_ = nullptr;
 	ctx_->destroy(box_);
 	wipe();
 	Utils::release(text_);
@@ -119,11 +121,32 @@ void TextField::wipe() {
 }
 
 void TextField::on_click([[maybe_unused]] const Object::Event& e) {
+	focus();
+}
+
+void TextField::focus() {
+	if(!ctx_)
+		return;
+	// Only the field that gets the keys has a caret.
+	if(focused_ && focused_ != this)
+		focused_->ctx_->set_visible(focused_->caret_node_, false);
+	focused_ = this;
+	ctx_->set_visible(caret_node_, true);
 	ctx_->set_focus(box_);
+}
+
+bool TextField::is_focused() const {
+	return ctx_ && ctx_->get_focus() == box_;
 }
 
 bool TextField::on_key(const Object::KeyEvent& e) {
 	switch(e.keysym_) {
+		case XKB_KEY_Tab:
+		case XKB_KEY_ISO_Left_Tab:
+			if(!desc_.on_tab_)
+				return false;
+			desc_.on_tab_();
+			return true;
 		case XKB_KEY_Escape:
 			if(!desc_.on_cancel_)
 				return false;

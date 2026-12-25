@@ -311,6 +311,13 @@ void open_settings(string_view page) {
 		Log::logger(Log::LogLevel::Error, "Control: cannot open the settings: {}", strerror(error));
 }
 
+void open_sign_in() {
+	// Any plain http page does: the network answers it with its own. An https one could not be redirected.
+	constexpr const char* k_page{"http://nmcheck.gnome.org/"};
+	if(const int error{spawn("xdg-open", k_page, true)}; error != 0)
+		Log::logger(Log::LogLevel::Error, "Control: cannot open the browser: {}", strerror(error));
+}
+
 void open_link(string_view link) {
 	if(!Ics::is_safe_link(link))
 		return;

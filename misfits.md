@@ -43,7 +43,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
   `AnglandConfig`. Let `dismiss_hint()` change only its own key. Keep "deleting a broken file gives a good one" working.
 - **Check:** a new `tests/config_test.cpp` with a scratch `HOME`: wrong type, broken syntax, missing file, unknown keys, file linked elsewhere.
 
-### [ ] MF-02 · wifi · the saved network is deleted before the new password is known to work · READ
+### [x] MF-02 · wifi · the saved network is deleted before the new password is known to work · FIXED for NetworkManager 2026-12-25, iwd is open
 - **Where:** `src/backend/wifi/nm.cpp:613` (`connect`), `:406` (`error_of`), `:435` (`on_device_state`); `src/backend/wifi/iwd.cpp:446`, `:552`
 - **What happens:** connecting with a typed password first forgets every saved profile of that network. If the attempt fails, the new one is
   deleted too, and nothing is left. Settings such as a static address or "metered" are gone even when it works.

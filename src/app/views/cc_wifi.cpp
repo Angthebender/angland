@@ -10,6 +10,7 @@
 
 #include "text_field.hpp"
 #include "widgets.hpp"
+#include "app/control.hpp"
 #include "app/island.hpp"
 #include "backend/wifi/wifi.hpp"
 #include "utils/memory.hpp"
@@ -29,6 +30,9 @@ constexpr float k_scan{24.f};
 
 constexpr size_t k_rows{24};
 constexpr size_t k_max_password{64};
+constexpr size_t k_max_login{253};
+constexpr float  k_sign_in_width{72.f};
+constexpr float  k_sign_in_height{28.f};
 constexpr float  k_text_max{Panel::k_content - k_slot - k_mark - k_row_end - 28.f};
 
 struct Row {
@@ -36,6 +40,7 @@ struct Row {
 	string ssid;
 	int    level{-1};
 	bool   needs_password{};
+	bool   needs_login{}; // a user as well
 };
 
 struct Nodes {
@@ -45,6 +50,8 @@ struct Nodes {
 	Handle others_header_{}, viewport_{}, list_{}, scan_icon_{}, scan_text_{};
 
 	Handle prompt_{}, prompt_label_{}, message_{};
+	Handle user_box_{}, password_box_{}, verify_row_{}, verify_{};
+	Handle sign_in_{}, check_{};
 
 	array<Row, k_rows> rows_{};
 };
@@ -54,7 +61,10 @@ Object::Context*     context{};
 Handle               root{};
 Nodes                n{};
 optional<bool>       shown_on{};
+TextField            user{};
 TextField            password{};
+bool                 has_login{};   // the prompt asks for a user too
+bool                 should_verify{true};
 string               prompt_ssid{}; // network the password prompt is for; empty while it is closed
 string               joining{};     // network last asked to join
 bool                 has_scanned{};
@@ -107,7 +117,9 @@ void update_current(const Wifi::State& st) {
 		return;
 	context->text(n.current_name_).set_text(Widgets::elide(st.ssid, fonts.label_font, k_text_max));
 	context->text(n.current_status_)
-		.set_text(st.status == Wifi::Status::Connected ? "Connected" : "Connecting…");
+		.set_text(st.status != Wifi::Status::Connected ? "Connecting…" : st.needs_sign_in ? "Not online yet" : "Connected");
+	context->set_visible(n.sign_in_, st.status == Wifi::Status::Connected && st.needs_sign_in);
+	context->set_visible(n.check_, st.status == Wifi::Status::Connected && !st.needs_sign_in);
 }
 
 string_view describe(Wifi::Error e) {
@@ -118,6 +130,8 @@ string_view describe(Wifi::Error e) {
 			return "Permission denied";
 		case Wifi::Error::WrongPassword:
 			return "Incorrect password";
+		case Wifi::Error::WrongLogin:
+			return should_verify ? "Wrong login, or a certificate this computer cannot check" : "Wrong username or password";
 		case Wifi::Error::NotFound:
 			return "Network is out of range";
 		case Wifi::Error::Unsupported:
@@ -167,6 +181,7 @@ void update_rows(bool is_on) {
 			}
 			// Other secured networks need a saved profile; joining them reports that.
 			r.needs_password = net.security == Wifi::Security::Personal && !net.is_saved;
+			r.needs_login    = net.security == Wifi::Security::Enterprise && !net.is_saved;
 			context->set_visible(r.lock, net.security != Wifi::Security::Open && !net.is_saved);
 			context->set_visible(r.box, true);
 		}
@@ -188,6 +203,7 @@ void update_scan() {
 }
 
 void close_prompt() {
+	user.stop();
 	password.stop();
 	release(prompt_ssid);
 	context->set_visible(n.prompt_, false);
@@ -199,32 +215,71 @@ void cancel_prompt() {
 	update_rows(shown_on.value_or(false));
 }
 
-void join(string_view ssid, string_view pass) {
+void join(string_view ssid, const Wifi::Login& login) {
 	joining = ssid;
-	show_message(Wifi::connect(ssid, pass) ? string_view{} : describe(Wifi::get_error()));
+	show_message(Wifi::connect(ssid, login) ? string_view{} : describe(Wifi::get_error()));
 }
 
 void on_password(string_view pass) {
-	if(!pass.empty())
-		join(prompt_ssid, pass);
+	if(has_login && user.get_text().empty())
+		user.focus();
+	else if(!pass.empty())
+		join(prompt_ssid, {.user = has_login ? user.get_text() : string_view{}, .password = pass, .should_verify = should_verify});
+}
+
+void on_tab() {
+	user.is_focused() ? password.focus() : user.focus();
+	Island::request_redraw(true);
+}
+
+void on_verify_click(const Object::Event&) {
+	should_verify = !should_verify;
+	Panel::set_switch(*context, n.verify_, should_verify, true);
+	Island::request_redraw(true);
+}
+
+bool is_enterprise(string_view ssid) {
+	const auto networks{Wifi::get_networks()};
+	const auto it{ranges::find(networks, ssid, &Wifi::Network::ssid)};
+	return it != networks.end() && it->security == Wifi::Security::Enterprise;
 }
 
 void open_prompt(string_view ssid) {
-	prompt_ssid = ssid;
+	prompt_ssid   = ssid;
+	has_login     = is_enterprise(ssid);
+	should_verify = true;
+	user.stop();
+	password.stop();
+	Panel::set_switch(*context, n.verify_, true, false);
+	context->set_visible(n.user_box_, has_login);
+	context->set_visible(n.verify_row_, has_login);
 	context->text(n.prompt_label_)
-		.set_text(Widgets::elide(format("Password for {}", ssid), fonts.caption_font, Panel::k_content));
+		.set_text(Widgets::elide(has_login ? format("Log in to {}", ssid) : format("Password for {}", ssid), fonts.caption_font, Panel::k_content));
 	context->set_visible(n.prompt_, true);
 	password.start(*context,
-		n.prompt_,
+		n.password_box_,
 		{
 			.font_        = fonts.label_font,
 			.placeholder_ = "Password",
 			.width_       = Panel::k_content,
 			.is_password_ = true,
-			.max_length_  = k_max_password,
+			.max_length_  = has_login ? k_max_login : k_max_password,
 			.on_submit_   = on_password,
 			.on_cancel_   = cancel_prompt,
+			.on_tab_      = has_login ? on_tab : nullptr,
 		});
+	if(has_login)
+		user.start(*context,
+			n.user_box_,
+			{
+				.font_        = fonts.label_font,
+				.placeholder_ = "Username or email",
+				.width_       = Panel::k_content,
+				.max_length_  = k_max_login,
+				.on_submit_   = [](string_view) { password.focus(); },
+				.on_cancel_   = cancel_prompt,
+				.on_tab_      = on_tab,
+			});
 	update_rows(true);
 }
 
@@ -249,7 +304,7 @@ void on_wifi(Wifi::Update u) {
 	refresh();
 	if(Wifi::has_flag(u, Wifi::Update::Error)) {
 		// A saved password the network no longer accepts can only be replaced by asking for it.
-		if(error == Wifi::Error::WrongPassword && prompt_ssid.empty() && !joining.empty())
+		if((error == Wifi::Error::WrongPassword || error == Wifi::Error::WrongLogin) && prompt_ssid.empty() && !joining.empty())
 			open_prompt(joining);
 		show_message(describe(error));
 	}
@@ -290,7 +345,7 @@ void on_row_click(const Object::Event& e) {
 		return;
 	// Copied: opening the prompt or joining may refresh the rows.
 	const string ssid{r.ssid};
-	if(r.needs_password) {
+	if(r.needs_password || r.needs_login) {
 		show_message({});
 		open_prompt(ssid);
 	} else {
@@ -325,12 +380,22 @@ void build_current() {
 	n.current_name_   = Widgets::make_text(*context, text, fonts.label_font, Panel::k_primary);
 	n.current_status_ = Widgets::make_text(*context, text, fonts.caption_font, Panel::k_secondary);
 
-	Panel::make_icon(*context, n.current_row_, "check", k_mark, Panel::k_accent);
+	n.sign_in_ = Panel::make_button(*context, n.current_row_, {.width_ = k_sign_in_width, .height_ = k_sign_in_height}, k_sign_in_height / 2.f,
+		Panel::Style::Filled, [](const Object::Event&) { Control::open_sign_in(); });
+	context->text(Widgets::make_text(*context, n.sign_in_, fonts.caption_font, Panel::k_primary)).set_text("Sign In");
+	context->set_visible(n.sign_in_, false);
+	n.check_ = Panel::make_icon(*context, n.current_row_, "check", k_mark, Panel::k_accent);
 }
 
 void build_prompt() {
 	n.prompt_ = Panel::make_box(*context, n.content_, {.spacing_ = 8.f, .dir_ = Object::Direction::Column});
 	n.prompt_label_ = make_label(n.prompt_, {});
+	n.user_box_     = Panel::make_box(*context, n.prompt_, {});
+	n.password_box_ = Panel::make_box(*context, n.prompt_, {});
+	n.verify_row_   = context->create_group(n.prompt_, {.width_ = Panel::k_content, .height_ = k_row_h});
+	context->set_layout(n.verify_row_, {.align_ = Object::Alignment::Center, .justify_ = Object::Justify::SpaceBetween});
+	make_label(n.verify_row_, "Check that the network is genuine");
+	n.verify_ = Panel::make_switch(*context, n.verify_row_, on_verify_click);
 	context->set_visible(n.prompt_, false);
 	n.message_ = make_label(n.content_, {});
 	context->text(n.message_).set_color(Panel::k_primary);
@@ -412,6 +477,7 @@ void CcWifi::stop() {
 		return;
 	Wifi::set_listener(nullptr);
 	Wifi::stop();
+	user.stop();
 	password.stop();
 	release(prompt_ssid);
 	release(joining);

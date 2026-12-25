@@ -199,7 +199,7 @@ void stop() {
 }
 
 void close(uint32_t id, Reason reason) {
-	if(bus)
+	if(bus && id != k_own_id)
 		sd_bus_emit_signal(bus, k_path, k_name, "NotificationClosed", "uu", id, to_underlying(reason));
 }
 
