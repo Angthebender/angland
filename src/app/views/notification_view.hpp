@@ -5,7 +5,8 @@
 #include "scene/context.hpp"
 #include "utils/struct.hpp"
 
-// The pill opens for a notification: the picture, the title, the text and the app's buttons. A click goes to the app,
+// A notification is one line in the pill: the picture, the title and the start of the text. Pointed at, it opens to the whole
+// text and the app's buttons; a critical one is open from the start. A click goes to the app,
 // a right click or a push upwards puts it away. It runs the service for the whole session and switches the island into
 // StateType::Notification on its own.
 namespace NotificationView {
@@ -33,6 +34,8 @@ void stop();
 
 /// @brief Tells it that the pill is free again, for those that had to wait.
 void on_rest();
+
+[[nodiscard]] float get_width();
 
 [[nodiscard]] float get_height();
 
