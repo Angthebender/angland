@@ -30,7 +30,7 @@ void test_build() {
 	const string off{Glass::build({.liquid_ = 50, .frost_ = 50, .is_on_ = false})};
 	check(off.contains("angland_glass = \"off\"") && !off.contains("hyprglass"));
 	const string on{Glass::build({.liquid_ = 75, .frost_ = 10, .is_on_ = true})};
-	check(on.contains("angland_glass = \"75/10/1.00\"") && on.contains("hg.layer(\"angland\""));
+	check(on.contains("angland_glass = \"75/10/1.00/") && on.contains("hg.layer(\"angland\""));
 	// The plugin is optional: the code has to do nothing without it.
 	check(on.contains("if hl.plugin.hyprglass then"));
 	// Nothing bends or splits at 0.

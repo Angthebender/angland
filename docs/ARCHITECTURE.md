@@ -62,7 +62,7 @@ on Hyprland 0.57.2). Code: `src/backend/effects/glass.*`.
 2. hyprglass takes presets and layers only while the config is read; `hyprctl eval` accepts them and nothing changes. So a
    new look is followed by `reload config-only` (about 5 ms). A drag in Settings sends one, when it ends.
 3. The file sets the Lua global `angland_glass`. Reading it back tells whether the line is there and which look is shown,
-   so nothing reloads twice.
+   so nothing reloads twice. `k_recipe` is part of it: count it up when `Glass::build()` changes.
 4. `mask_mode = "contour"` follows the alpha we draw, also the liquid drop. The island therefore never goes under 8 %
    tint (`Glass::k_min_alpha`): with nothing drawn, only the buttons turn to glass.
 5. The bend is hyprglass's exponential model with `refraction_spread = 0`: strongest at the rim, gone about where the
