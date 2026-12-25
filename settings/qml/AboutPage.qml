@@ -70,17 +70,6 @@ SettingsPage {
         }
 
         SettingRow {
-            title: "Built with Claude"
-            description: "Claude Code by Anthropic"
-
-            PushButton {
-                text: "Open"
-                Accessible.name: "Open the Claude Code website"
-                onClicked: Qt.openUrlExternally("https://claude.com/claude-code")
-            }
-        }
-
-        SettingRow {
             title: "Acknowledgements"
             description: "Open-source software in Angland"
 

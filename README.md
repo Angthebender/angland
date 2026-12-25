@@ -151,7 +151,7 @@ Open **Angland Settings** from your launcher, or run `angland settings`. Changes
 
 ## License
 
-Made by [Norden Sherpa](https://github.com/Angthebender) with [Claude Code](https://claude.com/claude-code). Free software under
+Made by [Norden Sherpa](https://github.com/Angthebender). Free software under
 the [GPL-3.0](LICENSE). See the [acknowledgements](ACKNOWLEDGEMENTS.md) for the open-source work inside it.
 
 <sub>Not made or endorsed by Apple. Dynamic Island, iPhone and MacBook are trademarks of Apple Inc.</sub>
