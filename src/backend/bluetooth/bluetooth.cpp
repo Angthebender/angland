@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -53,6 +54,7 @@ struct Entry {
 	bool            is_paired{};
 	bool            is_connected{};
 	bool            is_busy{};
+	bool            is_canceled{}; // by the user, so its failure is no news
 
 	[[nodiscard]] string_view get_address() const { return {address.data(), address.size()}; }
 
@@ -69,8 +71,12 @@ bool     is_wanted{}; // between start and stop
 bool     is_powered{};
 bool     is_blocked{};
 bool     is_scanning{};
+bool     has_loaded{}; // BlueZ told what there is, or is not running
 bool     has_power_retry{};
 Error    error{};
+Address  error_address{}; // all zero if it is about no device
+
+optional<bool> wanted_power{}; // while the adapter switches
 
 chrono::seconds    retry_delay{k_first_retry};
 Timer::EventHandle retry_timer{}; // to look for the system bus again
@@ -83,12 +89,27 @@ vector<Device> devices;
 
 array<sd_bus_slot*, 6> match_slots{};
 sd_bus_slot*           agent_slot{};
-uint64_t               pairing{}; // packed address of the device being paired, 0 if none
+uint64_t               pairing{}; // packed address of the device the agent answers for, 0 if none
+uint64_t               job{};     // the same until it has also connected; stop() waits for that
+
+Ask             ask{};
+sd_bus_message* question{}; // the call of BlueZ that waits for the answer
+array<char, 17> code{};     // zero-terminated
+uint8_t         typed{};
 
 Timer::EventHandle scan_timer{};
 Timer::EventHandle power_timer{};
 
 void (*listener)(Update){};
+void (*pairing_listener)(Pairing, const Device&){};
+
+/// @brief Told once the bus is done with, as the listener may open or close a page and with it this backend.
+struct News {
+	Pairing what{};
+	Entry   about{};
+};
+
+optional<News> news{};
 
 using Utils::release;
 
@@ -104,9 +125,22 @@ void assign(T& dst, T value, Update u) {
 	mark(u);
 }
 
-void fail(Error e) {
-	error = e;
+void fail(Error e, const Entry* about = nullptr) {
+	error         = e;
+	error_address = about ? about->address : Address{};
 	mark(Update::Error);
+}
+
+Device to_device(const Entry& e) {
+	return {
+		.name         = e.get_name(),
+		.address      = e.get_address(),
+		.kind         = e.kind,
+		.battery      = e.battery,
+		.is_paired    = e.is_paired,
+		.is_connected = e.is_connected,
+		.is_busy      = e.is_busy,
+	};
 }
 
 uint64_t pack(string_view address) {
@@ -237,12 +271,12 @@ Error to_error(const sd_bus_error* e) {
 }
 
 // Returns true, after logging and recording the failure, if m is an error reply.
-bool check_reply(sd_bus_message* m, string_view what) {
+bool check_reply(sd_bus_message* m, string_view what, const Entry* about = nullptr) {
 	const sd_bus_error* e{sd_bus_message_get_error(m)};
 	if(!e)
 		return false;
 	Log::logger(Log::LogLevel::Warning, "Bluetooth: {} failed: {}", what, e->message ? e->message : e->name);
-	fail(to_error(e));
+	fail(to_error(e), about);
 	return true;
 }
 
@@ -316,6 +350,8 @@ int read_adapter(sd_bus_message* m) {
 			bool      value{};
 			const int r{read_bool(m, value)};
 			assign(is_powered, value, Update::State);
+			if(wanted_power == value)
+				assign(wanted_power, optional<bool>{}, Update::State);
 			if(!is_powered)
 				stop_scan(false);
 			return r;
@@ -410,6 +446,7 @@ int read_pass(sd_bus_message* m, bool is_adapter_pass) {
 int on_objects(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	if(!is_current(userdata))
 		return 0;
+	assign(has_loaded, true, Update::State);
 	if(const sd_bus_error* e{sd_bus_message_get_error(m)}) {
 		if(!sd_bus_error_has_names(e, SD_BUS_ERROR_SERVICE_UNKNOWN, SD_BUS_ERROR_NAME_HAS_NO_OWNER))
 			Log::logger(Log::LogLevel::Warning,
@@ -430,9 +467,23 @@ int on_objects(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	return 0;
 }
 
+int reject(sd_bus_message* m) {
+	return sd_bus_reply_method_errorf(m, "org.bluez.Error.Rejected", "refused");
+}
+
+void drop_question(bool should_reject) {
+	if(should_reject && question)
+		reject(question);
+	question = sd_bus_message_unref(question);
+	explicit_bzero(code.data(), code.size());
+	typed = 0;
+	assign(ask, Ask::None, Update::Prompt);
+}
+
 void drop_agent(bool should_unregister) {
 	if(!agent_slot)
 		return;
+	drop_question(should_unregister);
 	agent_slot = sd_bus_slot_unref(agent_slot);
 	pairing    = 0;
 	if(should_unregister && bus && has_owner)
@@ -448,6 +499,10 @@ void clear_state() {
 	is_powered      = false;
 	is_blocked      = false;
 	has_power_retry = false;
+	has_loaded      = false;
+	wanted_power.reset();
+	if(const Entry* const e{find_entry(exchange(job, 0))})
+		news = {.what = Pairing::Failed, .about = *e};
 	entries.clear();
 	mark(Update::State | Update::Devices);
 }
@@ -456,6 +511,8 @@ void reload() {
 	clear_state();
 	if(has_owner)
 		call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", on_objects, tag(), 0, "");
+	else
+		has_loaded = true;
 }
 
 int on_added(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
@@ -529,9 +586,8 @@ int on_probe(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
 	const char* name{};
 	if(!sd_bus_message_is_method_error(m, nullptr) && sd_bus_message_read(m, "s", &name) >= 0)
 		set_owner(name);
-	if(has_owner)
-		reload();
-	else
+	reload();
+	if(!has_owner)
 		Log::logger(Log::LogLevel::Debug, "Bluetooth: BlueZ is not running");
 	retry_delay = k_first_retry;
 	return 0;
@@ -579,15 +635,7 @@ void notify() {
 		devices.clear();
 		for(const Entry& e : entries)
 			if(e.name_size > 0 || e.is_paired)
-				devices.push_back({
-					.name         = e.get_name(),
-					.address      = e.get_address(),
-					.kind         = e.kind,
-					.battery      = e.battery,
-					.is_paired    = e.is_paired,
-					.is_connected = e.is_connected,
-					.is_busy      = e.is_busy,
-				});
+				devices.push_back(to_device(e));
 		ranges::sort(devices, [](const Device& a, const Device& b) {
 			if(a.is_connected != b.is_connected)
 				return a.is_connected;
@@ -613,38 +661,89 @@ bool is_pairing_target(sd_bus_message* m) {
 	return address && pairing != 0 && pack(string_view{address->data(), address->size()}) == pairing;
 }
 
-int reject(sd_bus_message* m) {
-	return sd_bus_reply_method_errorf(m, "org.bluez.Error.Rejected", "not paired from here");
+/// @brief Keeps the call open until answer(); BlueZ takes it back with Cancel after a minute.
+int ask_user(sd_bus_message* m, Ask what) {
+	drop_question(true);
+	question = sd_bus_message_ref(m);
+	ask      = what;
+	mark(Update::Prompt);
+	if(const Entry* const e{find_entry(pairing)})
+		news = {.what = Pairing::Asks, .about = *e};
+	return 1;
 }
 
-// Legacy devices without a display take one of the default PINs.
 int on_request_pin(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
-	return is_pairing_target(m) ? sd_bus_reply_method_return(m, "s", "0000") : reject(m);
-}
-
-int on_request_accept(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
-	return is_pairing_target(m) ? sd_bus_reply_method_return(m, "") : reject(m);
+	return is_pairing_target(m) ? ask_user(m, Ask::EnterPin) : reject(m);
 }
 
 int on_request_passkey(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
-	return reject(m);
+	return is_pairing_target(m) ? ask_user(m, Ask::EnterPasskey) : reject(m);
 }
 
-int on_ignore(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+int on_request_allow(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+	return is_pairing_target(m) ? ask_user(m, Ask::Allow) : reject(m);
+}
+
+int on_request_confirmation(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+	uint32_t passkey{};
+	if(!is_pairing_target(m) || sd_bus_message_read(m, "u", &passkey) < 0)
+		return reject(m);
+	const int r{ask_user(m, Ask::Confirm)};
+	format_to_n(code.data(), code.size() - 1, "{:06}", passkey);
+	return r;
+}
+
+// The user chose this device a moment ago, so what it offers is what they want of it.
+int on_authorize_service(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+	return is_pairing_target(m) ? sd_bus_reply_method_return(m, "") : reject(m);
+}
+
+int show_code(sd_bus_message* m, string_view text, uint16_t arg_typed) {
+	const bool is_new{ask != Ask::ShowCode || string_view{code.data()} != text};
+	if(is_new) {
+		ask_user(m, Ask::ShowCode);
+		question = sd_bus_message_unref(question); // this one is answered at once
+		ranges::copy(text, code.begin());
+	}
+	typed = static_cast<uint8_t>(min<size_t>(arg_typed, text.size()));
+	mark(Update::Prompt);
+	return sd_bus_reply_method_return(m, "");
+}
+
+int on_display_pin(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+	const char* pin{};
+	if(!is_pairing_target(m) || sd_bus_message_read(m, "s", &pin) < 0 || strlen(pin) >= code.size())
+		return reject(m);
+	return show_code(m, pin, 0);
+}
+
+int on_display_passkey(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+	uint32_t passkey{};
+	uint16_t entered{};
+	if(!is_pairing_target(m) || sd_bus_message_read(m, "uq", &passkey, &entered) < 0)
+		return reject(m);
+	return show_code(m, format("{:06}", passkey), entered);
+}
+
+int on_cancel(sd_bus_message* m, void* /*userdata*/, sd_bus_error* /*error*/) {
+	const char* const sender{sd_bus_message_get_sender(m)};
+	if(!sender || owner.data() != string_view{sender})
+		return reject(m);
+	drop_question(false);
 	return sd_bus_reply_method_return(m, "");
 }
 
 constexpr sd_bus_vtable k_agent_vtable[]{
 	SD_BUS_VTABLE_START(0),
-	SD_BUS_METHOD("Release", "", "", on_ignore, 0),
-	SD_BUS_METHOD("RequestPinCode", "o", "s", on_request_pin, 0),
-	SD_BUS_METHOD("DisplayPinCode", "os", "", on_ignore, 0),
-	SD_BUS_METHOD("RequestPasskey", "o", "u", on_request_passkey, 0),
-	SD_BUS_METHOD("DisplayPasskey", "ouq", "", on_ignore, 0),
-	SD_BUS_METHOD("RequestConfirmation", "ou", "", on_request_accept, 0),
-	SD_BUS_METHOD("RequestAuthorization", "o", "", on_request_accept, 0),
-	SD_BUS_METHOD("AuthorizeService", "os", "", on_request_accept, 0),
-	SD_BUS_METHOD("Cancel", "", "", on_ignore, 0),
+	SD_BUS_METHOD("Release", "", "", on_cancel, 0),
+	SD_BUS_METHOD("RequestPinCode", "o", "s", on_request_pin, SD_BUS_VTABLE_SENSITIVE),
+	SD_BUS_METHOD("DisplayPinCode", "os", "", on_display_pin, SD_BUS_VTABLE_SENSITIVE),
+	SD_BUS_METHOD("RequestPasskey", "o", "u", on_request_passkey, SD_BUS_VTABLE_SENSITIVE),
+	SD_BUS_METHOD("DisplayPasskey", "ouq", "", on_display_passkey, SD_BUS_VTABLE_SENSITIVE),
+	SD_BUS_METHOD("RequestConfirmation", "ou", "", on_request_confirmation, SD_BUS_VTABLE_SENSITIVE),
+	SD_BUS_METHOD("RequestAuthorization", "o", "", on_request_allow, 0),
+	SD_BUS_METHOD("AuthorizeService", "os", "", on_authorize_service, 0),
+	SD_BUS_METHOD("Cancel", "", "", on_cancel, 0),
 	SD_BUS_VTABLE_END,
 };
 
@@ -654,7 +753,7 @@ bool register_agent(uint64_t address) {
 	if(sd_bus_add_object_vtable(bus, &agent_slot, k_agent_path, "org.bluez.Agent1", k_agent_vtable, nullptr) < 0)
 		return false;
 	pairing = address;
-	// The capability makes BlueZ use "just works" pairing where it can, since there is no prompt to show a code.
+	// With a screen and a keyboard BlueZ picks the safest way that the device can take part in.
 	if(call("/org/bluez",
 		   "org.bluez.AgentManager1",
 		   "RegisterAgent",
@@ -663,7 +762,7 @@ bool register_agent(uint64_t address) {
 		   0,
 		   "os",
 		   k_agent_path,
-		   "NoInputNoOutput"))
+		   "KeyboardDisplay"))
 		return true;
 	drop_agent(false);
 	return false;
@@ -673,15 +772,30 @@ void set_busy(Entry& e, bool is_busy) {
 	assign(e.is_busy, is_busy, Update::Devices);
 }
 
+/// @brief Records why it failed, unless the user gave it up.
+void report(sd_bus_message* m, string_view what, Entry* e) {
+	if(e && exchange(e->is_canceled, false))
+		return;
+	check_reply(m, what, e);
+	if(e && job == pack(e->get_address()))
+		news = {.what = Pairing::Failed, .about = *e};
+}
+
+void end_job(const Entry* e) {
+	if(!e || job == pack(e->get_address()))
+		job = 0;
+}
+
 int on_connected(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	if(!is_current(userdata))
 		return 0;
-	if(Entry * e{find_entry(userdata)})
-		set_busy(*e, false);
+	Entry* const        entry{find_entry(userdata)};
 	const sd_bus_error* e{sd_bus_message_get_error(m)};
-	if(!e || sd_bus_error_has_names(e, "org.bluez.Error.AlreadyConnected", "org.bluez.Error.InProgress"))
-		return 0;
-	check_reply(m, "connecting");
+	if(entry)
+		set_busy(*entry, false);
+	if(e && !sd_bus_error_has_names(e, "org.bluez.Error.AlreadyConnected", "org.bluez.Error.InProgress"))
+		report(m, "connecting", entry);
+	end_job(entry);
 	return 0;
 }
 
@@ -705,17 +819,23 @@ int on_paired(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	if(e && !sd_bus_error_has_name(e, "org.bluez.Error.AlreadyExists")) {
 		if(entry)
 			set_busy(*entry, false);
-		check_reply(m, "pairing");
+		report(m, "pairing", entry);
+		end_job(entry);
 		return 0;
 	}
-	if(!entry)
+	if(!entry || entry->is_canceled) {
+		if(entry)
+			set_busy(*entry, entry->is_canceled = false);
+		end_job(entry);
 		return 0;
+	}
 	// Trusted lets the device connect back on its own later.
 	const Path path{device_path(*entry)};
 	set_property(path.data(), k_device_iface, "Trusted", true, on_action, tag());
 	if(!send_connect(*entry)) {
 		set_busy(*entry, false);
-		fail(Error::Failed);
+		fail(Error::Failed, entry);
+		end_job(entry);
 	}
 	return 0;
 }
@@ -723,11 +843,12 @@ int on_paired(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 int on_disconnected(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 	if(!is_current(userdata))
 		return 0;
-	if(Entry * e{find_entry(userdata)})
-		set_busy(*e, false);
+	Entry* const        entry{find_entry(userdata)};
 	const sd_bus_error* e{sd_bus_message_get_error(m)};
+	if(entry)
+		set_busy(*entry, false);
 	if(e && !sd_bus_error_has_name(e, "org.bluez.Error.NotConnected"))
-		check_reply(m, "disconnecting");
+		check_reply(m, "disconnecting", entry);
 	return 0;
 }
 
@@ -750,7 +871,9 @@ void on_scan_timeout() {
 int on_power(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/);
 
 bool send_power(bool is_enabled) {
-	return set_property(adapter.data(), k_adapter_iface, "Powered", is_enabled, on_power, tag(is_enabled ? 1 : 0));
+	const bool is_sent{set_property(adapter.data(), k_adapter_iface, "Powered", is_enabled, on_power, tag(is_enabled ? 1 : 0))};
+	assign(wanted_power, is_sent && is_enabled != is_powered ? optional{is_enabled} : nullopt, Update::State);
+	return is_sent;
 }
 
 void on_power_retry() {
@@ -772,6 +895,7 @@ int on_power(sd_bus_message* m, void* userdata, sd_bus_error* /*error*/) {
 		power_timer = Timer::push(k_power_retry_delay, on_power_retry, 0);
 		return 0;
 	}
+	assign(wanted_power, optional<bool>{}, Update::State);
 	check_reply(m, "switching power");
 	return 0;
 }
@@ -799,13 +923,19 @@ bool unblock_rfkill() {
 Entry* begin(string_view address) {
 	if(!bus)
 		return nullptr;
-	error = Error::None;
+	error         = Error::None;
+	error_address = {};
 	Entry* const e{find_entry(address)};
 	if(!e) {
 		fail(Error::NotFound);
 		notify();
 	}
 	return e && !e->is_busy ? e : nullptr;
+}
+
+void tell_news() {
+	if(const optional<News> n{exchange(news, nullopt)}; n && pairing_listener)
+		pairing_listener(n->what, to_device(n->about));
 }
 
 void finish() {
@@ -822,7 +952,8 @@ void close() {
 	bus = sd_bus_flush_close_unref(bus);
 	clear_state();
 	set_owner(nullptr);
-	error   = Error::None;
+	error         = Error::None;
+	error_address = {};
 	changes = Update::None;
 	release(entries);
 	release(devices);
@@ -853,7 +984,7 @@ void open() {
 }
 
 void start() {
-	if(exchange(is_wanted, true))
+	if(exchange(is_wanted, true) || bus) // a pairing may still have it open
 		return;
 	retry_delay = k_first_retry;
 	open();
@@ -862,7 +993,12 @@ void start() {
 void stop() {
 	is_wanted = false;
 	Timer::cancel(retry_timer);
-	close();
+	if(job == 0) {
+		close();
+		return;
+	}
+	stop_scan(true); // process() closes it once the pairing has ended
+	notify();
 }
 
 bool is_active() {
@@ -887,12 +1023,21 @@ void process() {
 		Log::logger(Log::LogLevel::Warning, "Bluetooth: bus failed: {}", strerror(-r));
 		close();
 		Timer::cancel(retry_timer);
-		retry_timer = Timer::push(retry_delay, open, 0.f);
+		if(is_wanted)
+			retry_timer = Timer::push(retry_delay, open, 0.f);
 		if(listener)
-			listener(Update::State | Update::Devices);
+			listener(Update::State | Update::Devices | Update::Prompt);
+		tell_news();
 		return;
 	}
 	notify();
+	if(!is_wanted && job == 0)
+		close();
+	tell_news();
+}
+
+void set_pairing_listener(void (*l)(Pairing, const Device&)) {
+	pairing_listener = l;
 }
 
 void set_listener(void (*l)(Update)) {
@@ -903,7 +1048,13 @@ State get_state() {
 	Status status{Status::Unavailable};
 	if(bus && has_owner && adapter[0] != '\0')
 		status = is_powered ? Status::On : Status::Off;
-	return {.status = status, .is_scanning = is_scanning};
+	return {
+		.status       = status,
+		.is_scanning  = is_scanning,
+		.is_switching = wanted_power.has_value(),
+		.is_loading   = bus && !has_loaded,
+		.has_service  = has_owner,
+	};
 }
 
 span<const Device> get_devices() {
@@ -914,10 +1065,50 @@ Error get_error() {
 	return error;
 }
 
+string_view get_error_address() {
+	return error_address[0] ? string_view{error_address.data(), error_address.size()} : string_view{};
+}
+
+Prompt get_prompt() {
+	const Entry* const e{ask == Ask::None ? nullptr : find_entry(pairing)};
+	if(!e)
+		return {};
+	return {.ask = ask, .name = e->get_name(), .code = code.data(), .typed = typed};
+}
+
+bool answer(string_view text) {
+	if(!question)
+		return false;
+	int r{};
+	if(ask == Ask::EnterPin) {
+		array<char, 17> pin{};
+		if(text.empty() || text.size() >= pin.size())
+			return false;
+		ranges::copy(text, pin.begin());
+		r = sd_bus_reply_method_return(question, "s", pin.data());
+		explicit_bzero(pin.data(), pin.size());
+	} else if(ask == Ask::EnterPasskey) {
+		uint32_t passkey{};
+		const auto [end, e]{from_chars(text.data(), text.data() + text.size(), passkey)};
+		if(e != errc{} || end != text.data() + text.size() || text.size() > 6)
+			return false;
+		r = sd_bus_reply_method_return(question, "u", passkey);
+	} else {
+		r = sd_bus_reply_method_return(question, "");
+	}
+	if(r < 0)
+		Log::logger(Log::LogLevel::Warning, "Bluetooth: answering failed: {}", strerror(-r));
+	drop_question(false);
+	sd_bus_flush(bus);
+	finish();
+	return true;
+}
+
 void set_enabled(bool is_enabled) {
-	if(!bus || adapter[0] == '\0')
+	if(!bus || adapter[0] == '\0' || wanted_power)
 		return;
-	error = Error::None;
+	error         = Error::None;
+	error_address = {};
 	if(is_enabled && is_blocked && !unblock_rfkill())
 		fail(Error::Blocked);
 	else {
@@ -931,7 +1122,8 @@ void set_enabled(bool is_enabled) {
 void refresh() {
 	if(get_state().status != Status::On)
 		return;
-	error = Error::None;
+	error         = Error::None;
+	error_address = {};
 	Timer::cancel(scan_timer);
 	scan_timer = Timer::push(k_scan_duration, on_scan_timeout, 0);
 	if(!is_scanning) {
@@ -956,18 +1148,40 @@ void connect(string_view address) {
 	bool is_sent{};
 	if(e->is_paired)
 		is_sent = send_connect(*e);
-	else if(const uint64_t key{pack(address)}; register_agent(key)) {
+	else if(agent_slot) { // one at a time, as there is one question at a time
+		fail(Error::Busy, e);
+		finish();
+		return;
+	} else if(const uint64_t key{pack(address)}; register_agent(key)) {
 		// Discovery slows pairing down and is no longer needed.
 		stop_scan(true);
 		const Path path{device_path(*e)};
 		is_sent = call(path.data(), k_device_iface, "Pair", on_paired, tag(key), k_pair_timeout_us, "");
-		if(!is_sent)
+		if(is_sent)
+			job = key;
+		else
 			drop_agent(true);
 	}
+	e->is_canceled = false;
 	if(is_sent)
 		set_busy(*e, true);
 	else
-		fail(Error::Failed);
+		fail(Error::Failed, e);
+	finish();
+}
+
+void cancel(string_view address) {
+	Entry* const e{bus ? find_entry(address) : nullptr};
+	if(!e || !e->is_busy || e->is_connected)
+		return;
+	const Path path{device_path(*e)};
+	e->is_canceled = true;
+	if(pairing == pack(address)) {
+		drop_question(true);
+		call(path.data(), k_device_iface, "CancelPairing", nullptr, nullptr, 0, "");
+	} else {
+		call(path.data(), k_device_iface, "Disconnect", nullptr, nullptr, 0, "");
+	}
 	finish();
 }
 
@@ -979,7 +1193,7 @@ void disconnect(string_view address) {
 	if(call(path.data(), k_device_iface, "Disconnect", on_disconnected, tag(pack(address)), 0, ""))
 		set_busy(*e, true);
 	else
-		fail(Error::Failed);
+		fail(Error::Failed, e);
 	finish();
 }
 

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 
+#include "app/views/widgets.hpp"
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
 #include "scene/animation.hpp"
@@ -190,6 +191,34 @@ void set_switch(Object::Context& ctx, Handle track, bool is_on, bool should_anim
 			ctx.set_prop(knob, Prop::X, x);
 		}
 	}
+}
+
+Handle make_action(Object::Context& ctx, Handle parent, float width, FontHandle font, const Color& color, string_view label, Object::EventCallback on_click) {
+	const Handle button{make_button(ctx, parent, {.width_ = width, .height_ = k_action}, k_action / 2.f, Style::Filled, on_click)};
+	const Handle text{Widgets::make_text(ctx, button, font, color)};
+	ctx.text(text).set_text(label);
+	return text;
+}
+
+Note make_note(Object::Context& ctx, Handle parent, FontHandle title_font, FontHandle text_font) {
+	const Handle box{ctx.create_group(parent)};
+	ctx.set_layout(box,
+		{.padding_ = {.bottom_ = k_button}, // the middle of the page, not of what is under the header
+		 .spacing_ = 4.f,
+		 .dir_     = Object::Direction::Column,
+		 .align_   = Object::Alignment::Center,
+		 .justify_ = Object::Justify::Center});
+	ctx.set_size_mode(box, Object::Axis::Horizontal, Object::SizeMode::Grow);
+	ctx.set_size_mode(box, Object::Axis::Vertical, Object::SizeMode::Grow);
+	ctx.set_visible(box, false);
+	return {.box_ = box, .title_ = Widgets::make_text(ctx, box, title_font, k_primary), .text_ = Widgets::make_text(ctx, box, text_font, k_secondary)};
+}
+
+void set_note(Object::Context& ctx, const Note& note, string_view title, string_view text) {
+	ctx.set_visible(note.box_, !title.empty());
+	ctx.text(note.title_).set_text(title);
+	ctx.text(note.text_).set_text(text);
+	ctx.set_visible(note.text_, !text.empty());
 }
 
 }

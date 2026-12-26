@@ -107,7 +107,7 @@ later. DESIGN section 2 puts critical first. It also looks exactly like an ordin
 Should be: it replaces the card at once, the ordinary one waits, and it has a red or orange picture.
 Where: `on_message()` in `notification_view.cpp` shows the next card only `if(!current)`. Picture: `s24.png`.
 
-### UX-06 · P1 · FIXED for Wi-Fi on `wifi`, Bluetooth is open · rows move under the pointer, so you pick the wrong one
+### UX-06 · P1 · FIXED on `wifi` and `bluetooth` · rows move under the pointer, so you pick the wrong one
 Wi-Fi: an error line ("This network needs a saved profile") pushes the list down by 17 px. The next click, where "Old Router WEP" had been, chose
 "WPA3 Only". Bluetooth: a device that gets paired jumps up the list, and another one lands under the pointer.
 Should be: the message goes into the row it is about, and the order stays until the pointer leaves the list. Related: roadmap 6 and 7.
@@ -123,7 +123,7 @@ Measured over white. Small text needs 4.5:1. Default tint: main text 4.2, second
 Affected: section names, "Connected", the date, "Updated 2 min ago", locks, weekends. Same problem as M-055 and M-111, now with numbers.
 Should be: a darker tint when it is bright behind, and secondary text at 80 % or more. Roadmap 10 should move up.
 
-### UX-09 · P1 · gap · the Bluetooth page is blank when Bluetooth is off or missing
+### UX-09 · P1 · FIXED on `bluetooth` · the Bluetooth page is blank when Bluetooth is off or missing
 Off, and with no adapter at all: a tall empty panel with a switch. No words, and without an adapter the switch still looks usable.
 Should be: "Bluetooth is off" with the switch, "No Bluetooth adapter" without it, and a panel only as high as that. Picture: `s23.png`.
 
@@ -148,7 +148,7 @@ Should be: Esc is always one step back. Where: `handle_key()` in `state_manager.
 The lock is hidden for saved networks, so "Home Fiber 5G" and an open café network look the same. That is a safety question.
 Should be: the lock always means "protected"; saved ones get a word or a check. Where: `set_visible(r.lock, …)` in `cc_wifi.cpp`.
 
-### UX-14 · P2 · bug · Control Center says "off" for a moment every time it opens
+### UX-14 · P2 · FIXED on `bluetooth` · Control Center says "off" for a moment every time it opens
 Wi-Fi and Bluetooth appear with a line through them on a blue circle and only then turn on, though both were on all along (`f_3.png` to `f_6.png`).
 Should be: open in the true state. The animation belongs to a click only.
 
@@ -164,7 +164,7 @@ Should be: 4 above, 6 below, and scrolling down goes up in time. Where: `timer_v
 ### UX-17 · P2 · design · the password page keeps the height of the list
 One field at the top of a 420 px panel, more than half of it empty. DESIGN section 3: "Height follows content". Shrink it, as Weather's city page does.
 
-### UX-18 · P2 · design · the Bluetooth and Wi-Fi pages say the same thing three times
+### UX-18 · P2 · FIXED for Bluetooth on `bluetooth`, Wi-Fi is open · the Bluetooth and Wi-Fi pages say the same thing three times
 Heading "Connected", line "Connected · 82%", button "Disconnect". Wi-Fi: "Current Network", "Connected" and a check.
 Should be: no "Connected" line, only "82 %"; and the button shows when you point at the row. DESIGN 1.6: "If in doubt, remove it".
 
@@ -193,7 +193,7 @@ DESIGN section 8 says that it stays for 8 s after a pause. Pause, Esc: only the 
 ### UX-25 · P2 · gap · a running timer cannot be seen while Control Center is open
 The ball goes into the page and nothing in the page shows it. A ringing timer does get a row at the bottom; give a running one the same small row.
 
-### UX-26 · P2 · design · a card for something you just did yourself
+### UX-26 · P2 · FIXED on `bluetooth` · a card for something you just did yourself
 "JBL Flip 6 Connected" came seconds after it had been connected, and shown as connected, on the Bluetooth page. Drop the card if that page showed it.
 
 ### UX-27 · P2 · gap · waiting notifications give no sign
@@ -237,7 +237,7 @@ Typing "paris" shows nothing until Return. Search by itself after a short pause,
 Clock and Notifications have one switch each, Advanced two rows. Clock could go into Glance, and Advanced into About. Notifications still says "The pill opens
 for them", but since `inbox` they are a card at the top right.
 
-### UX-39 · P3 · design · switches wait for the system before they move
+### UX-39 · P3 · FIXED for Bluetooth on `bluetooth`, Wi-Fi is open · switches wait for the system before they move
 With a Bluetooth service that took 0.4 s, the switch stayed blue until the answer. It should move at once and go back if it fails. Law: Doherty.
 
 ### Which rules are broken where
@@ -265,6 +265,11 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 - Not literally every pixel: a click every 31 px in Control Center and the player and every 38 px on Bluetooth, and the buttons by hand elsewhere.
 
 ## Open
+
+### M-173 · P2 · open · Bluetooth: what was not watched, and what is missing
+UNVERIFIED on 2026-12-26: every real device, as pairing or disconnecting one needs the director's yes. Watched only against `tools/mock_bluez.py`.
+Missing: only the first adapter is used; a phone cannot start the pairing from its side; a pairing nobody answers ends after 60 to 90 s (not waited for).
+Lesson: `cmake --install build/v2-asan` writes over `build/v2-prefix`. Start `build/v2-asan/angland` itself, and never install it.
 
 ### M-172 · P2 · open · Wi-Fi: what was not watched, and what is missing
 UNVERIFIED on 2026-12-25: a real network, iwd (not installed, no stand-in; a saved network is now tried twice before it asks), and Bluetooth finding a lost
@@ -336,8 +341,7 @@ Each gets its own M-number here when work on it starts. First: MF-01 (settings o
 Found: 2026-12-25, lead, from 15 screenshots at scale 1 and 2.
 Fixed on `visuals`: the muted speaker was half erased by its slash and changed size; the popup said "100%" with a bright ring while muted, and
 was 33 px wider than the clock with nothing in the middle; the calendar's title stood 6 px off the other pages; one message was centered.
-Still open, each with its own roadmap item: secondary text over bright windows (M-055, `contrast`); the Bluetooth page keeps empty space under a
-short list (`bluetooth`); names cut at 80 px in the Wi-Fi and Bluetooth capsules (M-056, `wifi`); old README pictures (M-121).
+Still open, each with its own roadmap item: secondary text over bright windows (M-055, `contrast`); names cut at 80 px in the Wi-Fi and Bluetooth capsules (M-056, `wifi`); old README pictures (M-121).
 
 ### M-155 · P2 · untested · choosing real sound devices
 Found: 2026-12-25, lead. Seen in the rig with invented outputs and microphones: choosing, both mutes, unplugging the one in use, none at all, rapid
@@ -918,7 +922,9 @@ Fixed 2026-12-23: the director installed `vulkan-headers`; a clean configure and
 Found: 2026-12-23, completeness judge
 What happens: M-008 was measured with nearly silent output. Repeat with music playing, when the user is not on a call.
 
-### M-016 · P1 · gap · Bluetooth pairing never asks the user
+### M-016 · P1 · closed · Bluetooth pairing never asks the user
+Closed 2026-12-26 on `bluetooth`: against `tools/mock_bluez.py` a number to compare, a code to type on the device, a PIN, a passkey and a device without
+a code each asked first, and nothing paired before the answer (`build/rig/bt_page.sh BIN ask`, ask2, ask3, ask4). No code in the log. Real devices: M-173.
 Found: 2026-12-23, completeness judge; confirmed by the lead in the code, not on hardware
 Where: `src/backend/bluetooth/bluetooth.cpp`, `k_agent_vtable` and `register_agent()`
 What happens: the agent registers as `NoInputNoOutput`, answers every PIN request with `0000`, rejects passkey entry, drops

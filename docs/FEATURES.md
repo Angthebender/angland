@@ -20,7 +20,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Volume and brightness HUD | yes | yes | yes | Restyle | 5 |
 | Charging, unplugged, low battery | yes | part | yes | Complete; hide on desktops with no battery | 5 |
 | Wi-Fi list, join, forget | yes | yes | no | Done in v2 | 5 |
-| Bluetooth list, pair, connect | yes | part: no PIN prompts or forget | ? | Finish every state, add PIN prompts | 5 |
+| Bluetooth list, pair, connect | yes | yes, with codes, PIN and forget | ? | Try it with real devices (M-173) | 5 |
 | Device-connected card with battery | yes | no | ? | Bluetooth, USB and headphone jack; 22 icons, one per AirPods model, own choice in Settings | 5 |
 | Ethernet and VPN status | no | no | no | Show; VPN toggle for saved profiles | 5 |
 | Night Light | yes | toggle looks like a stub | no | Wire to `hyprsunset` | 5 |
@@ -57,7 +57,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 - Never leave a spinner running forever. Every action has a timeout.
 
 ### Bluetooth
-- Backend: BlueZ over D-Bus. Already exists in `src/backend/bluetooth`, including a pairing agent.
+- Backend: BlueZ over D-Bus. In `src/backend/bluetooth`, including a pairing agent that asks the user. A pairing goes on when the panel closes, and the pill tells how it ended.
 - Pairing kinds: just works, confirm a 6-digit number, enter a PIN, show a passkey. Test each kind you have hardware for.
 - Rows show type icon, name, state and battery when reported.
 - Headphones connecting shows a compact card: icon left, battery ring right, about 2.5 s.

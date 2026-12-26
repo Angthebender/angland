@@ -116,9 +116,9 @@ I also wanted to find out what Claude can do. This is what it got me.
 
 </td>
 <td width="50%" valign="top">
-<img src="docs/images/bluetooth.webp" width="100%" alt="The Bluetooth page">
+<img src="docs/images/bluetooth.webp" width="100%" alt="The Bluetooth page: headphones at 82 %, a game controller, and a keyboard and a phone to pair with">
 
-**Bluetooth**<br>Connect, pair and see the battery. The pill tells you when headphones, a controller or a USB device arrives.
+**Bluetooth**<br>Connect, pair, forget and see the battery. It shows the code, and nothing pairs before you say yes. The pill tells you when headphones, a controller or a USB device arrives.
 
 </td>
 </tr>

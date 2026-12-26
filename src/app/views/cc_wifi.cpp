@@ -36,7 +36,6 @@ constexpr size_t k_max_login{253};
 constexpr float  k_sign_in_width{72.f};
 constexpr float  k_sign_in_height{28.f};
 constexpr float  k_more{26.f}; // opens the details of a row
-constexpr float  k_action{32.f};
 constexpr float  k_gone{.4f}; // opacity of a network that went away under the pointer
 constexpr float  k_text_max{Panel::k_content - k_slot - k_mark - k_more - k_row_end - 34.f};
 constexpr float  k_status_max{Panel::k_content - k_slot - k_mark - Panel::k_chevron - k_row_end - 48.f};
@@ -54,7 +53,7 @@ struct Nodes {
 	Handle track_{};
 	Handle current_label_{}, current_row_{}, current_icon_{}, current_name_{}, current_status_{}, current_more_{};
 	Handle others_header_{}, viewport_{}, list_{}, scan_icon_{}, scan_text_{}, rest_{};
-	Handle note_{}, note_title_{}, note_text_{};
+	Panel::Note note_{};
 
 	Handle prompt_{}, prompt_label_{}, message_{};
 	Handle user_box_{}, password_box_{}, verify_row_{}, verify_{}, join_label_{};
@@ -184,10 +183,7 @@ void update_note(const Wifi::State& st) {
 		title = st.is_scanning ? "Looking for Networks…" : st.ssid.empty() ? "No Networks" : "No Other Networks";
 		text  = st.is_scanning ? "" : "None is in range right now.";
 	}
-	context->set_visible(n.note_, !title.empty());
-	context->text(n.note_title_).set_text(title);
-	context->text(n.note_text_).set_text(text);
-	context->set_visible(n.note_text_, !text.empty());
+	Panel::set_note(*context, n.note_, title, text);
 }
 
 string_view describe(Wifi::Error e, string_view ssid) {
@@ -633,11 +629,7 @@ void build_current() {
 }
 
 Handle make_action(Handle parent, float width, const Color& color, string_view label, Object::EventCallback on_click) {
-	const Handle button{
-		Panel::make_button(*context, parent, {.width_ = width, .height_ = k_action}, k_action / 2.f, Panel::Style::Filled, on_click)};
-	const Handle text{Widgets::make_text(*context, button, fonts.caption_font, color)};
-	context->text(text).set_text(label);
-	return text;
+	return Panel::make_action(*context, parent, width, fonts.caption_font, color, label, on_click);
 }
 
 void build_details() {
@@ -649,20 +641,6 @@ void build_details() {
 	n.use_label_    = make_action(row, k_half, Panel::k_primary, {}, on_use_click);
 	n.forget_label_ = make_action(row, k_half, Panel::k_red, "Forget", on_forget_click);
 	context->set_visible(n.details_, false);
-}
-
-void build_note() {
-	n.note_ = context->create_group(n.content_);
-	context->set_layout(n.note_,
-		{.padding_ = {.bottom_ = Panel::k_button}, // the middle of the page, not of what is under the header
-		 .spacing_ = 4.f,
-		 .dir_     = Object::Direction::Column,
-		 .align_   = Object::Alignment::Center,
-		 .justify_ = Object::Justify::Center});
-	context->set_size_mode(n.note_, Object::Axis::Horizontal, Object::SizeMode::Grow);
-	context->set_size_mode(n.note_, Object::Axis::Vertical, Object::SizeMode::Grow);
-	n.note_title_ = Widgets::make_text(*context, n.note_, fonts.label_font, Panel::k_primary);
-	n.note_text_  = make_label(n.note_, {});
 }
 
 void build_prompt() {
@@ -740,7 +718,7 @@ void build_others() {
 	}
 	n.rest_ = make_label(n.list_, {});
 	context->set_visible(n.rest_, false);
-	build_note();
+	n.note_ = Panel::make_note(*context, n.content_, fonts.label_font, fonts.caption_font);
 }
 
 }

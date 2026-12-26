@@ -31,8 +31,9 @@ struct Device {
 };
 
 struct Alert {
-	Device device_{};
-	bool   is_connected_{};
+	Device      device_{};
+	bool        is_connected_{};
+	std::string note_{}; // said in place of the state
 };
 
 class Tracker {

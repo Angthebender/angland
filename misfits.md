@@ -130,7 +130,7 @@ reproduce, write that down next to it and move on. Do not "fix" it blind.
   wayland-protocols, so no library is added. Set it again on every enter.
 - **Check:** in the rig, move from a text field to the pill and take a screenshot with the pointer.
 
-### [ ] MF-13 · bluetooth · leaving the page cancels a pairing without a word · READ
+### [x] MF-13 · bluetooth · leaving the page cancels a pairing without a word · FIXED 2026-12-26 on `bluetooth` (watched; still only the first adapter, M-173)
 - **Where:** `src/backend/bluetooth/bluetooth.cpp:831` (`stop`)
 - **What happens:** the pill closes when the user looks at the phone, and the pairing ends. Only the first adapter is ever used, too.
 - **Fix:** keep the bus until the pairing has ended, and tell the result in the pill. Do it together with M-016.

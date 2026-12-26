@@ -77,7 +77,7 @@ StateSize size_of(StateType t) {
 		case StateType::Wifi:
 			return {.width_ = to_px(CcWifi::k_width), .height_ = to_px(CcWifi::k_height), .radius_ = CcWifi::k_radius};
 		case StateType::Bluetooth:
-			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::k_height), .radius_ = CcBT::k_radius};
+			return {.width_ = to_px(CcBT::k_width), .height_ = to_px(CcBT::get_height()), .radius_ = CcBT::k_radius};
 		case StateType::Sound:
 			return {.width_ = to_px(SoundView::k_width), .height_ = to_px(SoundView::get_height()), .radius_ = SoundView::k_radius};
 		case StateType::Calendar:
