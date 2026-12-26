@@ -41,6 +41,9 @@ void refresh_plugins();
 /// @brief Returns the page that belongs to what Glance shows at `x`, or nullopt.
 [[nodiscard]] std::optional<StateType> get_page_at(float x);
 
+/// @brief Returns true if Glance shows the brightness at `x`, so that scrolling there is meant for it.
+[[nodiscard]] bool is_on_brightness(float x);
+
 /// @brief Returns true if the page would take the cover over from the player.
 [[nodiscard]] bool takes_parts(StateType page);
 

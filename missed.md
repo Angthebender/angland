@@ -266,6 +266,11 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-175 · P3 · open · brightness: what was not watched
+UNVERIFIED on 2026-12-26: a real backlight (this computer has none, see M-054) and how the dimmed picture looks, because a screenshot is taken
+before the monitor's color matrix. Watched in the rig with `build/rig/bright.sh`: the icon, the popup, both ends, the slider, and the matrix
+that Hyprland was sent, 0.96 down to 0.21 and back, with the control given back at 100 %. On an OLED or HDR screen it was not tried.
+
 ### M-174 · P2 · open · on the director's real desktop it takes 72 MB, not the 45 the README said
 Found: 2026-12-26, lead, `scripts/perf.sh idle 60` on v2 (dcab02e) after 5.5 h with glass, calendars and Glance: 0.20 %, 71.5 MB, 14 wakeups/s. The heap is
 18 MB (about 8 in the rig), `nvidiactl` 17, the driver's libraries 18. Not known: what fills the heap, and whether it keeps growing. Look again later.

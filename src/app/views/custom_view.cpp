@@ -56,6 +56,13 @@ constexpr array<string_view, 4> k_volume_waves{
 };
 constexpr string_view k_volume_muted{"custom-icons/volume-mute.png"};
 
+// The rays grow with the light; the sun itself stays.
+constexpr array<string_view, 3> k_suns{
+	"custom-icons/brightness-1.png",
+	"custom-icons/brightness-2.png",
+	"custom-icons/brightness-3.png",
+};
+
 constexpr uint8_t k_busy_warning{80};
 constexpr uint8_t k_busy_error{95};
 constexpr uint8_t k_battery_warning{20};
@@ -150,7 +157,7 @@ struct CachedApp {
 Object::Context*  context{};
 FontHandle        font{};
 Handle            row{};
-Item              cpu{}, memory{}, battery{}, weather{}, volume{};
+Item              cpu{}, memory{}, battery{}, weather{}, volume{}, brightness{};
 string            weather_sprite{}; // what weather.sprite_ points to
 Workspaces        workspaces{};
 PluginItems       plugins{};
@@ -347,6 +354,22 @@ void show_volume() {
 		load_icon(volume);
 	}
 	show(volume, format("{}%", lround(v->level_ * 100.f)), v->is_muted_ ? Level::Faded : Level::Normal);
+}
+
+void show_brightness() {
+	if(!brightness.group_)
+		return;
+	const auto b{SysInfo::get_brightness()};
+	context->set_visible(brightness.group_, b.has_value());
+	if(!b)
+		return;
+	const size_t      step{min(static_cast<size_t>(clamp(*b, 0.f, 1.f) * static_cast<float>(k_suns.size())), k_suns.size() - 1)};
+	const string_view sprite{k_suns[step]};
+	if(brightness.sprite_ != sprite) {
+		brightness.sprite_ = sprite;
+		load_icon(brightness);
+	}
+	show(brightness, format("{}%", lround(*b * 100.f)), Level::Normal);
 }
 
 // "Thu Dec 24  9:41 am", in the order of the Mac's menu bar.
@@ -551,19 +574,31 @@ void show_all() {
 	show_battery();
 	show_weather();
 	show_volume();
+	show_brightness();
 	show_clock();
 }
 
-// The volume keys and the charger show at once, however seldom the readings are updated.
+// The volume and brightness keys and the charger show at once, however seldom the readings are updated.
 void on_sysinfo(SysInfo::Update u) {
-	if(!row || !(SysInfo::has_flag(u, SysInfo::Update::Volume) || SysInfo::has_flag(u, SysInfo::Update::Power)))
+	if(!row || !(SysInfo::has_flag(u, SysInfo::Update::Volume) || SysInfo::has_flag(u, SysInfo::Update::Power) ||
+				   SysInfo::has_flag(u, SysInfo::Update::Brightness)))
 		return;
-	if(!volume.group_ && !battery.group_)
+	if(!volume.group_ && !battery.group_ && !brightness.group_)
 		return;
 	show_volume();
+	show_brightness();
 	show_battery();
 	relayout();
 	Island::request_redraw(true);
+}
+
+// Half of the gap on either side belongs to an item.
+bool is_on(const Item& item, float x) {
+	if(!row || !item.group_)
+		return false;
+	const float margin{Settings::get_settings().custom_gap_ * .5f};
+	const Frame area{context->get_absolute_frame(item.group_)};
+	return x >= area.x_ - margin && x < area.x_ + area.width_ + margin;
 }
 
 void on_tick();
@@ -667,6 +702,10 @@ void start(Object::Context& ctx, Handle page, FontHandle arg_font, void (*arg_on
 			case Settings::CustomItem::Music:
 				make_music();
 				break;
+
+			case Settings::CustomItem::Brightness:
+				brightness = make_item(k_suns.back());
+				break;
 		}
 	}
 
@@ -699,6 +738,7 @@ void stop() {
 	battery    = {};
 	weather    = {};
 	volume     = {};
+	brightness = {};
 	music      = {};
 	workspaces = {};
 	// Moved out so their strings are freed; assigning {} would keep the buffers.
@@ -754,20 +794,19 @@ string get_plugin_at(float x) {
 	return row ? plugins.get_at(x, Settings::get_settings().custom_gap_ * .5f) : string{};
 }
 
+bool is_on_brightness(float x) {
+	return is_on(brightness, x);
+}
+
 optional<StateType> get_page_at(float x) {
-	const float margin{Settings::get_settings().custom_gap_ * .5f};
-	const auto  is_on = [&](const Item& item) {
-		if(!row || !item.group_)
-			return false;
-		const Frame area{context->get_absolute_frame(item.group_)};
-		return x >= area.x_ - margin && x < area.x_ + area.width_ + margin;
-	};
-	if(has_weather() && is_on(weather))
+	if(has_weather() && is_on(weather, x))
 		return StateType::Weather;
-	if(is_on(cpu) || is_on(memory))
+	if(is_on(cpu, x) || is_on(memory, x))
 		return StateType::Activity;
-	if(is_on(volume))
+	if(is_on(volume, x))
 		return StateType::Sound;
+	if(is_on(brightness, x))
+		return StateType::ControlCenter;
 	return nullopt;
 }
 

@@ -139,6 +139,8 @@ uint32_t        ctm_global{};
 uint32_t        ctm_version{};
 bool            is_ctm_blocked{};
 float           warmth_now{};
+float           dimming_now{1.f};
+constexpr float k_darkest{.2f}; // of the signal, a few percent of the light
 constexpr float k_warm_green_cut{.2f}; // about 4000 K together
 constexpr float k_warm_blue_cut{.4f};
 
@@ -210,7 +212,7 @@ bool                       is_blur_shaped{false};
 vector<Liquid::Box>        blur_scratch{};
 
 void ctm_blocked(void*, hyprland_ctm_control_manager_v1*) {
-	Log::logger(Log::LogLevel::Warning, "Another program controls the screen colors, Night Mode has no effect");
+	Log::logger(Log::LogLevel::Warning, "Another program controls the screen colors, Night Mode and dimming have no effect");
 	is_ctm_blocked = true;
 }
 
@@ -936,12 +938,12 @@ void drop_closed_outputs() {
 }
 
 // Brings the surfaces in line with the monitors that exist.
-void apply_warmth();
+void apply_colors();
 
 void sync_outputs() {
 	has_monitor_change = false;
-	if(warmth_now > 0.f)
-		apply_warmth(); // a new monitor starts neutral
+	if(ctm_manager)
+		apply_colors(); // a new monitor starts neutral
 	for(const auto& o : outputs)
 		o->is_closed |= is_card(*o); // it is opened again where the island is then
 	drop_closed_outputs();
@@ -969,10 +971,10 @@ void sync_outputs() {
 	has_pending_redraw = true;
 }
 
-void apply_warmth() {
+void apply_colors() {
 	if(ctm_global == 0)
 		return;
-	if(warmth_now <= 0.f) {
+	if(warmth_now <= 0.f && dimming_now >= 1.f) {
 		ctm_manager.reset(); // puts every monitor back
 		is_ctm_blocked = false;
 		return;
@@ -986,10 +988,11 @@ void apply_warmth() {
 	}
 	if(is_ctm_blocked)
 		return;
-	const auto cut = [](float share) { return wl_fixed_from_double(1. - static_cast<double>(share * warmth_now)); };
+	const float light{k_darkest + (1.f - k_darkest) * dimming_now};
+	const auto  cut = [light](float share) { return wl_fixed_from_double(static_cast<double>(light * (1.f - share * warmth_now))); };
 	for(const Monitor& m : monitors)
 		hyprland_ctm_control_manager_v1_set_ctm_for_output(ctm_manager.get(), m.output.get(),
-			wl_fixed_from_int(1), 0, 0,
+			cut(0.f), 0, 0,
 			0, cut(k_warm_green_cut), 0,
 			0, 0, cut(k_warm_blue_cut));
 	hyprland_ctm_control_manager_v1_commit(ctm_manager.get());
@@ -1426,7 +1429,12 @@ bool can_set_warmth() {
 
 void set_warmth(float warmth) {
 	warmth_now = clamp(warmth, 0.f, 1.f);
-	apply_warmth();
+	apply_colors();
+}
+
+void set_dimming(float brightness) {
+	dimming_now = clamp(brightness, 0.f, 1.f);
+	apply_colors();
 }
 
 bool has_pending_work(bool is_animating) {

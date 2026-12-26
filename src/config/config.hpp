@@ -23,10 +23,11 @@ enum class CustomItem : uint8_t {
 	Clock, // date and time
 	Volume,
 	Music, // cover and visualizer, while there is a player
+	Brightness,
 };
 
 /// @brief Number of CustomItem values; anything at or above it is invalid.
-inline constexpr uint8_t k_custom_item_count{9};
+inline constexpr uint8_t k_custom_item_count{10};
 
 /// @brief Allowed range of the custom page refresh interval, in seconds.
 inline constexpr uint16_t k_custom_interval_min{1};
@@ -129,7 +130,7 @@ struct AnglandConfig {
 	// binding keys changes the user's session.
 	std::vector<Shortcut> shortcuts{};
 	// Custom page items, left to right.
-	std::vector<CustomItem> custom_items{CustomItem::Cpu, CustomItem::Ram, CustomItem::Battery};
+	std::vector<CustomItem> custom_items{CustomItem::Cpu, CustomItem::Ram, CustomItem::Battery, CustomItem::Brightness};
 	// Seconds between custom page refreshes; every item refreshes on the same tick.
 	uint16_t custom_interval{1};
 	// Most workspaces the custom page shows; past it, a window centered on the active one.

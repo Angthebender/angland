@@ -67,6 +67,8 @@ inside it. When it leaves, the island returns to what it was showing.
 - **Wallpaper:** the pictures of one folder in two columns, 164 x 92. The one in use has a 3 px accent ring and a check, both of
   which spring to the next choice. The new wallpaper spreads from the island. The page stays open, to try another.
 - A page's back button leads to where it was opened: Control Center, or the pill.
+- **Brightness:** a sun in Glance whose rays fade as it gets darker, and a slider in Control Center. Without a backlight the picture itself
+  is dimmed through Hyprland's color control, together with Night Mode, down to a fifth of the signal; it is back when the island ends.
 - **Workspaces in Glance** are dots: 4 px and faint when empty, 6 px with windows. The one in use opens into a 26 x 22 capsule with its
   number. An app that wants something turns its workspace's dot accent blue, 8 px, with one small bounce; a visit answers it.
   Every dot has 8 px of room, so nothing beside them moves.
@@ -314,7 +316,7 @@ Playing but silent: the same dots without redraws, until sound returns.
 | Click clock | Open Control Center |
 | Click outside or Escape | Close |
 | Horizontal drag or two-finger swipe | Change page, or skip track when music shows (setting) |
-| Scroll on the pill | Volume, 5 % a notch; past the end it stretches. Panels ignore it |
+| Scroll on the pill | Volume, 5 % a notch; past the end it stretches. On the sun in Glance: brightness. Panels ignore it |
 | Middle-click the pill | Mute |
 | Right-click | Settings |
 | Drag the pill up | Hide. Resting the pointer at the top edge for 120 ms brings it back |

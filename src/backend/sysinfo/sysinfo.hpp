@@ -76,6 +76,9 @@ void add_listener(Listener listener);
 /// @brief Removes a listener; no-op if it is not registered.
 void remove_listener(Listener listener);
 
+/// @brief Lets `apply` dim the picture where there is no backlight; brightness then starts at 1. Call it after init().
+void set_dimmer(void (*apply)(float level));
+
 // nullopt = source unavailable (no PipeWire / no backlight / no power_supply).
 /// @brief Returns current audio volume, or nullopt if unavailable.
 [[nodiscard]] std::optional<Volume> get_volume();

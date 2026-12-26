@@ -189,6 +189,10 @@ void set_keyboard_focusable(bool is_focusable);
 /// @brief Warms the colors of every monitor; 0 is neutral, 1 the warmest.
 void set_warmth(float warmth);
 
+/// @brief Darkens the picture of every monitor, for one without a backlight to turn down; 1 is untouched. It never goes
+/// black, and ends with the island. Needs the same color control as set_warmth().
+void set_dimming(float brightness);
+
 /// @brief Returns true if prepare_events() already took in something to act on, so waiting for the fd would miss it.
 [[nodiscard]] bool has_pending_work(bool is_animating);
 

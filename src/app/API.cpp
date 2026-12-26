@@ -183,6 +183,8 @@ void init() {
 	Log::logger(Log::LogLevel::Debug, "Media initialized successfully");
 
 	SysInfo::init();
+	if(Wayland::can_set_warmth())
+		SysInfo::set_dimmer(Wayland::set_dimming); // a desktop has no backlight
 	Log::logger(Log::LogLevel::Debug, "Sysinfo initialized successfully");
 
 	start_privacy();

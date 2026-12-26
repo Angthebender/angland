@@ -579,6 +579,10 @@ optional<StateType> get_page_at(float x) {
 	return s && s->page_ == StateType::Custom ? CustomView::get_page_at(x) : nullopt;
 }
 
+bool is_on_brightness(float x) {
+	return s && s->page_ == StateType::Custom && CustomView::is_on_brightness(x);
+}
+
 bool takes_parts(StateType page) {
 	return page == StateType::Clock && is_playing();
 }
