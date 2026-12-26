@@ -36,6 +36,8 @@
 #include "app/weather.hpp"
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/privacy/privacy.hpp"
+#include "backend/screens.hpp"
+#include "backend/session/session.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/timer.hpp"
@@ -360,6 +362,8 @@ void shutdown() {
 	WmInfo::stop();
 	CompositorEffects::stop();
 	Timer::shutdown();
+	Session::stop();
+	Screens::shutdown();
 	Text::shutdown();
 	Renderer::shutdown();
 	Wayland::shutdown();

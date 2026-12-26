@@ -28,6 +28,7 @@
 #include "app/views/sound_view.hpp"
 #include "app/views/music_player.hpp"
 #include "app/views/notification_view.hpp"
+#include "app/views/power_view.hpp"
 #include "app/views/status_items.hpp"
 #include "app/views/swipe_view.hpp"
 #include "app/views/sysinfo.hpp"
@@ -72,6 +73,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
 		case StateType::Activity:
 			return {.width_ = to_px(ActivityView::k_width), .height_ = to_px(ActivityView::k_height), .radius_ = ActivityView::k_radius};
+		case StateType::Power:
+			return {.width_ = to_px(PowerView::k_width), .height_ = to_px(PowerView::k_height), .radius_ = PowerView::k_radius};
 		case StateType::Inbox:
 			return {.width_ = to_px(InboxView::k_width), .height_ = to_px(InboxView::get_height()), .radius_ = InboxView::k_radius};
 		case StateType::Wifi:
@@ -145,6 +148,7 @@ bool is_expended(StateType type) {
 		case StateType::Calendar:
 		case StateType::Weather:
 		case StateType::Wallpaper:
+		case StateType::Power:
 			return true;
 	}
 
@@ -384,6 +388,8 @@ void on_page_left();
 
 void on_inbox_clicked();
 
+void on_power_clicked();
+
 void on_swipe_page(const StateType page) {
 	resting_state = page;
 	Island::set_state(page);
@@ -421,6 +427,7 @@ void on_tool(const ToolsView::Tool tool) {
 		case ToolsView::Tool::Activity: return StateManager::switch_state(StateType::Activity);
 		case ToolsView::Tool::Controls: return StateManager::switch_state(StateType::ControlCenter);
 		case ToolsView::Tool::Settings: return Control::open_settings();
+		case ToolsView::Tool::Power: return StateManager::switch_state(StateType::Power);
 	}
 }
 
@@ -971,6 +978,7 @@ void start_view(const StateType state, const float delay) {
 					.on_weather_clicked = on_weather_clicked,
 					.on_sound_clicked = on_sound_clicked,
 					.on_inbox_clicked = on_inbox_clicked,
+					.on_power_clicked = on_power_clicked,
 					.on_settings_clicked = on_settings_clicked,
 				}
 				);
@@ -989,6 +997,9 @@ void start_view(const StateType state, const float delay) {
 				bg,
 				{.title_ = resources.title_, .label_ = resources.label_, .body_ = resources.artist_, .caption_ = resources.time_},
 				on_page_back);
+			break;
+		case StateType::Power:
+			PowerView::start(ctx, bg, resources.time_, on_page_left);
 			break;
 		case StateType::Inbox:
 			InboxView::start(ctx,
@@ -1115,6 +1126,9 @@ void stop() {
 		case StateType::Activity:
 			ActivityView::stop();
 			break;
+		case StateType::Power:
+			PowerView::stop();
+			break;
 		case StateType::Inbox:
 			InboxView::stop();
 			break;
@@ -1170,6 +1184,10 @@ void on_weather_clicked() {
 
 void on_inbox_clicked() {
 	StateManager::switch_state(StateType::Inbox);
+}
+
+void on_power_clicked() {
+	StateManager::switch_state(StateType::Power);
 }
 
 void on_page_left() {

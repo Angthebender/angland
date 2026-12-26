@@ -21,7 +21,9 @@ SettingsPage {
         glance: {title: "Glance", description: "Switch the pill between the time and Glance"},
         toggle: {title: "Hide or Show", description: "Slide the pill away, or bring it back"},
         mic: {title: "Mute Microphone", description: "Mute it, or turn it back on"},
-        settings: {title: "Settings", description: "Open this window"}
+        settings: {title: "Settings", description: "Open this window"},
+        power: {title: "Power Menu", description: "Open or close sleep, restart and shut down"},
+        blackout: {title: "Black Screen", description: "Turn the monitors off and nothing else"}
     })
     readonly property bool isLive: visible && Window.active
 

@@ -26,7 +26,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Night Light | yes | toggle looks like a stub | no | Wire to `hyprsunset` | 5 |
 | Silent / Do Not Disturb | yes | toggle looks like a stub | part | Holds back all but critical notifications | 6 |
 | Power profile | yes | no | no | `power-profiles-daemon` over D-Bus | 5 |
-| Power menu | yes | no | no | Build, with confirm | 5 |
+| Power menu | yes | no | no | Black screen, sleep, hibernate, restart, shut down; the last two ask first (director, 2026-12-26) | 5 |
 | Notifications | yes | no | yes | On, if no other service has the name; marks the app's workspace (director, 2026-12-25). No history yet | 6 |
 | Two activities at once | part | no | yes | Attached pill plus detached bubble | 6 |
 | Timer | yes | no | no | Build | 6 |

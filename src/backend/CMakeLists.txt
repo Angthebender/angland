@@ -1,6 +1,7 @@
 add_library(angland_platform STATIC
         app_info.cpp
         ipc.cpp
+        screens.cpp
         timer.cpp
         wayland.cpp
         effects/compositor_effects.cpp
@@ -15,6 +16,8 @@ add_library(angland_platform STATIC
         ${PROJECT_SOURCE_DIR}/third_party/wayland/tablet-v2-protocol.c
         ${PROJECT_SOURCE_DIR}/third_party/wayland/hyprland-ctm-control-v1-protocol.c
         ${PROJECT_SOURCE_DIR}/third_party/wayland/ext-background-effect-v1-protocol.c
+        ${PROJECT_SOURCE_DIR}/third_party/wayland/ext-idle-notify-v1-protocol.c
+        ${PROJECT_SOURCE_DIR}/third_party/wayland/wlr-output-power-management-unstable-v1-protocol.c
 )
 
 target_include_directories(angland_platform

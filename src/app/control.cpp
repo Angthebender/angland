@@ -30,6 +30,7 @@
 #include "app/island.hpp"
 #include "app/plugins.hpp"
 #include "app/state_manager.hpp"
+#include "app/views/power_view.hpp"
 #include "app/views/timer_view.hpp"
 #include "backend/calendar/ics.hpp"
 #include "backend/devices/devices.hpp"
@@ -107,6 +108,14 @@ void toggle_page(StateType state) {
 	StateManager::show(is_open ? StateManager::get_resting_state() : state);
 }
 
+void run_blackout(string_view) {
+	if(StateManager::is_hidden() || Island::get_state() != StateType::Power) {
+		StateManager::follow_focus();
+		StateManager::show(StateType::Power);
+	}
+	PowerView::darken();
+}
+
 struct DeviceArgument {
 	optional<Devices::Kind> kind_{}; // none for all of them
 	string_view             name_{};
@@ -178,6 +187,8 @@ constexpr array k_commands{
 	Command{"calendar", "open or close the calendar", [](string_view) { toggle_page(StateType::Calendar); }},
 	Command{"weather", "open or close the weather", [](string_view) { toggle_page(StateType::Weather); }},
 	Command{"wallpaper", "open or close the wallpapers", [](string_view) { toggle_page(StateType::Wallpaper); }},
+	Command{"power", "open or close the power menu: black screen, sleep, hibernate, restart, shut down", [](string_view) { toggle_page(StateType::Power); }},
+	Command{"blackout", "turn the monitors off and nothing else; any key or movement brings them back", run_blackout},
 	Command{"tools", "show the page of tools in the pill", [](string_view) {
 		StateManager::follow_focus();
 		StateManager::show(StateType::Tools);

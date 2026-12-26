@@ -17,10 +17,12 @@ enum class Tool : uint8_t {
 	Activity,
 	Controls,
 	Settings,
+	Power,
 };
 
 inline constexpr std::array k_tools{
-	Tool::Calendar, Tool::Weather, Tool::Timer, Tool::Wallpaper, Tool::Activity, Tool::Controls, Tool::Settings};
+	Tool::Calendar, Tool::Weather, Tool::Timer, Tool::Wallpaper, Tool::Activity, Tool::Controls, Tool::Settings,
+	Tool::Power};
 
 inline constexpr float k_button{30.f};
 inline constexpr float k_margin{(Widgets::k_page_height - k_button) / 2.f}; // the outer buttons sit in the round ends
