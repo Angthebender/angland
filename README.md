@@ -12,7 +12,7 @@ One small pill at the top of your screen. It opens when you need it and steps as
 
 <a href="docs/images/angland.mp4"><img src="docs/images/demo.webp" width="100%" alt="Angland in motion: the pill drops in, the volume stretches like rubber, Activity lists the programs, and a click spreads a new wallpaper"></a>
 
-[Watch the whole film](docs/images/angland.mp4) (44 seconds, with sound)
+[Watch the whole film](docs/images/angland.mp4) (36 seconds, with sound)
 
 </div>
 
