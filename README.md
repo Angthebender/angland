@@ -8,7 +8,7 @@
 
 One small pill at the top of your screen. It opens when you need it and steps aside when you don't.
 
-[Features](#features) · [Install](#install) · [Use it](#use-it) · [Plugins](#plugins) · [Settings](#settings) · [Help](#help)
+[Features](#features) · [Performance](#performance) · [What you need](#what-you-need) · [Install](#install) · [Use it](#use-it) · [Plugins](#plugins) · [Settings](#settings) · [Help](#help)
 
 <a href="docs/images/angland.mp4"><img src="docs/images/demo.webp" width="100%" alt="Angland in motion: the pill drops in, the volume stretches like rubber, Activity lists the programs, and a click spreads a new wallpaper"></a>
 
@@ -130,9 +130,9 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Out of the way.** Push the pill up to hide it. Rest the pointer at the top edge and it drops back in.
 - **Fullscreen.** Films and games get the screen to themselves; a ringing timer still comes through.
 - **Every monitor.** The island is where you work; the others show the time.
-- **Liquid Glass.** The edges bend and split the light behind them. This needs Hyprland with the hyprglass plugin and one line in
-  your config, which Settings gives you. Without it you get a clean blur.
-- **Light.** No browser and no script engine. At rest it uses 0 % CPU and about 45 MB of memory.
+- **Liquid Glass.** The edges bend and split the light behind them. This needs [one extra plugin](#liquid-glass); without it you get a
+  clean blur.
+- **Light.** No browser and no script engine inside. At rest it does nothing at all: [the numbers](#performance).
 
 ### Polished in version 2
 
@@ -147,17 +147,83 @@ I also wanted to find out what Claude can do. This is what it got me.
 - **Wi-Fi, finished.** See the password while you type, forget a network, and read what went wrong. Rows stay put under your pointer.
 - **Your settings are safe.** One wrong value in the file no longer costs you the others.
 
-**On the way:** battery and charging.
-
 > [!NOTE]
-> Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work. The login for
-> college networks was tested with a stand-in, not yet on a real campus.
+> Angland is young. It is built and tested on Arch Linux with Hyprland and an NVIDIA card; other setups may need work.
+
+## Performance
+
+| What it is doing | Processor | Memory |
+| --- | --- | --- |
+| **Resting, showing the time** | **0.0 %** | **39 to 43 MB** |
+| Hidden | 0.0 % | 43 MB |
+| Glance, with live processor and memory | 0.1 % | 38 MB |
+| Control Center open | 0.0 % | 39 MB |
+| Activity open, reading every program | 0.4 to 5 % | 39 to 43 MB |
+| Player open, the bars moving with loud music | 3 to 3.5 % | 44 MB |
+| **A real desktop**, 5½ hours after the start, Glance always on | 0.2 % | 72 MB |
+
+- **The processor is counted in percent of one core.** On the 16 threads of this computer, 3.5 % is about 0.2 % of the whole.
+- **Memory grows a little with use**, most of it inside the graphics driver, so plan for 40 to 75 MB. `htop` shows more, around 200 MB,
+  because it also counts the parts of the driver that all programs share.
+- **It sleeps.** Nothing is redrawn while nothing changes. Processor and memory are only read while you can see them.
+- **The settings window is a program of its own.** It takes about 200 MB while it is open and nothing once you close it.
+- **On the disk** it takes 19 MB.
+
+<sub>Measured on December 26, 2026: Ryzen 7 5800X, RTX 3060 Ti, two 1080p monitors at 240 and 120 Hz, OpenGL. All rows but the last come from a
+clean test desktop without Liquid Glass. Blur and glass are drawn by Hyprland, so their cost counts there; it is not measured yet. Try it
+yourself with <code>scripts/perf.sh idle</code>. Every change is compared in <a href="PERF.md">PERF.md</a>.</sub>
+
+## What you need
+
+**To run it at all**
+
+| | |
+| --- | --- |
+| **A Wayland desktop with layer-shell** | Made for [Hyprland](https://hypr.land), and only tested there (0.57). It does not run on X11 or GNOME. |
+| **A graphics card with OpenGL ES 3 or Vulkan** | Tested on NVIDIA. AMD and Intel should work but are not tested yet. |
+| **PipeWire** | For the sound, the moving bars, and the camera and microphone dots. |
+
+**For the extras.** Leave out what you don't need; the rest keeps working.
+
+| For | You need |
+| --- | --- |
+| Liquid Glass | [hyprglass](#liquid-glass), a plugin for Hyprland |
+| Wi-Fi | NetworkManager. College networks and sign-in pages need it; `iwd` works for the rest, but is not tested yet |
+| Bluetooth | BlueZ, with its service running |
+| Wallpapers | `awww` |
+| Music | Any player that Linux can control: Spotify, a browser, mpv with `mpv-mpris` |
+| Notifications | No other notification program, such as mako, dunst or swaync. If one runs, it keeps the job |
+| Night Mode, keybinds | Hyprland |
+
+### Liquid Glass
+
+The bent light comes from [hyprglass](https://github.com/hyprnux/hyprglass), a free plugin by Hyprnux. Your Hyprland config has to be the
+Lua one, `hyprland.lua`.
+
+1. Install it with Hyprland's own plugin manager:
+   ```bash
+   hyprpm add https://github.com/hyprnux/hyprglass
+   hyprpm enable hyprglass
+   ```
+   It is loaded with `hyprpm reload`, so let Hyprland run that when it starts.
+2. Open **Angland Settings > Appearance**, press **Copy Line**, and paste the line at the end of `hyprland.lua`.
+3. Set **Liquid**, how much it bends, and **Frost**, how soft it is, on the same page.
+
+The plugin has to match your version of Hyprland, so run `hyprpm update` after Hyprland gets an update. Angland was tested with hyprglass 1.2.0.
+
+### Good to know
+
+- **No account, no tracking.** It goes online only for what you use: the weather ([Open-Meteo](https://open-meteo.com), for the city you
+  typed), the calendars you add, and the cover of a song when the player gives a link to it.
+- **Your things stay yours.** Notifications are never written to the disk. Wi-Fi passwords go straight to the system and are not kept by Angland.
+- **No root.** It installs into your home folder and does not change your Hyprland config.
+- **Not there yet:** battery and charging, and real tests of college Wi-Fi and Bluetooth pairing. Both were only tried with stand-ins.
 
 ## Install
 
 ### Linux
 
-You need a Wayland desktop with layer-shell. Hyprland is the one it is made for. On Arch Linux, get what it takes:
+Look at [what you need](#what-you-need) first. On Arch Linux, get what it takes to build it:
 
 ```bash
 sudo pacman -S --needed git base-devel cmake ninja wayland libglvnd vulkan-headers vulkan-icd-loader pipewire \
@@ -272,7 +338,8 @@ Open **Angland Settings** from your launcher, or run `angland settings`. Changes
 ## Help
 
 - **It does not start.** Run `angland run` to see its messages.
-- **No blur behind the pill.** Turn on blur in Hyprland's `decoration` settings.
+- **No blur behind the pill.** Turn on blur in Hyprland's `decoration` settings. For the bent edges, see [Liquid Glass](#liquid-glass).
+- **No notifications.** Another program, such as mako or dunst, has the job. Stop it and Angland takes over.
 - **Graphics trouble.** Angland picks OpenGL on NVIDIA and Vulkan elsewhere. Try the other one with
   `ANGLAND_GFX_BACKEND=gles angland run` or `vulkan`.
 - **Liked songs from Spotify.** `angland-spotify-setup` adds the heart button through Spicetify; `--remove` takes it out.
