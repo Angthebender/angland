@@ -46,4 +46,5 @@ rest: see the table in `README.md`. The last row there is the director's own isl
 | 2026-12-25 | `events` | 0.00 % / 43.6 MB | The file is read at the start and written only when something changed | Same as v1 at rest |
 | 2026-12-25 | `polish` | 0.00 % / 40.7 MB | One timer until midnight while the tools are shown | Same as v1 at rest |
 | 2026-12-25 | `wifi` | 0.05 % / 38.6 MB | Wi-Fi page open, scan over: 0.00 % / 39.6 MB. Same after closing it | Lighter than v1 at rest |
+| 2026-12-26 | `brightness`, `session` | 0.00 % / 38.6 MB | Power page open: 39.2 MB, 1 wakeup a second. Glance: 0.13 % / 39.5 MB | Same as v1 at rest |
 | 2026-12-26 | `bluetooth` | 0.00 % / 34.3 MB | Bluetooth page open, scan over: 0.00 % / 38.3 MB. Closed again: 37.7 MB | Lighter than v1 at rest |

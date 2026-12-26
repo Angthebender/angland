@@ -33,6 +33,7 @@
 #include "backend/effects/compositor_effects.hpp"
 #include "backend/notifications/server.hpp"
 #include "backend/privacy/privacy.hpp"
+#include "backend/session/session.hpp"
 #include "backend/shortcuts/shortcuts.hpp"
 #include "backend/sysinfo/sysinfo.hpp"
 #include "backend/timer.hpp"
@@ -115,6 +116,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = Fullscreen::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back({.fd = ActivityMonitor::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back(Wifi::Portal::get_poll_fd());
+	fds.push_back(Session::get_poll_fd());
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -141,7 +143,8 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	const auto plugin_deadline{Plugins::get_next_deadline()};
 	const auto wifi_deadline{Wifi::get_next_deadline()};
 	const auto bluetooth_deadline{Bluetooth::get_next_deadline()};
-	for(const auto& deadline : {media_deadline, calendar_deadline, weather_deadline, device_deadline, plugin_deadline, wifi_deadline, bluetooth_deadline}) {
+	const auto session_deadline{Session::get_next_deadline()};
+	for(const auto& deadline : {session_deadline, media_deadline, calendar_deadline, weather_deadline, device_deadline, plugin_deadline, wifi_deadline, bluetooth_deadline}) {
 		if(!deadline)
 			continue;
 		const nanoseconds left{max(nanoseconds{*deadline - steady_clock::now()}, 0ns)};
@@ -269,6 +272,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if(fds[19].revents != 0)
 		Wifi::Portal::process();
+
+	if(fds[20].revents != 0 || (session_deadline && steady_clock::now() >= *session_deadline))
+		Session::process();
 
 	if(fds[17].revents & POLLIN)
 		Fullscreen::process();

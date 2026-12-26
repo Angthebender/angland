@@ -462,7 +462,8 @@ void build_sliders() {
 }
 
 void build_inbox() {
-	const Handle button{Panel::make_button(*context, n.content_, {.width_ = Panel::k_content, .height_ = Panel::k_button}, Panel::k_button / 2.f,
+	const Handle row{Panel::make_box(*context, n.content_, {.spacing_ = Panel::k_gap_small})};
+	const Handle button{Panel::make_button(*context, row, {.width_ = k_sound_width, .height_ = Panel::k_button}, Panel::k_button / 2.f,
 		Panel::Style::Filled, [](const Object::Event&) { callbacks.on_inbox_clicked(); })};
 	context->set_layout(button,
 		{.padding_ = {.left_ = k_inbox_start, .right_ = k_link_end}, .spacing_ = Panel::k_gap_small, .align_ = Object::Alignment::Center});
@@ -471,6 +472,7 @@ void build_inbox() {
 	context->set_size_mode(text, Object::Axis::Horizontal, Object::SizeMode::Grow);
 	n.inbox_ = Widgets::make_text(*context, text, fonts.label_font, Panel::k_secondary);
 	Panel::make_icon(*context, button, "chevron", Panel::k_chevron, Panel::k_tertiary);
+	Panel::make_round_button(*context, row, "power", k_output, [](const Object::Event&) { callbacks.on_power_clicked(); });
 	ControlCenter::refresh_inbox();
 }
 

@@ -79,6 +79,9 @@ Object::Handle make_round_button(Object::Context& ctx,
 /// @brief Shows a filled button as on or off.
 void set_on(Object::Context& ctx, Object::Handle button, bool is_on, bool should_animate);
 
+/// @brief Gives a button another color, for a state that is neither on nor off.
+void set_color(Object::Context& ctx, Object::Handle button, const Color& color, bool should_animate);
+
 /// @brief Creates the back button at the left end of a page's header.
 Object::Handle make_back(Object::Context& ctx, Object::Handle parent, Object::EventCallback on_click);
 

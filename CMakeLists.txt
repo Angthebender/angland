@@ -85,6 +85,7 @@ add_subdirectory(src/backend/weather)
 add_subdirectory(src/backend/plugins)
 add_subdirectory(src/backend/devices)
 add_subdirectory(src/backend/notifications)
+add_subdirectory(src/backend/session)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -126,6 +127,7 @@ set(SRC
         src/app/views/event_editor.hpp
         src/app/views/device_view.cpp
         src/app/views/notification_view.cpp
+        src/app/views/power_view.cpp
         src/app/views/weather_view.cpp
         src/app/views/wallpaper_view.cpp
         src/app/views/tools_view.cpp
@@ -190,6 +192,7 @@ target_link_libraries(angland_app PUBLIC
         angland_plugins
         angland_devices
         angland_notifications
+        angland_session
 )
 
 target_compile_options(angland_app PRIVATE

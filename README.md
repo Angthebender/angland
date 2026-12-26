@@ -277,6 +277,7 @@ Linux services, so this would be another program and not a build option. For a M
 | Middle-click the pill | Mute the sound |
 | Drag it left | See Glance, your own page |
 | Drag it right | See the tools |
+| Scroll on it | Change the volume; on the sun in Glance, the brightness |
 | Drag it up | Hide it |
 | Point at a notification | Read all of it |
 | Press <kbd>N</kbd> in the calendar | Write a new event |

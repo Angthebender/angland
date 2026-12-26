@@ -266,6 +266,12 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-176 · P2 · open · power menu: what was not watched
+UNVERIFIED on 2026-12-26: real sleep, hibernate, restart and shut down. The rig's system bus is the real one, so they were only sent to
+`tools/mock_logind.py` (`build/rig/power.sh BIN press`); never open the page in a rig without it. Black Screen was watched on a virtual monitor
+only (`power.sh BIN dark`): dark after 0.7 s, back on a movement and on a key, back when the island ends. If the island crashes while it is
+dark, Hyprland keeps the monitors off until a key is pressed, if `misc:key_press_enables_dpms` is on, else until `hyprctl dispatch dpms on`.
+
 ### M-175 · P3 · open · brightness: what was not watched
 UNVERIFIED on 2026-12-26: a real backlight (this computer has none, see M-054) and how the dimmed picture looks, because a screenshot is taken
 before the monitor's color matrix. Watched in the rig with `build/rig/bright.sh`: the icon, the popup, both ends, the slider, and the matrix

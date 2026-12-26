@@ -155,6 +155,10 @@ void set_on(Object::Context& ctx, Handle button, bool is_on, bool should_animate
 	color_to(ctx, button, is_on ? k_accent : ctx.get_hovered() == button ? k_fill_hover : k_fill, should_animate);
 }
 
+void set_color(Object::Context& ctx, Handle button, const Color& color, bool should_animate) {
+	color_to(ctx, button, color, should_animate);
+}
+
 Handle make_back(Object::Context& ctx, Handle parent, Object::EventCallback on_click) {
 	const Handle h{make_round_button(ctx, parent, "chevron", k_back_icon, on_click)};
 	for(const Handle icon : ctx.children(h))

@@ -52,6 +52,7 @@ string_view get_glyph(ToolsView::Tool tool) {
 		case ToolsView::Tool::Activity: return "glyph-icons/pulse";
 		case ToolsView::Tool::Controls: return "glyph-icons/sliders";
 		case ToolsView::Tool::Settings: return "glyph-icons/gear";
+		case ToolsView::Tool::Power: return "glyph-icons/power";
 	}
 	unreachable();
 }

@@ -62,13 +62,18 @@ inside it. When it leaves, the island returns to what it was showing.
   and six days in rows of 28 px: name, picture, chance of rain from 20 % on, low, a line, high. The line of a day covers its part of
   the week's range, colored by temperature; a white dot on today's is now. The header says how old it is. Control Center has its
   picture beside the date. A click on the weather in Glance opens it.
-- **Tools**, one swipe from the clock: calendar with the date in it, weather with its picture, timer, wallpaper, Control Center and
-  settings as round 30 px buttons, no text. The music needs no page: it is in the clock's pill and in Glance.
+- **Tools**, one swipe from the clock: calendar with the date in it, weather with its picture, timer, wallpaper, activity, Control
+  Center, settings and power as round 30 px buttons, no text. The music needs no page: it is in the clock's pill and in Glance.
 - **Wallpaper:** the pictures of one folder in two columns, 164 x 92. The one in use has a 3 px accent ring and a check, both of
   which spring to the next choice. The new wallpaper spreads from the island. The page stays open, to try another.
 - A page's back button leads to where it was opened: Control Center, or the pill.
 - **Brightness:** a sun in Glance whose rays fade as it gets darker, and a slider in Control Center. Without a backlight the picture itself
   is dimmed through Hyprland's color control, together with Night Mode, down to a fifth of the signal; it is back when the island ends.
+- **Power**, 372 x 110: five round 52 px buttons with an 11 px name: Black Screen, Sleep, Hibernate, Restart, Shut Down. The last two
+  turn red and say "Confirm" for 4 s, and a second press sooner than 350 ms does not count. What the computer cannot do is dim, and says so
+  when pressed. Arrows and Tab move a white ring, Return presses. It opens from Control Center, the tools, a key or `angland power`.
+- **Black Screen** turns the monitors off and nothing else, once mouse and keys have rested for 0.7 s. Any key or movement brings them
+  back, and that key or click does nothing else.
 - **Workspaces in Glance** are dots: 4 px and faint when empty, 6 px with windows. The one in use opens into a 26 x 22 capsule with its
   number. An app that wants something turns its workspace's dot accent blue, 8 px, with one small bounce; a visit answers it.
   Every dot has 8 px of room, so nothing beside them moves.

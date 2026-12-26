@@ -44,7 +44,7 @@ The pill is a tool as much as a sign: whatever it shows, you should be able to c
 | [ ] 20 | Cover art off the frame loop | `artwork` | S | A 16 MB cover decodes on the worker and no frame is late (M-012) |
 | [ ] 21 | Monitors: unplug, replug, other scales | `monitors` | M | Ten unplug cycles in the rig with a page open: no crash, no lost island, right bend (M-115) |
 | [ ] 22 | Keyboard layout and Caps Lock popup | `keys` | S | Switching the layout shows its name for a second, from Hyprland's events |
-| [ ] 23 | Power menu: lock, sleep, restart, shut down, held to confirm | `session` | S | Each needs a hold of 0.6 s; tested with fake commands only |
+| [x] 23 | **Power menu**: black screen, sleep, hibernate, restart, shut down (director, 2026-12-26) | `session` | S | The two that lose work need a second press; tested with a stand-in for logind only |
 | [ ] 24 | Memory that stays put after use | `memory` | M | 200 open and close cycles add under 2 MB (M-007, M-146) |
 | [ ] 25 | SVG app icons and WebP pictures, without a new dependency | `images` | L | Common app icons replace the bell, or the item is dropped with the reason |
 | [ ] 26 | Package for Arch and a changelog for 2.0 | `release` | S | `makepkg` builds a clean checkout and the README shows v2 |
