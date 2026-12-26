@@ -1,6 +1,7 @@
 add_library(angland_utils STATIC color.cpp
         page_resource.cpp
-        page_resource.hpp)
+        page_resource.hpp
+        run_program.cpp)
 
 target_include_directories(angland_utils PUBLIC ${PROJECT_SOURCE_DIR}/src)
 

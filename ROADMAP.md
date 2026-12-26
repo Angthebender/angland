@@ -25,6 +25,7 @@ The pill is a tool as much as a sign: whatever it shows, you should be able to c
 | [x] 6 | **Wi-Fi finished**: joined network first, forget, clear states for off, empty, wrong password, no adapter | `wifi` | M | Every state is reached against a mock and seen in a screenshot; rows never move under the pointer |
 | [x] 7 | **Bluetooth finished**: real pairing prompts, forget, clear states | `bluetooth` | M | A mock device asks for a number and nothing pairs before you confirm it (fixes M-016) |
 | [x] 7a | **Brightness from the pill**: scroll on its icon in Glance (director, 2026-12-26) | `brightness` | S | A notch over the sun moves it 5 %, beside it the volume; it works without a backlight too |
+| [x] 7b | **Apps from the pill**, with sums answered in grey (director, 2026-12-26; it was left out on purpose before) | `launcher` | M | Tab fills the answer in, nothing else does; memory at rest as before |
 | [ ] 8 | **File shelf**: drop files on the pill, drag them out later | `shelf` | L | Files dropped from a file manager wait in the pill, survive a restart and can be dragged into another app |
 | [ ] 9 | **Next event in the pill**, ten minutes before it starts, with a join button for calls | `agenda` | M | A test event shows a countdown at 10 min, leaves at its start, and costs one timer |
 | [ ] 10 | **Readable on bright windows**, plus reduce motion, reduce transparency and more contrast | `contrast` | M | Secondary text reaches 4.5:1 over white, and each switch in Settings shows at once |
@@ -52,4 +53,4 @@ The pill is a tool as much as a sign: whatever it shows, you should be able to c
 ## Left out on purpose
 - Lyrics or a song title in the pill: you decided against text there.
 - Lock screen: `hyprlock` does it, and a bug there would be a security hole.
-- App launcher and window overview: other tools do these better, and they would make the island heavier.
+- Window overview: other tools do it better, and it would make the island heavier.

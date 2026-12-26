@@ -32,6 +32,7 @@
 #include "app/views/sound_view.hpp"
 #include "app/views/tools_view.hpp"
 #include "app/views/weather_view.hpp"
+#include "app/launcher.hpp"
 #include "app/wallpapers.hpp"
 #include "app/weather.hpp"
 #include "backend/effects/compositor_effects.hpp"
@@ -344,6 +345,7 @@ void shutdown() {
 	Calendars::shutdown();
 	Weather::shutdown();
 	Wallpapers::shutdown();
+	Launcher::shutdown();
 	DeviceView::shutdown();
 	NotificationView::shutdown();
 	Attention::shutdown();

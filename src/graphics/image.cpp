@@ -86,6 +86,45 @@ optional<Pixels> load_square(const char* path, int side) {
 	return shrink_decoded(src, w, h, side);
 }
 
+optional<Pixels> load_icon(const char* path, int side) {
+	int w{}, h{}, channels{};
+	if(side <= 0 || !stbi_info(path, &w, &h, &channels) || int64_t{w} * h > k_max_square_pixels)
+		return nullopt;
+	const Decoded src{stbi_load(path, &w, &h, &channels, k_rgba), &stbi_image_free};
+	if(!src)
+		return nullopt;
+	const int    from{max(w, h)};
+	const int    out{min(side, from)};
+	const double scale{static_cast<double>(from) / out};
+	const int    left{(from - w) / 2};
+	const int    top{(from - h) / 2};
+	Pixels       pixels{out, out, Texture::Format::RGBA8, PageVector<uint8_t>(static_cast<size_t>(out) * out * 4)};
+	uint8_t*     dst{pixels.data_.data()};
+	for(int y{}; y < out; ++y) {
+		const int y0{static_cast<int>(y * scale)};
+		const int y1{max(static_cast<int>((y + 1) * scale), y0 + 1)};
+		for(int x{}; x < out; ++x, dst += 4) {
+			const int x0{static_cast<int>(x * scale)};
+			const int x1{max(static_cast<int>((x + 1) * scale), x0 + 1)};
+			// A pixel counts as much as it can be seen, or the color behind clear ones would show at the edges.
+			array<uint64_t, 3> sum{};
+			uint64_t           alpha{};
+			for(int sy{max(y0 - top, 0)}; sy < min(y1 - top, h); ++sy)
+				for(int sx{max(x0 - left, 0)}; sx < min(x1 - left, w); ++sx) {
+					const uint8_t* const p{src.get() + (static_cast<size_t>(sy) * w + sx) * k_rgba};
+					for(size_t c{}; c < 3; ++c)
+						sum[c] += static_cast<uint64_t>(p[c]) * p[3];
+					alpha += p[3];
+				}
+			const auto n{static_cast<uint64_t>(y1 - y0) * static_cast<uint64_t>(x1 - x0)};
+			for(size_t c{}; c < 3; ++c)
+				dst[c] = alpha == 0 ? 0 : static_cast<uint8_t>((sum[c] + alpha / 2) / alpha);
+			dst[3] = static_cast<uint8_t>((alpha + n / 2) / n);
+		}
+	}
+	return pixels;
+}
+
 optional<Pixels> load_cover(const char* path, int width, int height) {
 	constexpr int64_t k_max_pixels{int64_t{80} * 1000 * 1000}; // 240 MB while it is decoded
 	int               w{}, h{}, channels{};

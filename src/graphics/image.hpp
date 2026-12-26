@@ -24,7 +24,10 @@ struct Pixels {
 /// @brief The same for a file; one that is unreasonably large is refused.
 [[nodiscard]] std::optional<Pixels> load_square(const char* path, int side);
 
-/// @brief The same for pixels that are there already, with 3 or 4 bytes each and `stride` bytes per row.
+/// @brief Loads a picture with see-through parts whole into a `side` x `side` square, area-averaged down.
+[[nodiscard]] std::optional<Pixels> load_icon(const char* path, int side);
+
+/// @brief The same as decode_square() for pixels that are there already, with 3 or 4 bytes each and `stride` bytes per row.
 [[nodiscard]] std::optional<Pixels>
 shrink_square(std::span<const uint8_t> data, int width, int height, int stride, int channels, int side);
 

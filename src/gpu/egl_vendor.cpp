@@ -28,6 +28,7 @@
 #include "gpu/driver_probe.hpp"
 #include "gpu/egl_config.hpp"
 #include "utils/log.hpp"
+#include "utils/pinned_env.hpp"
 
 using namespace std;
 
@@ -139,7 +140,7 @@ void select_for_wayland() {
 		.query             = query,
 		.result_size       = sizeof(Identity),
 	})};
-	if(file && setenv(k_vendor_files_env, file->c_str(), 0) == 0)
+	if(file && Utils::pin_env(k_vendor_files_env, *file))
 		Log::logger(Log::LogLevel::Debug, R"_(Selected EGL vendor file="{}")_", *file);
 	// An unavailable or unrecognized setup retains EGL's normal selection.
 }

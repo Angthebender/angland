@@ -277,6 +277,8 @@ Linux services, so this would be another program and not a build option. For a M
 | Middle-click the pill | Mute the sound |
 | Drag it left | See Glance, your own page |
 | Drag it right | See the tools |
+| Open **Apps** there, or `angland apps` | Find and start an app, or type a sum like `10+12` and press <kbd>Tab</kbd> to keep the answer |
+| Open **Power** there, or `angland power` | Black screen, sleep, hibernate, restart, shut down |
 | Scroll on it | Change the volume; on the sun in Glance, the brightness |
 | Drag it up | Hide it |
 | Point at a notification | Read all of it |
@@ -296,6 +298,7 @@ Every page is also a command, so any key can open it. For Hyprland:
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("angland music"))
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("angland controls"))
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("angland toggle"))
+hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("angland apps"))
 ```
 
 </td><td>
@@ -304,6 +307,7 @@ hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("angland toggle"))
 bind = SUPER SHIFT, M, exec, angland music
 bind = SUPER SHIFT, C, exec, angland controls
 bind = SUPER SHIFT, F, exec, angland toggle
+bind = SUPER, SPACE, exec, angland apps
 ```
 
 </td></tr></table>

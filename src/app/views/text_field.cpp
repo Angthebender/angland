@@ -21,7 +21,6 @@ namespace {
 constexpr Color k_background{1.f, 1.f, 1.f, .1f};
 constexpr Color k_placeholder{1.f, 1.f, 1.f, .35f};
 
-constexpr float k_radius{14.f};
 constexpr float k_inset{14.f};
 constexpr float k_dot{7.f};
 constexpr float k_dot_step{11.f};
@@ -78,7 +77,7 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 		Object::RectDesc{
 			.frame_  = {.width_ = desc.width_, .height_ = k_height},
 			.color_  = k_background,
-			.radius_ = k_radius,
+			.radius_ = desc.radius_,
 		});
 	ctx.on_click(box_, Object::EventCallback::bind<&TextField::on_click>(*this));
 	ctx.on(box_, Object::EventType::HoverEnter, Object::EventCallback{[](const Object::Event&) { Wayland::set_text_pointer(true); }});
@@ -105,6 +104,7 @@ void TextField::start(Object::Context& ctx, Handle parent, const Desc& desc) {
 	placeholder_ = make_label(k_placeholder);
 	ctx.text(placeholder_).set_text(desc.placeholder_);
 	label_ = make_label(Panel::k_primary);
+	hint_  = make_label(Panel::k_tertiary);
 	if(desc.is_password_) {
 		eye_ = Panel::make_button(ctx,
 			box_,
@@ -142,7 +142,7 @@ void TextField::stop() {
 	Utils::release(dots_);
 	caret_ = 0;
 	desc_  = {};
-	box_ = view_ = line_ = label_ = placeholder_ = caret_node_ = selection_ = eye_ = {};
+	box_ = view_ = line_ = label_ = placeholder_ = caret_node_ = selection_ = eye_ = hint_ = {};
 	is_selected_ = is_revealed_ = false;
 	ctx_ = nullptr;
 }
@@ -178,6 +178,24 @@ void TextField::drop_revealed() {
 	ctx_->text(label_).set_text({});
 }
 
+void TextField::set_text(string_view text) {
+	if(!ctx_ || text.size() > desc_.max_length_)
+		return;
+	text_        = text;
+	caret_       = text_.size();
+	is_selected_ = false;
+	refresh();
+	if(desc_.on_change_)
+		desc_.on_change_();
+}
+
+void TextField::set_hint(string_view hint) {
+	if(!ctx_)
+		return;
+	ctx_->text(hint_).set_text(hint);
+	refresh();
+}
+
 void TextField::select_all() {
 	if(!ctx_ || text_.empty())
 		return;
@@ -209,6 +227,8 @@ bool TextField::is_focused() const {
 }
 
 bool TextField::on_key(const Object::KeyEvent& e) {
+	if(desc_.on_key_ && desc_.on_key_(e))
+		return true;
 	switch(e.keysym_) {
 		case XKB_KEY_Tab:
 		case XKB_KEY_ISO_Left_Tab:
@@ -333,5 +353,12 @@ void TextField::refresh() {
 	// Scrolls just enough to keep the caret in view.
 	const float room{get_room(desc_) - k_caret_width};
 	const float offset{-ctx_->get_frame(line_).x_};
-	ctx_->set_pos(line_, -clamp(offset, max(0.f, x - room), x), 0.f);
+	float       end{x}; // what should be in sight, together with the hint if there is one
+	if(const float width{hint_ && !desc_.is_password_ ? ctx_->text(hint_).get_texture_width() : 0.f}; width > 0.f) {
+		const float text_end{caret_ == text_.size() ? x : Text::draw(text_, desc_.font_).advance_x_};
+		ctx_->set_pos(hint_, text_end, ctx_->get_frame(label_).y_);
+		if(caret_ == text_.size())
+			end += min(width, room);
+	}
+	ctx_->set_pos(line_, -clamp(offset, max(0.f, end - room), max(x, end - room)), 0.f);
 }

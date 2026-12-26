@@ -25,6 +25,7 @@
 #include "app/state_manager.hpp"
 #include "app/views/device_view.hpp"
 #include "app/views/notification_view.hpp"
+#include "app/launcher.hpp"
 #include "app/wallpapers.hpp"
 #include "app/weather.hpp"
 #include "backend/bluetooth/bluetooth.hpp"
@@ -117,6 +118,7 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 	fds.push_back({.fd = ActivityMonitor::get_fd(), .events = POLLIN, .revents = 0});
 	fds.push_back(Wifi::Portal::get_poll_fd());
 	fds.push_back(Session::get_poll_fd());
+	fds.push_back({.fd = Launcher::get_fd(), .events = POLLIN, .revents = 0});
 	const size_t media_begin{fds.size()};
 	Media::append_poll_fds(fds);
 	const size_t media_end{fds.size()};
@@ -275,6 +277,9 @@ bool wait(bool is_animating, nanoseconds frame_delay) {
 
 	if(fds[20].revents != 0 || (session_deadline && steady_clock::now() >= *session_deadline))
 		Session::process();
+
+	if(fds[21].revents & POLLIN)
+		Launcher::process();
 
 	if(fds[17].revents & POLLIN)
 		Fullscreen::process();

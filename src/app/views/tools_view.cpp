@@ -45,6 +45,7 @@ void (*on_open)(ToolsView::Tool){};
 
 string_view get_glyph(ToolsView::Tool tool) {
 	switch(tool) {
+		case ToolsView::Tool::Apps: return "glyph-icons/apps";
 		case ToolsView::Tool::Calendar: return "glyph-icons/calendar";
 		case ToolsView::Tool::Weather: return "weather-icons/partly-day";
 		case ToolsView::Tool::Timer: return "glyph-icons/stopwatch";
