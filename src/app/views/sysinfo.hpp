@@ -23,9 +23,16 @@ void start(Object::Handle bg);
 /// @brief Hides the OSD and destroys its nodes.
 void stop();
 
-/// @brief Turns the volume by a distance scrolled on the pill, and shows it.
-/// Returns how far that went past the quietest (negative) or loudest (positive) level, in the same pixels.
-[[nodiscard]] float turn_volume(float dy);
+/// @brief What scrolling on the pill changes.
+enum class Dial : uint8_t {
+	Volume,
+	Brightness,
+};
+
+/// @brief Turns the volume or the brightness by a distance scrolled on the pill, and shows it. While the popup of one of
+/// them is open, that one goes on, whatever is asked for: what the pointer was on is gone.
+/// Returns how far that went past the lowest (negative) or highest (positive) level, in the same pixels.
+[[nodiscard]] float turn(Dial dial, float dy);
 
 /// @brief Mutes or unmutes the sound; the change opens the OSD.
 void toggle_mute();

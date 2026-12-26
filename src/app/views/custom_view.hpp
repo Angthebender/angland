@@ -42,8 +42,12 @@ void refresh_plugins();
 /// @brief Returns the plugin at `x`, or an empty string.
 [[nodiscard]] std::string get_plugin_at(float x);
 
-/// @brief Returns the page that belongs to what is shown at `x`: the weather, the activity, the sound.
+/// @brief Returns the page that belongs to what is shown at `x`: the weather, the activity, the sound, or Control Center for
+/// the brightness.
 [[nodiscard]] std::optional<StateType> get_page_at(float x);
+
+/// @brief Returns true if the brightness is shown at `x`.
+[[nodiscard]] bool is_on_brightness(float x);
 
 /// @brief Returns true between start and stop.
 [[nodiscard]] bool is_alive();

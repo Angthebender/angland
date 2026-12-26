@@ -252,12 +252,13 @@ void stretch_pill(const float past) {
 	Island::request_redraw(true);
 }
 
-// Lists and sliders inside a page take their own scrolling; what reaches the pill is for the volume.
+// Lists and sliders inside a page take their own scrolling; what reaches the pill is for the volume, or for the
+// brightness while the pointer is on that.
 void on_bg_scroll(const Object::Event& e) {
 	const StateType state{Island::get_state()};
 	if(is_expended(state) || state == StateType::Device)
 		return;
-	if(const float past{SysInfoView::turn_volume(e.dy_)}; past != 0.f && Island::get_state() == StateType::Osd)
+	if(const float past{SysInfoView::turn(SwipeView::is_on_brightness(e.x_) ? SysInfoView::Dial::Brightness : SysInfoView::Dial::Volume, e.dy_)}; past != 0.f && Island::get_state() == StateType::Osd)
 		stretch_pill(past);
 }
 

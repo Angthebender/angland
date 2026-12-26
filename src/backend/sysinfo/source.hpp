@@ -88,6 +88,9 @@ std::optional<float> get_brightness();
 /// @brief Sets the brightness through logind, connecting to it on first use.
 void set_brightness(float level);
 
+/// @brief Uses `apply` in place of a backlight, if there is none.
+void set_dimmer(void (*apply)(float level));
+
 /// @brief Closes the connection opened by set_brightness().
 void release_control();
 

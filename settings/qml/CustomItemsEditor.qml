@@ -19,7 +19,8 @@ Column {
         {itemId: 5, name: "Weather", icon: "weather-icons/partly-day.png", sample: "21°"},
         {itemId: 6, name: "Date and time", icon: "", glyph: "clock", sample: ConfigStore.twenty_four_h ? "Thu Dec 24  9:41" : "Thu Dec 24  9:41 am"},
         {itemId: 7, name: "Volume", icon: "custom-icons/volume-3.png", sample: "68%"},
-        {itemId: 8, name: "Music", icon: "", glyph: "bars", sample: ""}
+        {itemId: 8, name: "Music", icon: "", glyph: "bars", sample: ""},
+        {itemId: 9, name: "Brightness", icon: "custom-icons/brightness-3.png", sample: "80%"}
     ]
     readonly property int workspacesId: 3
     readonly property int windowId: 4

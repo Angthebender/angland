@@ -74,6 +74,7 @@ constexpr auto k_hide_after{1250ms};
 
 constexpr float k_scroll_range{300.f}; // scroll distance from silent to full, as on the sliders: 5 % a notch
 constexpr auto  k_scroll_memory{400ms};
+constexpr float k_min_brightness{.01f}; // as the slider
 
 const Color k_track{1.f, 1.f, 1.f, .16f};
 const Color k_bar_muted{1.f, 1.f, 1.f, .4f}; // as the sliders
@@ -101,8 +102,9 @@ Osd                osd{};
 Kind               kind{};
 StateType          previous{StateType::Clock};
 
-// Where scrolling has taken the volume. The system answers later than the next notch comes.
+// Where scrolling has taken the level. The system answers later than the next notch comes.
 float                    scrolled_level{};
+Kind                     scrolled_kind{};
 steady_clock::time_point scrolled_at{};
 
 optional<SysInfo::Volume> last_volume{};
@@ -498,20 +500,26 @@ void stop() {
 	osd = {};
 }
 
-float turn_volume(float dy) {
+float turn(Dial dial, float dy) {
+	const Kind wanted_kind{dial == Dial::Brightness ? Kind::Brightness : Kind::Volume};
+	const Kind k{is_open() && kind != Kind::Power ? kind : wanted_kind};
 	const auto v{SysInfo::get_volume()};
-	if(!v || dy == 0.f)
+	const auto b{SysInfo::get_brightness()};
+	const bool is_volume{k == Kind::Volume};
+	if(dy == 0.f || (is_volume ? !v : !b))
 		return 0.f;
 	const auto now{steady_clock::now()};
-	if(now - exchange(scrolled_at, now) > k_scroll_memory)
-		scrolled_level = v->level_;
+	const bool is_new{now - exchange(scrolled_at, now) > k_scroll_memory};
+	if(exchange(scrolled_kind, k) != k || is_new)
+		scrolled_level = is_volume ? v->level_ : *b;
 	const float wanted{scrolled_level - dy / k_scroll_range};
-	const float loudest{max(1.f, scrolled_level)}; // another program may have gone past 100 %
-	const float level{clamp(wanted, 0.f, loudest)};
-	if(level != scrolled_level || v->is_muted_) {
+	const float lowest{is_volume ? 0.f : k_min_brightness};
+	const float highest{max(1.f, scrolled_level)}; // another program may have gone past 100 %
+	const float level{clamp(wanted, lowest, highest)};
+	if(level != scrolled_level || (is_volume && v->is_muted_)) {
 		scrolled_level = level;
-		SysInfo::set_volume(level);
-	} else if(show(Kind::Volume))
+		is_volume ? SysInfo::set_volume(level) : SysInfo::set_brightness(level);
+	} else if(show(k))
 		Island::request_redraw(true); // nothing changes at the end, so nobody else would open it
 	return (wanted - level) * k_scroll_range;
 }

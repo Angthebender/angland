@@ -9,6 +9,7 @@
 
 #include <fcntl.h>
 #include <sys/epoll.h>
+#include <sys/eventfd.h>
 #include <systemd/sd-bus.h>
 #include <unistd.h>
 
@@ -26,6 +27,9 @@ long            max_value{};
 optional<float> current{};
 string          device{};
 sd_bus*         bus{};
+
+// Without a backlight the picture itself gets darker. value_fd is an eventfd then, so a change is told like a real one.
+void (*dimmer)(float level){};
 
 long read_long(int fd) {
 	array<char, 32> buf{};
@@ -110,20 +114,47 @@ void shutdown() {
 		close(value_fd);
 	}
 	value_fd = -1;
+	dimmer   = nullptr;
 	current.reset();
 }
 
 bool dispatch() {
-	return value_fd != -1 && refresh();
+	if(value_fd == -1)
+		return false;
+	if(!dimmer)
+		return refresh();
+	eventfd_t count{};
+	return eventfd_read(value_fd, &count) == 0;
 }
 
 optional<float> get_brightness() {
 	return current;
 }
 
+void set_dimmer(void (*apply)(float)) {
+	if(value_fd != -1)
+		return;
+	value_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+	if(value_fd == -1 || !Detail::watch(value_fd, Detail::Tag::Backlight, EPOLLIN)) {
+		shutdown();
+		return;
+	}
+	dimmer  = apply;
+	current = 1.f;
+}
+
 void set_brightness(float level) {
 	if(value_fd == -1)
 		return;
+	if(dimmer) {
+		level = clamp(level, 0.f, 1.f);
+		if(current == level)
+			return;
+		current = level;
+		dimmer(level);
+		static_cast<void>(eventfd_write(value_fd, 1));
+		return;
+	}
 	if(!bus) {
 		if(const int r{sd_bus_open_system(&bus)}; r < 0) {
 			bus = nullptr;
