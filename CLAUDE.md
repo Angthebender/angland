@@ -38,7 +38,7 @@ needs one. Updates of one or two lines. Commit small and often. `STATUS.md` stay
 **Safety.** Stay inside this repo. No changes to dotfiles or the Hyprland config, no `sudo`, no installed packages: what is
 needed goes into `SETUP.md`. Never break the running desktop session, never turn off Wi-Fi or Bluetooth. No force-push.
 - The director's own island runs from `build/prefix`, and since 2026-12-25 it is v2, at their request (built in `build/live`). Update or restart it
-  only with their yes; tests never touch it. The way back: `build/prefix-v1` and `build/config-before-v2`.
+  only with their yes; tests never touch it. The way back: `build/prefix-v2a` (the v2 before), `build/prefix-v1` and `build/config-before-v2`.
 - Test in the private rig (`build/rig/README.txt`), and check that `WAYLAND_DISPLAY` is the rig's before sending anything.
 
 ```bash
