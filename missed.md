@@ -266,6 +266,11 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-174 · P2 · open · on the director's real desktop it takes 72 MB, not the 45 the README said
+Found: 2026-12-26, lead, `scripts/perf.sh idle 60` on v2 (dcab02e) after 5.5 h with glass, calendars and Glance: 0.20 %, 71.5 MB, 14 wakeups/s. The heap is
+18 MB (about 8 in the rig), `nvidiactl` 17, the driver's libraries 18. Not known: what fills the heap, and whether it keeps growing. Look again later.
+Also: the Activity page took 0.4, 1.5 and 5.1 % in three samples; rows that change places are animated. The player takes 3.0 to 3.5 %, budget 2.
+
 ### M-173 · P2 · open · Bluetooth: what was not watched, and what is missing
 UNVERIFIED on 2026-12-26: every real device, as pairing or disconnecting one needs the director's yes. Watched only against `tools/mock_bluez.py`.
 Missing: only the first adapter is used; a phone cannot start the pairing from its side; a pairing nobody answers ends after 60 to 90 s (not waited for).

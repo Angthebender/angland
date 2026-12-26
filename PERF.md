@@ -22,6 +22,10 @@ release build, warm shader cache, default settings, no hyprglass, load average a
 - Idle memory misses its 40 MB budget by 3 MB, 7 after use. The growth is the graphics driver's (M-007, M-146).
 - Not measured: the real 240 Hz desktop, hyprglass, GPU time, and Hyprland's own share.
 
+## The README's numbers: v2 (644afd7), 2026-12-26
+From `build/rig/readme_perf.sh BIN` in the rig, 5 to 15 s each, with a screenshot of each state. Glance, Control Center, Activity, player, hidden and
+rest: see the table in `README.md`. The last row there is the director's own island (M-174). Update both together.
+
 ## How to compare
 1. Rig up, start the build twice so that the shader cache is warm, and look at a screenshot of the state before trusting a number.
 2. `scripts/perf.sh idle 20 PID` on a fresh start, then the state the feature touches.
