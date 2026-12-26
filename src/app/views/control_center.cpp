@@ -87,9 +87,19 @@ ControlCenter::Callbacks               callbacks{};
 Object::Context*                       context{};
 Handle                                 root{};
 Nodes                                  n{};
-string                                 last_time{}, last_date{}, last_battery{}, last_ssid{}, last_bt{};
-optional<Wifi::Status>                 shown_wifi{};
-optional<Bluetooth::Status>            shown_bt{};
+string                                 last_time{}, last_date{}, last_battery{};
+bool                                   has_wifi{}, has_bt{}; // the switch does something
+
+/// @brief What a capsule showed last. It stays when the page closes, and the next one opens with it: the services answer a
+/// moment later, and the switches would turn on before the eyes of the user each time.
+struct Link {
+	bool   is_on{};
+	bool   is_connected{};
+	bool   has_answered{}; // since the page opened
+	string text{};
+};
+
+Link wifi_link{}, bt_link{};
 Timer::EventHandle                     next_tick{}, frame_timer{};
 
 Switch& get(Id id) {
@@ -173,21 +183,27 @@ void set_switch(Id id, bool is_on, bool should_animate) {
 	}
 }
 
-void set_label(Id id, string& cache, string_view text, bool is_connected) {
-	const Handle label{get(id).label};
-	context->text(label).set_color(is_connected ? Panel::k_primary : Panel::k_secondary);
-	if(text == cache)
-		return;
-	cache = text;
-	context->text(label).set_text(Widgets::elide(text, fonts.label_font, k_link_text));
+void show_link(Id id, const Link& link, bool should_animate) {
+	if(get(id).is_on != link.is_on || !should_animate)
+		set_switch(id, link.is_on, should_animate);
+	context->text(get(id).label)
+		.set_color(link.is_connected ? Panel::k_primary : Panel::k_secondary)
+		.set_text(Widgets::elide(link.text, fonts.label_font, k_link_text));
 }
 
-void update_wifi(bool should_animate) {
+void update_link(Id id, Link& link, bool is_on, string_view text, bool is_connected) {
+	const bool is_first{!exchange(link.has_answered, true)};
+	link.is_on        = is_on;
+	link.is_connected = is_connected;
+	link.text         = text;
+	show_link(id, link, !is_first);
+}
+
+void update_wifi() {
 	const Wifi::State st{Wifi::get_state()};
-	if(shown_wifi != st.status) {
-		shown_wifi = st.status;
-		set_switch(Id::Wifi, st.status != Wifi::Status::Unavailable && st.status != Wifi::Status::Off, should_animate);
-	}
+	if(st.is_loading)
+		return;
+	has_wifi = st.status != Wifi::Status::Unavailable;
 	string_view text{};
 	switch(st.status) {
 		case Wifi::Status::Unavailable:
@@ -204,22 +220,21 @@ void update_wifi(bool should_animate) {
 			text = st.ssid;
 			break;
 	}
-	set_label(Id::Wifi, last_ssid, text, st.status == Wifi::Status::Connected);
+	update_link(Id::Wifi, wifi_link, has_wifi && st.status != Wifi::Status::Off, text, st.status == Wifi::Status::Connected);
 }
 
 void on_wifi(Wifi::Update u) {
 	if(!n.content_ || !Wifi::has_flag(u, Wifi::Update::State))
 		return;
-	update_wifi(true);
+	update_wifi();
 	Island::request_redraw(true);
 }
 
-void update_bt(bool should_animate) {
+void update_bt() {
 	const Bluetooth::State st{Bluetooth::get_state()};
-	if(shown_bt != st.status) {
-		shown_bt = st.status;
-		set_switch(Id::Bluetooth, st.status == Bluetooth::Status::On, should_animate);
-	}
+	if(st.is_loading)
+		return;
+	has_bt = st.status != Bluetooth::Status::Unavailable;
 	string_view text{};
 	bool        is_connected{};
 	switch(st.status) {
@@ -236,13 +251,18 @@ void update_bt(bool should_animate) {
 			break;
 		}
 	}
-	set_label(Id::Bluetooth, last_bt, text, is_connected);
+	const bool is_on{(st.status == Bluetooth::Status::On) != st.is_switching}; // it shows where it is going
+	if(st.is_switching) {
+		text         = is_on ? "On" : "Off";
+		is_connected = false;
+	}
+	update_link(Id::Bluetooth, bt_link, is_on, text, is_connected);
 }
 
 void on_bt(Bluetooth::Update u) {
 	if(!n.content_ || !Bluetooth::has_flag(u, Bluetooth::Update::State | Bluetooth::Update::Devices))
 		return;
-	update_bt(true);
+	update_bt();
 	Island::request_redraw(true);
 }
 
@@ -252,11 +272,11 @@ void on_switch_click(const Object::Event& e) {
 	switch(id) {
 		case Id::Wifi:
 			// The radio answers through on_wifi; nothing to show until it does.
-			if(shown_wifi != Wifi::Status::Unavailable)
+			if(has_wifi)
 				Wifi::set_enabled(!s.is_on);
 			return;
 		case Id::Bluetooth:
-			if(shown_bt != Bluetooth::Status::Unavailable)
+			if(has_bt)
 				Bluetooth::set_enabled(!s.is_on);
 			return;
 		case Id::Mute:
@@ -414,8 +434,10 @@ void build_links() {
 	const Handle row{Panel::make_box(*context, n.content_, {.spacing_ = Panel::k_gap})};
 	make_link(row, Id::Wifi, "wifi");
 	make_link(row, Id::Bluetooth, "bt");
-	update_wifi(false);
-	update_bt(false);
+	show_link(Id::Wifi, wifi_link, false);
+	show_link(Id::Bluetooth, bt_link, false);
+	update_wifi();
+	update_bt();
 }
 
 void build_sliders() {
@@ -534,8 +556,6 @@ void ControlCenter::stop() {
 	release(last_time);
 	release(last_date);
 	release(last_battery);
-	release(last_ssid);
-	release(last_bt);
-	shown_wifi.reset();
-	shown_bt.reset();
+	wifi_link.has_answered = bt_link.has_answered = false;
+	has_wifi = has_bt = false;
 }

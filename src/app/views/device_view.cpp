@@ -13,6 +13,7 @@
 #include "app/state_manager.hpp"
 #include "app/views/panel.hpp"
 #include "app/views/widgets.hpp"
+#include "backend/bluetooth/bluetooth.hpp"
 #include "backend/devices/devices.hpp"
 #include "backend/devices/queue.hpp"
 #include "config/config.hpp"
@@ -109,9 +110,39 @@ void on_end() {
 }
 
 void on_alert(const Devices::Alert& alert) {
+	if(Island::get_state() == StateType::Bluetooth && alert.device_.bus_ == Devices::Bus::Bluetooth)
+		return; // the open page shows it
 	waiting.push(alert, steady_clock::now());
 	if(!is_showing() && next_timer == Timer::EventHandle{})
 		show_next();
+}
+
+Devices::Kind kind_of(Bluetooth::Kind kind) {
+	switch(kind) {
+		case Bluetooth::Kind::Headphones: return Devices::Kind::Headphones;
+		case Bluetooth::Kind::Speaker: return Devices::Kind::Speaker;
+		case Bluetooth::Kind::Keyboard: return Devices::Kind::Keyboard;
+		case Bluetooth::Kind::Mouse: return Devices::Kind::Mouse;
+		case Bluetooth::Kind::Gamepad: return Devices::Kind::Gamepad;
+		case Bluetooth::Kind::Phone: return Devices::Kind::Phone;
+		case Bluetooth::Kind::Computer:
+		case Bluetooth::Kind::Other: break;
+	}
+	return Devices::Kind::Other;
+}
+
+// The user started it on the Bluetooth page and has left that since.
+void on_pairing(Bluetooth::Pairing what, const Bluetooth::Device& device) {
+	if(Island::get_state() == StateType::Bluetooth)
+		return;
+	if(what == Bluetooth::Pairing::Asks) {
+		StateManager::show(StateType::Bluetooth);
+		return;
+	}
+	on_alert({
+		.device_ = {.id_ = format("pairing/{}", device.address), .bus_ = Devices::Bus::Bluetooth, .name_ = string{device.name}, .kind_ = kind_of(device.kind)},
+		.note_   = device.is_paired ? "Paired, but not connected" : "Could not pair",
+	});
 }
 
 Handle place_text(Handle parent, FontHandle font, const Color& color, string_view text, float y) {
@@ -161,7 +192,7 @@ void build(Handle bg) {
 	const Devices::Device& device{current->device_};
 	const bool             is_connected{current->is_connected_};
 	const string           name{Widgets::elide(device.name_, fonts.title_, k_max_text)};
-	const string_view      state{is_connected ? "Connected" : "Disconnected"};
+	const string_view      state{!current->note_.empty() ? string_view{current->note_} : is_connected ? "Connected" : "Disconnected"};
 	text_width = max(Text::draw(name, fonts.title_).advance_x_, Text::draw(state, fonts.body_).advance_x_);
 	const bool  has_battery{is_connected && device.battery_.has_value()};
 	width = get_width_for(text_width, has_battery);
@@ -231,6 +262,7 @@ namespace DeviceView {
 void init(Object::Context& ctx, const Fonts& arg_fonts) {
 	context = &ctx;
 	fonts   = arg_fonts;
+	Bluetooth::set_pairing_listener(on_pairing);
 	Devices::init({.on_alert_ = on_alert, .on_battery_ = on_battery}, read_options());
 }
 
@@ -239,6 +271,7 @@ void apply_config() {
 }
 
 void shutdown() {
+	Bluetooth::set_pairing_listener(nullptr);
 	Devices::shutdown();
 	Api::cancel_event(next_timer);
 	next_timer = {};
@@ -253,7 +286,7 @@ void start(Handle bg) {
 	context->clear_layout(bg);
 	build(bg);
 	const bool is_busy{!waiting.is_empty()};
-	const auto hold{current->is_connected_ ? (is_busy ? k_hold_busy : k_hold) : (is_busy ? k_hold_gone_busy : k_hold_gone)};
+	const auto hold{current->is_connected_ || !current->note_.empty() ? (is_busy ? k_hold_busy : k_hold) : (is_busy ? k_hold_gone_busy : k_hold_gone)};
 	end_timer = Api::push_event(hold, on_end, 0.f);
 }
 

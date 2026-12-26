@@ -88,4 +88,27 @@ Object::Handle make_switch(Object::Context& ctx, Object::Handle parent, Object::
 /// @brief Slides the knob of a switch.
 void set_switch(Object::Context& ctx, Object::Handle track, bool is_on, bool should_animate);
 
+/// @brief Height of make_action().
+inline constexpr float k_action{32.f};
+
+/// @brief Creates a capsule with a label in it and returns the label; its parent is the button.
+Object::Handle make_action(Object::Context& ctx,
+	Object::Handle                          parent,
+	float                                   width,
+	FontHandle                              font,
+	const Color&                            color,
+	std::string_view                        label,
+	Object::EventCallback                   on_click);
+
+/// @brief Two centered lines that say why a page has nothing to show.
+struct Note {
+	Object::Handle box_{}, title_{}, text_{};
+};
+
+/// @brief Creates a hidden note that takes all the height its parent's layout leaves.
+Note make_note(Object::Context& ctx, Object::Handle parent, FontHandle title_font, FontHandle text_font);
+
+/// @brief Fills it; without a title it is hidden.
+void set_note(Object::Context& ctx, const Note& note, std::string_view title, std::string_view text);
+
 }
