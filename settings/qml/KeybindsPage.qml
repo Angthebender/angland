@@ -22,6 +22,7 @@ SettingsPage {
         toggle: {title: "Hide or Show", description: "Slide the pill away, or bring it back"},
         mic: {title: "Mute Microphone", description: "Mute it, or turn it back on"},
         settings: {title: "Settings", description: "Open this window"},
+        apps: {title: "Apps", description: "Open or close the apps, and calculate"},
         power: {title: "Power Menu", description: "Open or close sleep, restart and shut down"},
         blackout: {title: "Black Screen", description: "Turn the monitors off and nothing else"}
     })

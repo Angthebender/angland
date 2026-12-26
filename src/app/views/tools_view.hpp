@@ -10,6 +10,7 @@
 namespace ToolsView {
 
 enum class Tool : uint8_t {
+	Apps,
 	Calendar,
 	Weather,
 	Timer,
@@ -21,7 +22,7 @@ enum class Tool : uint8_t {
 };
 
 inline constexpr std::array k_tools{
-	Tool::Calendar, Tool::Weather, Tool::Timer, Tool::Wallpaper, Tool::Activity, Tool::Controls, Tool::Settings,
+	Tool::Apps, Tool::Calendar, Tool::Weather, Tool::Timer, Tool::Wallpaper, Tool::Activity, Tool::Controls, Tool::Settings,
 	Tool::Power};
 
 inline constexpr float k_button{30.f};

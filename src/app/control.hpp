@@ -1,6 +1,8 @@
 #pragma once
 
+#include <string>
 #include <string_view>
+#include <vector>
 
 // Lets a key binding or a script drive the running island: `angland hide`, `angland music`, ...
 // One datagram per command on a private socket in XDG_RUNTIME_DIR, one island per Wayland display.
@@ -20,6 +22,9 @@ void open_settings(std::string_view page = {});
 
 /// @brief Hands a web address to the user's browser; anything but a plain https address is ignored.
 void open_link(std::string_view link);
+
+/// @brief Starts a program in `folder`, or at home; returns 0 or an errno value. It lives on without the island.
+int launch(std::vector<std::string> words, const std::string& folder);
 
 /// @brief Opens the page of a Wi-Fi network that wants a sign-in, in the user's browser.
 void open_sign_in();

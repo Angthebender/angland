@@ -27,6 +27,7 @@
 #include "gpu/gpu_select.hpp"
 #include "gpu/gpu_surface.hpp"
 #include "utils/log.hpp"
+#include "utils/pinned_env.hpp"
 
 using namespace std;
 
@@ -487,7 +488,7 @@ void select_driver() {
 		.query             = query,
 		.result_size       = sizeof(Uuid),
 	})};
-	if(file && setenv(k_driver_files_env, file->c_str(), 0) == 0)
+	if(file && Utils::pin_env(k_driver_files_env, *file))
 		Log::logger(Log::LogLevel::Debug, R"_(Selected Vulkan driver file="{}")_", *file);
 	// An unrecognized setup keeps the loader's normal driver discovery.
 }

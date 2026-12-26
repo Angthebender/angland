@@ -266,6 +266,12 @@ notifications, the wallpaper page, fullscreen making way, and hiding and coming 
 
 ## Open
 
+### M-177 · P3 · open · apps page: what was not watched, and what is missing
+UNVERIFIED on 2026-12-26: starting a real program and one that needs a terminal. In the rig only a probe was started (`build/rig/apps.sh BIN
+launch`): right words, home folder, none of our driver settings, and it outlived the island. The service file got `KillMode=process` for that,
+not tried under systemd. Missing: paste into the field, entries that start only over D-Bus, and an icon from the web or a Flatpak that is not
+in the usual folders gets a letter. SVG icons need `rsvg-convert`; without it, small PNG files or letters show.
+
 ### M-176 · P2 · open · power menu: what was not watched
 UNVERIFIED on 2026-12-26: real sleep, hibernate, restart and shut down. The rig's system bus is the real one, so they were only sent to
 `tools/mock_logind.py` (`build/rig/power.sh BIN press`); never open the page in a rig without it. Black Screen was watched on a virtual monitor

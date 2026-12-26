@@ -35,7 +35,7 @@ Legend: **yes** · **part** · **no** · **?** not confirmed
 | Weather | yes | no | no | Now, rain, next hours, seven days; in Glance if wanted; off until a city is set | 7 |
 | Clipboard history | yes | no | no | Via `cliphist`, opt-in | 7 |
 | File shelf | yes | no | no | Build | 7 |
-| App launcher | yes | no | no | Optional module, off by default | 7 |
+| App launcher | yes | no | no | Apps page with search and a calculator; costs nothing while it is closed (director, 2026-12-26) | 7 |
 | CPU, RAM, workspaces page | yes | yes | no | Glance: also date and time, volume, weather and music; sample only while visible | 7 |
 | Auto-hide, hide in fullscreen | auto-hide | no | ? | Both | 2 |
 | Monitors | one per screen | compositor picks | ? | The island where the user is, the time on the others; mirrored if wanted | 2 |

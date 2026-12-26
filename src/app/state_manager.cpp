@@ -23,6 +23,7 @@
 #include "app/views/control_center.hpp"
 #include "app/views/device_view.hpp"
 #include "app/views/activity_view.hpp"
+#include "app/views/apps_view.hpp"
 #include "app/views/inbox_view.hpp"
 #include "app/views/music_parts.hpp"
 #include "app/views/sound_view.hpp"
@@ -73,6 +74,8 @@ StateSize size_of(StateType t) {
 			return {.width_ = DeviceView::get_width(), .height_ = to_px(DeviceView::k_height), .radius_ = DeviceView::k_radius};
 		case StateType::Activity:
 			return {.width_ = to_px(ActivityView::k_width), .height_ = to_px(ActivityView::k_height), .radius_ = ActivityView::k_radius};
+		case StateType::Apps:
+			return {.width_ = to_px(AppsView::k_width), .height_ = to_px(AppsView::get_height()), .radius_ = AppsView::k_radius};
 		case StateType::Power:
 			return {.width_ = to_px(PowerView::k_width), .height_ = to_px(PowerView::k_height), .radius_ = PowerView::k_radius};
 		case StateType::Inbox:
@@ -149,6 +152,7 @@ bool is_expended(StateType type) {
 		case StateType::Weather:
 		case StateType::Wallpaper:
 		case StateType::Power:
+		case StateType::Apps:
 			return true;
 	}
 
@@ -428,6 +432,7 @@ void on_tool(const ToolsView::Tool tool) {
 		case ToolsView::Tool::Controls: return StateManager::switch_state(StateType::ControlCenter);
 		case ToolsView::Tool::Settings: return Control::open_settings();
 		case ToolsView::Tool::Power: return StateManager::switch_state(StateType::Power);
+		case ToolsView::Tool::Apps: return StateManager::switch_state(StateType::Apps);
 	}
 }
 
@@ -998,6 +1003,9 @@ void start_view(const StateType state, const float delay) {
 				{.title_ = resources.title_, .label_ = resources.label_, .body_ = resources.artist_, .caption_ = resources.time_},
 				on_page_back);
 			break;
+		case StateType::Apps:
+			AppsView::start(ctx, bg, {.body_ = resources.artist_, .caption_ = resources.time_}, on_page_left);
+			break;
 		case StateType::Power:
 			PowerView::start(ctx, bg, resources.time_, on_page_left);
 			break;
@@ -1125,6 +1133,9 @@ void stop() {
 			break;
 		case StateType::Activity:
 			ActivityView::stop();
+			break;
+		case StateType::Apps:
+			AppsView::stop();
 			break;
 		case StateType::Power:
 			PowerView::stop();

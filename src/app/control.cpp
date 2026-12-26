@@ -37,6 +37,7 @@
 #include "backend/ipc.hpp"
 #include "backend/privacy/privacy.hpp"
 #include "utils/log.hpp"
+#include "utils/pinned_env.hpp"
 
 using namespace std;
 
@@ -174,6 +175,7 @@ constexpr array k_commands{
 		StateManager::is_hidden() ? StateManager::show(StateManager::get_resting_state()) : StateManager::hide();
 	}},
 	Command{"glance", "switch the pill between the time and Glance", [](string_view) { StateManager::toggle_glance(); }},
+	Command{"apps", "open or close the apps: type to find one, or a sum to see its answer", [](string_view) { toggle_page(StateType::Apps); }},
 	Command{"music", "open or close the player", [](string_view) { toggle_page(StateType::MusicPlayer); }},
 	Command{"controls", "open or close Control Center", [](string_view) { toggle_page(StateType::ControlCenter); }},
 	Command{"wifi", "open or close the Wi-Fi page", [](string_view) { toggle_page(StateType::Wifi); }},
@@ -204,17 +206,29 @@ constexpr array k_commands{
 	Command{"quit", "stop the island", [](string_view) { Island::quit(); }},
 };
 
-/// @brief Starts a program of its own that outlives the island; returns 0 or an errno value. An empty argument is left
-/// out. A quiet one cannot repeat its argument in our log.
-int spawn(const string& program, string argument, bool is_quiet) {
-	string name{program};
-	array  arguments{name.data(), argument.empty() ? nullptr : argument.data(), static_cast<char*>(nullptr)};
+/// @brief Starts a program of its own that outlives the island; returns 0 or an errno value. A foreign one gets none of what we set
+/// for ourselves, and cannot repeat its arguments in our log.
+int spawn(vector<string> words, bool is_foreign, const string& folder = {}) {
+	const auto to_pointers = [](vector<string>& texts) {
+		vector<char*> out{};
+		for(string& text : texts)
+			out.push_back(text.data());
+		out.push_back(nullptr);
+		return out;
+	};
+	vector<string>      variables{is_foreign ? Utils::get_clean_env() : vector<string>{}};
+	const vector<char*> arguments{to_pointers(words)};
+	const vector<char*> environment{to_pointers(variables)};
 
 	posix_spawn_file_actions_t files{};
 	posix_spawn_file_actions_init(&files);
-	if(is_quiet)
+	if(is_foreign) {
+		posix_spawn_file_actions_addopen(&files, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
 		for(const int out : {STDOUT_FILENO, STDERR_FILENO})
 			posix_spawn_file_actions_addopen(&files, out, "/dev/null", O_WRONLY, 0);
+	}
+	if(!folder.empty())
+		posix_spawn_file_actions_addchdir_np(&files, folder.c_str());
 	posix_spawnattr_t attributes{};
 	posix_spawnattr_init(&attributes);
 	// The island blocks the signals it reads through its signalfd; a child would keep them blocked.
@@ -226,7 +240,7 @@ int spawn(const string& program, string argument, bool is_quiet) {
 	static vector<pid_t> children{};
 	erase_if(children, [](pid_t child) { return waitpid(child, nullptr, WNOHANG) != 0; });
 	pid_t     child{};
-	const int error{posix_spawnp(&child, program.c_str(), &files, &attributes, arguments.data(), environ)};
+	const int error{posix_spawnp(&child, words.front().c_str(), &files, &attributes, arguments.data(), is_foreign ? environment.data() : environ)};
 	if(error == 0)
 		children.push_back(child);
 	posix_spawnattr_destroy(&attributes);
@@ -318,22 +332,30 @@ void open_settings(string_view page) {
 	error_code ec{};
 	const auto here{filesystem::read_symlink("/proc/self/exe", ec).parent_path() / "angland-settings"};
 	const string program{!ec && filesystem::exists(here, ec) ? here.string() : string{"angland-settings"}};
-	if(const int error{spawn(program, string{page}, false)}; error != 0)
+	if(const int error{spawn(page.empty() ? vector{program} : vector{program, string{page}}, false)}; error != 0)
 		Log::logger(Log::LogLevel::Error, "Control: cannot open the settings: {}", strerror(error));
 }
 
 void open_sign_in() {
 	// Any plain http page does: the network answers it with its own. An https one could not be redirected.
 	constexpr const char* k_page{"http://nmcheck.gnome.org/"};
-	if(const int error{spawn("xdg-open", k_page, true)}; error != 0)
+	if(const int error{spawn({"xdg-open", k_page}, true)}; error != 0)
 		Log::logger(Log::LogLevel::Error, "Control: cannot open the browser: {}", strerror(error));
 }
 
 void open_link(string_view link) {
 	if(!Ics::is_safe_link(link))
 		return;
-	if(const int error{spawn("xdg-open", string{link}, true)}; error != 0)
+	if(const int error{spawn({"xdg-open", string{link}}, true)}; error != 0)
 		Log::logger(Log::LogLevel::Error, "Control: cannot open the browser: {}", strerror(error));
+}
+
+int launch(vector<string> words, const string& folder) {
+	if(words.empty())
+		return EINVAL;
+	const char* const home{getenv("HOME")};
+	error_code        ec{};
+	return spawn(std::move(words), true, filesystem::is_directory(folder, ec) ? folder : home ? home : "/");
 }
 
 bool init() {

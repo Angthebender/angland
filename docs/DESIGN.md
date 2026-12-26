@@ -62,13 +62,18 @@ inside it. When it leaves, the island returns to what it was showing.
   and six days in rows of 28 px: name, picture, chance of rain from 20 % on, low, a line, high. The line of a day covers its part of
   the week's range, colored by temperature; a white dot on today's is now. The header says how old it is. Control Center has its
   picture beside the date. A click on the weather in Glance opens it.
-- **Tools**, one swipe from the clock: calendar with the date in it, weather with its picture, timer, wallpaper, activity, Control
+- **Tools**, one swipe from the clock: apps, calendar with the date in it, weather with its picture, timer, wallpaper, activity, Control
   Center, settings and power as round 30 px buttons, no text. The music needs no page: it is in the clock's pill and in Glance.
 - **Wallpaper:** the pictures of one folder in two columns, 164 x 92. The one in use has a 3 px accent ring and a check, both of
   which spring to the next choice. The new wallpaper spreads from the island. The page stays open, to try another.
 - A page's back button leads to where it was opened: Control Center, or the pill.
 - **Brightness:** a sun in Glance whose rays fade as it gets darker, and a slider in Control Center. Without a backlight the picture itself
   is dimmed through Hyprland's color control, together with Night Mode, down to a fifth of the signal; it is back when the island ends.
+- **Apps**, 372 wide: a 40 px capsule to type in, below it the programs in five columns, icon 48 and an 11 px name, 4.4 rows at most. The
+  height follows what is found and the icons spring to their new places. The most used come first. The first one stands on a soft tile;
+  arrows and Tab move that tile, Return opens. Pointing only lets an icon grow, since results move under a pointer that rests.
+- **Sums:** "10+12" gets " = 22" behind it in tertiary white. Tab makes it part of the text and one can go on from there; Return copies it.
+  Nothing grey for a number alone or an unfinished sum.
 - **Power**, 372 x 110: five round 52 px buttons with an 11 px name: Black Screen, Sleep, Hibernate, Restart, Shut Down. The last two
   turn red and say "Confirm" for 4 s, and a second press sooner than 350 ms does not count. What the computer cannot do is dim, and says so
   when pressed. Arrows and Tab move a white ring, Return presses. It opens from Control Center, the tools, a key or `angland power`.

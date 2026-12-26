@@ -59,4 +59,5 @@ enum class StateType : uint8_t {
 	Inbox,
 	Activity,
 	Power,
+	Apps,
 };

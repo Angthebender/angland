@@ -86,6 +86,7 @@ add_subdirectory(src/backend/plugins)
 add_subdirectory(src/backend/devices)
 add_subdirectory(src/backend/notifications)
 add_subdirectory(src/backend/session)
+add_subdirectory(src/backend/apps)
 
 if(ANGLAND_BUILD_SETTINGS)
     add_subdirectory(settings)
@@ -95,6 +96,8 @@ set(SRC
         src/app/API.cpp
         src/app/main_loop.cpp
         src/app/control.cpp
+        src/app/calculator.cpp
+        src/app/launcher.cpp
         src/app/clock_math.cpp
         src/app/clock_tools.cpp
         src/app/calendars.cpp
@@ -110,6 +113,7 @@ set(SRC
         src/app/idle_pills.cpp
         src/app/inbox.cpp
         src/app/views/activity_view.cpp
+        src/app/views/apps_view.cpp
         src/app/views/inbox_view.cpp
         src/app/views/plugin_items.cpp
         src/app/drop.cpp
@@ -193,6 +197,7 @@ target_link_libraries(angland_app PUBLIC
         angland_devices
         angland_notifications
         angland_session
+        angland_apps
 )
 
 target_compile_options(angland_app PRIVATE
@@ -220,6 +225,14 @@ add_test(NAME month COMMAND month_test)
 add_executable(clock_math_test tests/clock_math_test.cpp src/app/clock_math.cpp)
 target_include_directories(clock_math_test PRIVATE src/)
 add_test(NAME clock_math COMMAND clock_math_test)
+add_executable(calculator_test tests/calculator_test.cpp src/app/calculator.cpp)
+target_include_directories(calculator_test PRIVATE src/)
+target_compile_options(calculator_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME calculator COMMAND calculator_test)
+add_executable(apps_test tests/apps_test.cpp)
+target_link_libraries(apps_test PRIVATE angland_apps)
+target_compile_options(apps_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME apps COMMAND apps_test)
 add_executable(liquid_test tests/liquid_test.cpp src/app/drop_motion.cpp)
 target_include_directories(liquid_test PRIVATE src/)
 add_test(NAME liquid COMMAND liquid_test)

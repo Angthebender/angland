@@ -6,8 +6,7 @@
 - v1.0.0 tagged and pushed; baseline in `PERF.md`, plan in `ROADMAP.md`, rules in `CLAUDE.md`
 - 1 `scroll`: volume and mute on the pill, rubber stretch on pill and sliders
 - 2 `fullscreen`: makes way for films and games, alerts still come through. 3 `audio`: Sound page with outputs, microphones and mute
-- `visuals`: UI review from `missed.md` (M-156): mute icon, popup, page alignment
-- 4 `player`: traced; half the cost is the driver waiting in the rig (M-147), no code change
+- `visuals`: UI review (M-156). 4 `player`: traced, no code change (M-147)
 - `config`, `notifications`, `pages`, `osd`, 5 `inbox`, 5a: safe settings, wallpaper folder, weather city, volume bar, messages, cameras
 - 5c `monitor`: Activity page with CPU, memory in % or GB, programs, and Quit
 - 5d `plugins`: `docs/PLUGINS.md`, samples in `plugins/`, a page in Settings
@@ -16,6 +15,8 @@
 - 5f `readme`: pictures and video in `docs/images`, stills made with `build/rig/studio`, the film with `build/rig/film2` (setup.sh, shoot.sh, edit.py)
 - 6 `wifi`: every state, forget, eye button, lost bus; test with `build/rig/wifi_page.sh BIN PART`. `video`: the new film
 - 7 `bluetooth`: asks before it pairs, forget, every state; test with `build/rig/bt_page.sh BIN PART` and `tools/mock_bluez.py`
+- `brightness`, `session`, `launcher` (director, 2026-12-26): scroll on the sun in Glance; power menu with Black Screen; apps with sums.
+  Test with `build/rig/bright.sh`, `power.sh BIN press|dark` (never without its stand-in for logind) and `apps.sh BIN main|launch`
 - 5e `polish`: 17 entries of `misfits.md`; test with `build/rig/polish.sh`
 
 **Next:** 8 `shelf`: drop files on the pill, drag them out later

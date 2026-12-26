@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 #include "utils/log.hpp"
+#include "utils/pinned_env.hpp"
 
 using namespace std;
 using GpuSurface::Backend;
@@ -179,7 +180,7 @@ void exec_preferred(Backend current, char** argv) {
 
 	// Pin the choice so the new process does not detect again and bounce back.
 	const string previous{requested ? requested : ""};
-	setenv(k_backend_env, string(backend_name(*wanted)).c_str(), 1);
+	Utils::pin_env(k_backend_env, string(backend_name(*wanted)));
 	// execv discards stdio buffers, which are full-buffered when output is piped.
 	static_cast<void>(fflush(nullptr));
 	execv(target.c_str(), argv);
@@ -199,7 +200,7 @@ void fall_back_to_gles(string_view reason) {
 	}
 
 	Log::logger(Log::LogLevel::Warning, "{}; falling back to the gles backend", reason);
-	setenv(k_backend_env, "gles", 1);
+	Utils::pin_env(k_backend_env, "gles");
 	static_cast<void>(fflush(nullptr));
 	execv(target.c_str(), saved_argv);
 	Log::fatal(R"_({}; execv("{}") failed: {})_", reason, target.string(), strerror(errno));

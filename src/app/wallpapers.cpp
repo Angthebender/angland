@@ -4,9 +4,6 @@
 #include <array>
 #include <atomic>
 #include <cctype>
-#include <cerrno>
-#include <chrono>
-#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -15,25 +12,20 @@
 #include <system_error>
 #include <utility>
 
-#include <fcntl.h>
-#include <spawn.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include "config/config.hpp"
 #include "utils/log.hpp"
 #include "utils/memory.hpp"
+#include "utils/run_program.hpp"
 #include "utils/worker.hpp"
 
 using namespace std;
-using namespace std::chrono;
 namespace Fs = std::filesystem;
 
 namespace {
 
 constexpr size_t  k_max_entries{500};
-constexpr size_t  k_max_answer{size_t{64} * 1024};
-constexpr seconds k_patience{5};
 constexpr array   k_folders{"Wallpaper", "Wallpapers", "Pictures/Wallpapers", "Pictures/Wallpaper"};
 constexpr array   k_types{".jpg", ".jpeg", ".png", ".bmp", ".gif"}; // what we can make a thumbnail of
 constexpr array   k_tools{"awww", "swww"};                          // the same program before and after its new name
@@ -96,58 +88,6 @@ string find_tool() {
 	return {};
 }
 
-/// @brief Runs a program to its end and returns what it wrote; nullopt if it failed or took too long.
-optional<string> run(vector<string> words, const stop_token& token) {
-	array<int, 2> pipe_fds{-1, -1};
-	if(pipe2(pipe_fds.data(), O_CLOEXEC) == -1)
-		return {};
-	posix_spawn_file_actions_t files{};
-	posix_spawn_file_actions_init(&files);
-	posix_spawn_file_actions_adddup2(&files, pipe_fds[1], STDOUT_FILENO);
-	posix_spawn_file_actions_addopen(&files, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-	posix_spawnattr_t attributes{};
-	posix_spawnattr_init(&attributes);
-	sigset_t none{};
-	sigemptyset(&none);
-	posix_spawnattr_setsigmask(&attributes, &none);
-	posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK);
-	vector<char*> arguments{};
-	for(string& word : words)
-		arguments.push_back(word.data());
-	arguments.push_back(nullptr);
-	pid_t     child{};
-	const int error{posix_spawn(&child, words.front().c_str(), &files, &attributes, arguments.data(), environ)};
-	posix_spawnattr_destroy(&attributes);
-	posix_spawn_file_actions_destroy(&files);
-	::close(pipe_fds[1]);
-	if(error != 0) {
-		::close(pipe_fds[0]);
-		return {};
-	}
-
-	string                answer{};
-	bool                  is_done{};
-	const auto            deadline{steady_clock::now() + k_patience};
-	array<char, 4096>     buffer{};
-	while(!is_done && !token.stop_requested() && steady_clock::now() < deadline && answer.size() < k_max_answer) {
-		pollfd ready{.fd = pipe_fds[0], .events = POLLIN, .revents = 0};
-		if(poll(&ready, 1, 100) <= 0)
-			continue;
-		const ssize_t n{read(pipe_fds[0], buffer.data(), buffer.size())};
-		if(n > 0)
-			answer.append(buffer.data(), static_cast<size_t>(n));
-		else if(n == 0 || errno != EINTR)
-			is_done = true;
-	}
-	::close(pipe_fds[0]);
-	if(!is_done)
-		kill(child, SIGTERM);
-	int state{};
-	while(waitpid(child, &state, 0) == -1 && errno == EINTR) {
-	}
-	return is_done && WIFEXITED(state) && WEXITSTATUS(state) == 0 ? optional{std::move(answer)} : nullopt;
-}
-
 bool is_picture(const Fs::path& path) {
 	string type{path.extension().string()};
 	ranges::transform(type, type.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
@@ -193,7 +133,7 @@ Listing list(const string& folder, const stop_token& token) {
 	if(out.tool_.empty())
 		return out;
 	// "DP-1: 2560x1440, scale: 1, currently displaying: image: /home/me/Wallpaper/frog.jpg"
-	const string answer{run({out.tool_, "query"}, token).value_or("")};
+	const string answer{Utils::run_program({out.tool_, "query"}, token).value_or("")};
 	if(const auto at{answer.find(k_showing)}; at != string::npos) {
 		const auto begin{at + k_showing.size()};
 		out.current_ = answer.substr(begin, answer.find('\n', begin) - begin);
@@ -298,7 +238,7 @@ void choose(size_t index) {
 	current = entries[index].path_;
 	worker.post([program = tool, path = current](const stop_token& token) -> Utils::Worker::Finish {
 		// It spreads from where the island is.
-		const auto answer{run({program, "img", "--transition-type", "grow", "--transition-pos", "0.5,0.98", "--transition-duration",
+		const auto answer{Utils::run_program({program, "img", "--transition-type", "grow", "--transition-pos", "0.5,0.98", "--transition-duration",
 							 "1.1", "--transition-fps", "120", "--transition-bezier", ".3,0,.15,1", "--", path},
 			token)};
 		if(!answer)
